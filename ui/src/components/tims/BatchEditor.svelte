@@ -426,7 +426,10 @@
             <div class="row heading inspector-head">
               <div class="stack title"><h3 title={fraction?.name}>{label}{fraction ? ` · ${fraction.name}` : ''}</h3>
                 <span class="row capsule-progress"><StatusChip text={`grain ${capsuleReady?.grain ? '✓' : 'pending'}`} tone={capsuleReady?.grain ? 'success' : 'neutral'} /> <StatusChip text={`spike ${capsuleReady?.spike ? '✓' : 'pending'}`} tone={capsuleReady?.spike ? 'success' : 'neutral'} /></span>
-                <p class="muted small">{fraction ? [preparation && capsulePreparations[preparation], fraction.sample.name, statusWords(fraction.status)].filter(Boolean).join(' · ') : 'Empty capsule'}</p>
+                {#if fraction}
+                  <p class="muted small capsule-sample" title={fraction.sample.name} data-testid="capsule-sample">{fraction.sample.name}</p>
+                  <p class="muted small capsule-state">{[preparation && capsulePreparations[preparation], statusWords(fraction.status)].filter(Boolean).join(' · ')}</p>
+                {:else}<p class="muted small">Empty capsule</p>{/if}
               </div>
               <div class="row">
                 <IconButton icon="chevron-left" label="Previous capsule" disabled={selected <= 1} onclick={() => choose(selected! - 1, selectedStep)} />
@@ -606,12 +609,13 @@
   .batch:has(header form) .bench :global(.btn.primary),
   .bench:has(.steps :global(.btn.primary), .grain-selection:not(.inactive) .review-summary .btn.primary, .grain-selection:not(.inactive) .picker-content:not(.inactive) :global(.btn.primary)) .inspector :global(.btn.primary),
   .steps:has(> form) :global(article .btn.primary) { background: var(--glass-strong); color: var(--text); border-color: var(--hairline); }
-  .inspector-head { height: 88px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 4px; }
-  .inspector-head .title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; min-width: 0; }
+  .inspector-head { min-height: 88px; max-height: 40%; overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 4px; }
+  .inspector-head .title { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; min-width: 0; }
   .inspector-head h3 { line-height: 20px; }
   .inspector-head p { grid-column: 1 / -1; line-height: 17px; }
-  .inspector-head h3, .inspector-head p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .inspector-head > .row { flex-wrap: nowrap; gap: 4px; }
+  .inspector-head h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inspector-head p { min-width: 0; overflow-wrap: anywhere; white-space: normal; user-select: text; }
+  .inspector-head > .row { flex: none; flex-wrap: nowrap; gap: 4px; }
   .capsule-progress { display: flex; flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
   .inspector { gap: 4px; }
   .inspector-status { height: 20px; min-height: 20px; overflow: auto; }

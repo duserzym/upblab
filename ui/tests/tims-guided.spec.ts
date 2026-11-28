@@ -238,3 +238,38 @@ test('take server keeps the current weighing without another write and history h
   await expect(card.getByText('Spike edit history', { exact: true })).toHaveCount(0);
   expect(await writes(page)).toHaveLength(1);
 });
+
+for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
+  for (const sampleName of ['Invented East Ridge zircon separate aliquot 2026 repeat preparation B', 'SYNTHETIC_' + 'unbroken_name_'.repeat(30) + 'DISTINCT_END']) {
+    test(`selected capsule sample caption fits ${width}, ${sampleName.length} characters`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const detail = structuredClone(batch);
+      detail.fractions[0].sample.name = sampleName;
+      await start(page, { fixtures: { [batchPath]: detail } });
+      await step(page, 2);
+      await page.getByTestId('tims-capsule').first().click();
+      await inspector(page).getByRole('button', { name: 'Browse GrainAtlas', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'GrainAtlas picker', exact: true })).toBeVisible();
+      const caption = inspector(page).getByTestId('capsule-sample');
+      await expect(caption).toHaveText(sampleName);
+      await expect(caption).toHaveAttribute('title', sampleName);
+      if (sampleName.length < 100) await expect(caption).toBeInViewport({ ratio: 0.99 });
+      expect(await caption.evaluate(el => {
+        const range = document.createRange(); range.selectNodeContents(el);
+        const bounds = el.getBoundingClientRect();
+        return [...range.getClientRects()].every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1);
+      })).toBe(true);
+      const state = inspector(page).locator('.capsule-state');
+      await expect(state).toHaveText('dissolved during CA');
+      await state.scrollIntoViewIfNeeded();
+      await expect(state).toBeInViewport({ ratio: 0.99 });
+      for (const name of ['Previous capsule', 'Next capsule', 'Close capsule']) {
+        const button = inspector(page).getByRole('button', { name, exact: true });
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 0.99 });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await writes(page)).toEqual([]);
+    });
+  }
+}
