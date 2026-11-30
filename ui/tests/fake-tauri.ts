@@ -26,6 +26,7 @@ export interface FakeOptions {
   studioFound?: boolean;
   studioVersion?: string;
   studioLaunchErrors?: string[];
+  reductionLaunchErrors?: string[];
   sessionPaths?: string[];
   folderPaths?: string[];
   projectPackages?: Record<string, unknown>;
@@ -69,6 +70,7 @@ export function installFakeTauri(opts: FakeOptions) {
   let quitSequence = 0;
   let next = 1;
   const launchErrors = [...(opts.grainatlasLaunchErrors ?? [])];
+  const reductionErrors = [...(opts.reductionLaunchErrors ?? [])];
   const studioErrors = [...(opts.studioLaunchErrors ?? [])];
   const status = {
     phase: 'idle',
@@ -194,6 +196,11 @@ export function installFakeTauri(opts: FakeOptions) {
           return { reachable: true };
         case 'studio_status':
           return opts.studioFound ? { found: true, path: '/Applications/UPbRPy Studio.app', kind: 'installed', version: opts.studioVersion } : { found: false, path: null, error: 'UPbRPy Studio is not installed' };
+        case 'tims_reduction_launch': {
+          const error = reductionErrors.shift();
+          if (error) throw new Error(error);
+          return null;
+        }
         case 'local_sessions': return opts.localSessions ?? [];
         case 'studio_open_local':
         case 'studio_launch': {

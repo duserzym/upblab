@@ -3,7 +3,7 @@ import { connectivity } from './connectivity.svelte';
 import { oversight, WriteError, READ_ONLY_REASON } from './oversight.svelte';
 import { isDesktop } from './platform';
 
-export type WriteMethod = 'PATCH' | 'PUT';
+export type WriteMethod = 'PATCH' | 'PUT' | 'POST';
 export interface OutboxEntry {
   id: string; server: string; accountId: string; method: WriteMethod; path: string;
   body: unknown; objectKey: string; createdAt: string; idempotencyKey: string;

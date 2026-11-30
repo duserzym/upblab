@@ -17,6 +17,19 @@ function setup() {
   const create = () => { const box = new Outbox(deps); boxes.push(box); return box; };
   return { box: create(), create, saved, storage, send, online: (value = true) => online = value, clock: (value: number) => now = value };
 }
+it('retains POST approval checks through offline restart and stops a current conflict without rewriting expectations', async () => {
+  const s = setup(); await s.box.activate(A);
+  const body = { kind: 'ratio', revision_id: 'invented-revision', revision_hash: 'a'.repeat(64), expected_current_id: 'invented-old', expected_parent_id: null };
+  const entry = await s.box.enqueue({ method: 'POST', objectKey: 'reduction:invented', path: '/v1/tims/reduction/fractions/invented/current', body });
+  const restored = s.create(); await restored.activate(A);
+  expect(restored.entries[0]).toEqual(entry);
+  s.send.mockRejectedValue(new WriteError(409, {code:'current_conflict',current_id:'invented-new'}, 'Server returned 409: Current changed.'));
+  s.online(); await restored.flush();
+  expect(restored.attention[0]).toMatchObject({method:'POST',errorCode:'current_conflict',lastStatus:409,body});
+  await restored.flush(); expect(s.send).toHaveBeenCalledTimes(1);
+  expect(restored.attention[0].idempotencyKey).toBe(entry.idempotencyKey);
+  await restored.discard(entry.id); expect(restored.entries).toEqual([]);
+});
 it('persists the exact request and fixed key, partitioned across restart, server and account', async () => {
   const s = setup(); await s.box.activate(A);
   const body = { parameters: { temperature_c: 190 }, notes: 'Synthetic-A' };

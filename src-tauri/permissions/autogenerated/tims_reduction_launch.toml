@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tims-reduction-launch"
+description = "Enables the tims_reduction_launch command without any pre-configured scope."
+commands.allow = ["tims_reduction_launch"]
+
+[[permission]]
+identifier = "deny-tims-reduction-launch"
+description = "Denies the tims_reduction_launch command without any pre-configured scope."
+commands.deny = ["tims_reduction_launch"]

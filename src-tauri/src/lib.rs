@@ -23,6 +23,7 @@ mod quit;
 mod read_cache;
 mod standards;
 mod studio;
+mod tims_apps;
 mod updater;
 
 use tauri::webview::WebviewBuilder;
@@ -96,6 +97,7 @@ pub fn run() {
             probe::probe,
             studio::studio_status,
             studio::studio_launch,
+            tims_apps::tims_reduction_launch,
             grainatlas_app::grainatlas_launch,
             grainatlas_app::grainatlas_open_paths,
             inbox::inbox_take,

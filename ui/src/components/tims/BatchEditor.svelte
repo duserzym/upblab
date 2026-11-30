@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Reduction from './Reduction.svelte';
   import StatusChip from '../ui/StatusChip.svelte';
   import OperatorName from './OperatorName.svelte';
   import { untrack, onMount, onDestroy } from 'svelte';
@@ -41,6 +42,7 @@
   let base = $state.raw<BatchDetail | null>(null), geometry = $state.raw<Record<string, MountGeometry>>({}), error = $state(''), geometryError = $state(''), busy = $state(false);
   let delivered = $state.raw<OutboxEntry[]>([]);
   const views = [
+    { value: 'Reduction', label: 'Reduction' },
     { value: 'Capsules', label: 'Capsules' },
     { value: 'Batch steps', label: 'Steps', ariaLabel: 'Batch steps', title: 'Batch steps' },
     { value: 'Step × capsule matrix', label: 'Matrix', ariaLabel: 'Step × capsule matrix', title: 'Step × capsule matrix' },
@@ -386,6 +388,7 @@
       {/if}
     </header>
 
+    {#if view !== 'Reduction'}
     <Stepper steps={headerSteps} label="Batch setup steps" onselect={index => guide(index as GuidedStep)}>
       {#snippet trailing()}
         <div class="guide-actions">
@@ -394,7 +397,11 @@
         </div>
       {/snippet}
     </Stepper>
+    {/if}
 
+    {#if view === 'Reduction'}
+      <Reduction batch={id} lab={batch.lab_id} fractions={batch.fractions} />
+    {:else}
     <div class="bench">
         <section class="panel stack board" aria-label="Capsule grid" use:stableScroll>
           <div class="row heading">
@@ -532,6 +539,7 @@
             </section>
           </section>
     </div>
+    {/if}
   {/if}
 </section>
 

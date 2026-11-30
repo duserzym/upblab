@@ -11,6 +11,7 @@ fn main() {
             "probe",
             "studio_status",
             "studio_launch",
+            "tims_reduction_launch",
             "grainatlas_launch",
             "grainatlas_open_paths",
             "inbox_take",

@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { FractionOut } from '../../lib/tims-api';
+  import ReductionDetail from '../tims/ReductionDetail.svelte';
+  import TimsReduction from './TimsReduction.svelte';
   import TimsFractions from './TimsFractions.svelte';
   import { oversight, READ_ONLY_REASON } from '../../lib/oversight.svelte';
   import { editInAtlas, openInStudio } from '../../lib/apps.svelte';
@@ -8,7 +12,10 @@
   import { shell } from '../../lib/shell.svelte';
   import { dateLabel, number, spotFractions } from '../../lib/review-data';
   const spot = $derived(review.selected);
-  const hasFractions = $derived(!!spot && spotFractions(spot, review.fractionIndex).length > 0);
+  let timsDetail = $state.raw<FractionOut | null>(null);
+  $effect(() => { void spot; untrack(() => timsDetail = null); });
+  const timsMatches = $derived(spot ? spotFractions(spot, review.fractionIndex) : []);
+  const hasFractions = $derived(timsMatches.length > 0);
   const run = $derived(spot?.runId ? review.runInfo[spot.runId] : null);
   const metrics = ['206Pb/238U_age', '207Pb/206Pb_age', '206Pb/238U', '207Pb/206Pb', '207Pb/235U', '238U/206Pb', 'U', 'Th', 'Pb', 'Th/U', 'disc%'];
   const names: Record<string, string> = { '206Pb/238U_age': '206Pb/238U date (Ma)', '207Pb/206Pb_age': '207Pb/206Pb date (Ma)', 'disc%': 'Discordance (%)', 'U': 'U (ppm)', 'Th': 'Th (ppm)', 'Pb': 'Pb (ppm)' };
@@ -37,14 +44,19 @@
       <AtlasGuidance mount={spot.mountId} from="review" />
       <StudioGuidance from="review" />
     </header>
+    {#if hasFractions}<div class="date-comparison" data-testid="la-tims-date-comparison">
+      <section class="date la-date" aria-label="LA-ICP-MS date"><h3>Preferred date</h3><p class="small muted">LA-ICP-MS</p>{#if spot.acquisitionId && spot.runId}<p class="value">{dateLabel(spot)}{spot.date?' Ma':''}</p><p class="small muted">{spot.date?.method??'No stored method'} · 2σ (2se) · {spot.date?.passes===true?'pass':spot.date?.passes===false?'does not pass':'pass not recorded'}</p>{:else}<p class="muted">{spot.acquisitionId?'no result in this run':'not measured yet · no result in this run'}</p>{/if}</section>
+      <TimsReduction fractions={timsMatches.map(match => match.fraction)} onopen={fraction => timsDetail = fraction} />
+      {#if timsDetail}<div class="full-detail"><ReductionDetail fraction={timsDetail.id} lab={timsDetail.lab_id} onclose={() => timsDetail = null} /></div>{/if}
+    </div>{/if}
     {#if !spot.acquisitionId || !spot.runId}
-      <p class="muted">{spot.acquisitionId?'no result in this run':'not measured yet · no result in this run'}</p>
+      {#if !hasFractions}<p class="muted">{spot.acquisitionId?'no result in this run':'not measured yet · no result in this run'}</p>{/if}
     {:else}
-      <section class="date">
+      {#if !hasFractions}<section class="date">
         <h3>Preferred date</h3>
         <p class="value">{dateLabel(spot)}{spot.date?' Ma':''}</p>
         <p class="small muted">{spot.date?.method??'No stored method'} · 2σ (2se) · {spot.date?.passes===true?'pass':spot.date?.passes===false?'does not pass':'pass not recorded'}</p>
-      </section>
+      </section>{/if}
       <section class="values">
         <h3>Dates, ratios and concentrations (± 2se)</h3>
         <dl class="grid-kv small">
@@ -72,6 +84,9 @@
 {:else}<p class="muted">Select a spot to see its stored results.</p>{/if}
 <style>
   .details {display:grid;gap:4px;min-width:0;}
+  .date-comparison{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:8px;min-width:0;align-items:start;padding:4px 0;}
+  .full-detail{grid-column:1 / -1;min-width:0}
+  .la-date{min-width:0}.date-comparison .value{white-space:normal;overflow-wrap:anywhere;}
   h2,h3,p {margin:0;} h2 {font-size:1rem;overflow-wrap:anywhere;min-width:0;}
   h3 {font-size:11px;line-height:12px;font-weight:500;color:var(--text-muted);margin:0 0 2px;}
   .small,.grid-kv {font-size:0.78rem;line-height:1.3;}
@@ -88,13 +103,14 @@
   /* The dock body is the query container for the grid itself. */
   @container (min-width: 560px) {
     .details {grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"id id" "date values" "flags values" "more values" "run run";align-items:start;column-gap:8px;}
-    .details.with-tims {grid-template-areas:"id id" "date values" "flags values" "more values" "run run" "tims tims";}
+    .details.with-tims {grid-template-areas:"id id" "comparison comparison" "values values" "flags more" "run run" "tims tims";}
+    .date-comparison{grid-area:comparison;}
     .tims-fractions {grid-area:tims;min-width:0;}
-    .identity {grid-area:id;} .date {grid-area:date;} .values {grid-area:values;} .flags {grid-area:flags;} .more {grid-area:more;} .run-info {grid-area:run;}
+    .details > .identity {grid-area:id;} .details > .date {grid-area:date;} .details > .values {grid-area:values;} .details > .flags {grid-area:flags;} .details > .more {grid-area:more;} .details > .run-info {grid-area:run;}
     .run-info h3 {display:inline;margin-right:8px;} .run-info .run {display:inline;}
   }
   @container (min-width: 900px) {
     .details {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,0.9fr);grid-template-areas:"id values flags" "date values more" "run run run";}
-    .details.with-tims {grid-template-areas:"id values flags" "date values more" "run run run" "tims tims tims";}
+    .details.with-tims {grid-template-areas:"id id flags" "comparison comparison more" "values values more" "run run run" "tims tims tims";}
   }
 </style>

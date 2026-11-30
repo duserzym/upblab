@@ -28,6 +28,7 @@
     "allow-probe",
     "allow-studio-status",
     "allow-studio-launch",
+    "allow-tims-reduction-launch",
     "allow-grainatlas-launch",
     "allow-grainatlas-open-paths",
     "allow-inbox-take",

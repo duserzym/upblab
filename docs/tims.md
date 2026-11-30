@@ -565,3 +565,85 @@ stability checks cover selection, opening and collapsing sections, preview and
 Apply at 1440 × 900, 1280 × 800 and 1024 × 640, with at most 2 px movement
 of the three bench regions (1 px for wells). These browser checks require the
 supervisor’s Chromium and WebKit run.
+
+## Reduction and review (unreleased, 2026-11-30)
+
+Open a chemistry batch and choose **Reduction** in the batch view controls.
+Batch shows that batch’s fractions. Sample shows all accessible fractions of a
+sample in the batch, including fractions in other batches. The first page appears
+without loading the entire collection; Load more fractions reads the next page.
+Sample capsule labels come from the existing fraction catalog, independently of
+the reduction results; Load more capsule labels pages that catalog when needed.
+
+Each aligned row shows its capsule and fraction, sample, Pb and U run chips,
+ratio status with the author's name and local date/time, three stored TIMS dates,
+chemistry and one next action. Click the row or focus its fraction button and
+press Enter to inspect it. The header stays visible while scrolling. Narrow
+views hide chemistry columns (and the sample column in smaller inspectors);
+fraction detail retains those values.
+
+Absolute 2σ uncertainties use three significant figures, and dates use the same
+decimal place: for example, 1095.482 ± 0.317 Ma. A rounding carry updates the
+value's decimal place too. Ratio uncertainties stored as relative percent stay
+percent, rounded to three significant figures; their ratio values use up to six
+significant figures because percent and ratio have different units. No absolute
+scientific uncertainty is derived. Zero uncertainty is displayed explicitly.
+Th/U uses two decimals, Pb*/Pbc one decimal (zero decimals above 100), and common
+Pb in pg two decimals. Missing or nonfinite values show a single en dash, without
+a spurious uncertainty or unit. Tooltips retain the original stored precision;
+comparison and original canonical documents retain exact engine text. No stored
+value, export, canonical document or LA-ICP-MS rounding is changed.
+
+None means no revision exists; Draft means a noncurrent revision has never been
+approved; Current identifies the explicit current pointer; Earlier approved
+identifies a previously approved revision. Overview metadata provides these
+states and total revision counts without reading approval history. A current
+revision stays visible beside a newer draft or an earlier-approved latest
+revision. Each date revision has its own amber Stale marker when its pinned
+ratio is no longer current. Review draft opens fraction detail.
+
+Attach runs and Reduce in filament open `filament://fraction/<uuid>`; the batch
+button opens `filament://batch/<uuid>`. Calculate dates opens
+`idtims://fraction/<uuid>`; the scope button opens the corresponding sample or
+batch link. These native apps must be installed with their protocol handlers.
+Each app uses its own UPbDB connection and sign-in. Links contain no server URL,
+sign-in token or handoff credential. Web delivery explains that desktop UPb Lab
+is needed. UPb Lab does not claim either external app’s incoming URL scheme.
+
+Open Fraction details to inspect files’ original names, byte sizes and SHA-256
+hashes, run states, ratio/date revision histories and recorded approvals. Run
+state and explicit link changes require an explanatory note and the state/link
+that was read. Evidence already used by a revision cannot be relinked; UPbDB
+explains the refusal. File contents and revisions cannot be edited here; upload
+and publish evidence in filament or ID-TIMS Reduction.
+
+Choose an inspection revision and optionally another revision to compare. The
+comparison shows changed parameter, ratio, date and setting fields, preserving
+the engine’s exact numeric spellings. The original canonical JSON remains
+available. Histories and approvals load more pages on demand. Author and reviewer
+names come from server summaries; no extra request is made per person or row.
+Scientific revision, parent, fraction and evidence identifiers remain available
+for exact provenance.
+
+Make current records approval of that revision’s immutable hash. It includes the
+current pointer that was read and the target’s parent. Promoting a new ratio
+retains the previous current dates with a visible stale marker. Dates pinned to
+a noncurrent ratio cannot be promoted; calculate a new date revision first.
+An approval does not require a reviewer different from the author.
+
+Round-2 metadata remains readable offline in the desktop mirror. Older cached
+responses without the required live state flags and latest/count fields ask for
+an online refresh; the app never guesses their state. Approval, run
+state and link changes use the durable account/server outbox, labelled Saved
+here, not sent yet; a queued approval is never shown as current. A conflict stops
+the saved request. Refresh, inspect the latest state, discard the saved request,
+then explicitly review and submit again. Expected values are never silently
+replaced. Sign-out and account/server changes use the existing cache/outbox
+isolation and remove the previous account’s visible reduction state.
+
+In Review, a plucked spot or grain with registered TIMS fractions shows a compact
+three-date TIMS table next to its preferred LA-ICP-MS date, near the top of the
+inspector. Fraction names, exact current/draft/earlier-approved states and stale
+markers remain visible. Opening fraction detail spans both date columns. Review
+makes one reduction overview request per visible page of up to 500 fractions;
+revision histories are fetched only when a fraction is opened.
