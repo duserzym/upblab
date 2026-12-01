@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { untrack, onDestroy } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { tims, type BatchDetail, type SpikeAddition, type SpikeInput, type VersionOut, type HistoryRow, type ListPage } from '../../lib/tims-api';
@@ -169,7 +171,7 @@
       </select></label>{/if}
       <MassInput label="Bottle before this capsule (g)" value={before} onchange={changeBefore} disabled={!editable || busy || historical} />
       <MassInput label="Bottle after this capsule (g)" value={after} onchange={value => after = value} defaultWhole="" disabled={!editable || busy || historical} />
-      <p>Spike used from bottle; <output>{used || '—'} g</output></p>
+      <p>Spike used from bottle: <output>{used || '—'} g</output></p>
       {#if historical}<p class="small muted">A later capsule uses this reading. Only weighing metadata and the comment can be edited.</p>{/if}
     {:else}
       <MassInput label="Recorded spike weight (g)" value={weight} onchange={value => weight = value} disabled={!editable || busy || historical} />
@@ -181,9 +183,9 @@
     <label>Weighed by <input type="text" bind:value={byName} required disabled={!editable || busy || byAccount} /></label>
     <label>Weighed at (UTC) <input type="datetime-local" step="1" bind:value={at} required disabled={!editable || busy} /></label>
     <section class="panel stack calculation" aria-label="Tracer calculation">
-      <h4>Tracer calculation; ± 1σ</h4>
+      <h4>Tracer calculation (± 1σ)</h4>
       <label class="check"><input type="checkbox" bind:checked={full} /> Full precision</label>
-      {#each tracer as row (row.isotope)}<p title={`${row.mol} mol; ± ${row.mol_u1s ?? 'not given'} mol (1σ)`}><strong>{isotopeLabel(row.isotope)}</strong>; {display(row.mol, row.uncertainty_incomplete ? null : row.mol_u1s)}<span class="small muted">; {row.basis}{row.ratio ? ' ' + row.ratio : ''}</span></p>
+      {#each tracer as row (row.isotope)}<p title={`${row.mol} mol ± ${row.mol_u1s ?? 'not given'} mol (1σ)`}><strong>{isotopeLabel(row.isotope)}</strong> <Facts values={{Amount: display(row.mol, row.uncertainty_incomplete ? null : row.mol_u1s), Basis: row.basis, Ratio: row.ratio}} /></p>
       {:else}<p class="small muted">Save the weighing to see the server's tracer calculation.</p>{/each}
       {#if tracer.length}<p class="small muted">Stored server calculation. Exact mol values are in each row’s title.</p>{/if}
     </section>
@@ -191,8 +193,8 @@
     <label>Spike comment <textarea rows="2" bind:value={notes} disabled={!editable || busy}></textarea></label>
     {#if conflict}
       <section class="panel stack" aria-label="Spike conflict">
-        <p>Your entry: {used} g; {version}; {byName}; {at}</p>
-        <p>Server entry: {conflict.spike_weight_g} g; {conflict.spike_version_id}; {conflict.weighed_by_display_name || conflict.weighed_by_name || 'not recorded'}; {conflict.updated_at}</p>
+        <p>Your entry: <Facts values={{Weight: `${used} g`, Version: version, Analyst: byName, Date: displayDate(at)}} /></p>
+        <p>Server entry: <Facts values={{Weight: `${conflict.spike_weight_g} g`, Version: conflict.spike_version_id, Analyst: conflict.weighed_by_display_name || conflict.weighed_by_name || 'not recorded', Date: displayDate(conflict.updated_at)}} /></p>
         <details><summary>Compare all spike fields</summary><pre>{JSON.stringify({ yours: { version, weight_g: used, before, after, readability_g: readability, weighed_by_id: byAccount ? identity.account?.id : null, weighed_by_name: byName, weighed_at: at, notes }, server: conflict }, null, 2)}</pre></details>
         <div class="row"><button class="btn" type="button" onclick={() => { saved = conflict; conflict = undefined; stale = false; error = ''; message = 'Your draft is kept. Save to replace the compared server entry.'; }}>Keep mine</button>
         <button class="btn" type="button" onclick={() => { take(conflict!); error = ''; message = 'Server entry loaded.'; }}>Take server’s</button></div>
@@ -200,9 +202,9 @@
     {/if}
     <div class="status small" role="status" class:error={!!error}>{error || (contextChanged ? 'The pending spike assignment or bottle version changed. Reopen the capsule before saving; your draft is still shown.' : '') || message || onlineOnlyReason() || (!valid ? 'A spike version, positive weight, readability and analyst are required. Enter decimal digits for a new reading (up to 8 whole and 12 decimal digits).' : '')}</div>
   </form>
-  <p class="small muted">{saved ? `Weighed by ${saved.weighed_by_display_name || saved.weighed_by_name || 'not recorded'}; ${saved.weighed_at || 'time not recorded'}` : 'Spike pending for this capsule.'}</p>
+  <p class="small muted">{#if saved}<Facts values={{'Weighed by': saved.weighed_by_display_name || saved.weighed_by_name || 'not recorded', Date: displayDate(saved.weighed_at)}} />{:else}Spike pending for this capsule.{/if}</p>
   {#if saved && !historyHidden}<details ontoggle={event => { if (event.currentTarget.open) void loadHistory(); }}><summary>Spike edit history</summary>
-    {#each history as row (row.id)}<article class="small"><p>{String(row.actor_name ?? row.actor ?? row.who ?? 'Unknown account')}; {String(row.at ?? row.created_at ?? '')}</p>{#each historyChanges(row) as line}<p>{line}</p>{/each}</article>{:else}<p class="small">{historyBusy ? 'Loading history…' : 'No history returned.'}</p>{/each}
+    {#each history as row (row.id)}<article class="small"><p><Facts values={{Account: String(row.actor_name ?? row.actor ?? row.who ?? 'Unknown'), Date: displayDate(String(row.at ?? row.created_at ?? ''))}} /></p>{#each historyChanges(row) as line}<p>{line}</p>{/each}</article>{:else}<p class="small">{historyBusy ? 'Loading history…' : 'No history returned.'}</p>{/each}
     {#if historyError}<p class="error small">{historyError}</p>{/if}
     {#if historyPage?.nextCursor}<button type="button" class="btn" disabled={historyBusy} onclick={() => void loadHistory(true)}>Load more history</button>{/if}
   </details>{/if}

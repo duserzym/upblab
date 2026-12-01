@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { untrack, onDestroy } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { timsRights } from '../../lib/tims-rights.svelte';
@@ -54,12 +55,12 @@
 </form>
 {#if error}<p class="error" role="status">{error}</p>{/if}
 {#if plan}
-<section class="panel stack" aria-label="Pick-note plan"><h3>Preview plan</h3><p>{Object.entries(plan.summary).map(([k, v]) => plural(v, k === 'batches' ? 'batch' : k.replace(/s$/, ''), k)).join('; ')}</p><p>Would create {planSentence(plan)}.</p>
+<section class="panel stack" aria-label="Pick-note plan"><h3>Preview plan</h3><p><Facts values={plan.summary} /></p><p>Would create {planSentence(plan)}.</p>
 <label>Show lines <select bind:value={filter}>{#each ['all', 'refused', 'ok', 'skipped', 'ignored'] as f}<option value={f}>{f}</option>{/each}</select></label>
 <div class="line-table"><table><thead><tr><th>Line and original text</th><th>Result</th><th>Resolved references and normalisations</th></tr></thead><tbody>
 {#each lines as line}<tr class:refused={line.status === 'refused'}><td>{line.number}. {line.text}</td><td><strong>{pickNoteResult(line)}</strong><br />{line.message}{#each line.refusals as refusal}<p>{refusal.code}: {refusal.message}</p>{/each}</td><td><p title={JSON.stringify(line.resolved)}>{resolvedReferences(line.resolved)}</p>{#each line.normalisations as n}<p>{n}</p>{/each}</td></tr>{/each}
 </tbody></table></div>
-<h3>Batches to create or reuse</h3>{#each plan.batches as b}<p>{b.action}; {planBatchName(b, sets, plan)}; Recipe: {planRecipeName(b.recipe, recipes)}; {b.explanation ?? ''}</p>{/each}
+<h3>Batches to create or reuse</h3>{#each plan.batches as b}<p><Facts values={{Action: b.action, Batch: planBatchName(b, sets, plan), Recipe: planRecipeName(b.recipe, recipes), Reason: b.explanation}} /></p>{/each}
 <button class="btn primary" disabled={!editable || busy || !!onlineOnlyReason() || !!summary?.refused || imported.length > 0} onclick={() => confirming = true}>Import confirmed plan</button>
 {#if summary?.refused}<p class="error">Import is disabled because selected lines were refused. Correct the text or line range and preview again.</p>{/if}
 </section>{/if}

@@ -33,5 +33,5 @@ export function usageSummary(days: Map<string, UsageDay> | undefined, loaded: bo
   const active = values.filter(day => day.events.some(item => !item.legacy)).length;
   const starts = values.filter(day => day.legacy).length;
   return (loaded ? `${active} ${partial ? 'loaded ' : 'recorded '}active ${active === 1 ? 'day' : 'days'}` : 'Usage not loaded')
-    + (starts ? `; ${starts} batch-start ${starts === 1 ? 'day' : 'days'}` : '');
+    + (starts ? `. ${starts} batch-start ${starts === 1 ? 'day' : 'days'}` : '');
 }

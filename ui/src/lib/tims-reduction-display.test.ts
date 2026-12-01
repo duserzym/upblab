@@ -44,7 +44,7 @@ it('keeps percent uncertainty separate from a ratio instead of converting it to 
   expect(formatTimsNumber(Infinity)).toBe('–');
 });
 it('preserves raw tooltip values but gives unavailable cells no misleading units or paired dashes',()=>{
-  expect(timsPairTitle('100.123456789','0.0123456')).toBe('100.123456789 ± 0.0123456 Ma; absolute 2σ (stored)');
+  expect(timsPairTitle('100.123456789','0.0123456')).toBe('100.123456789 ± 0.0123456 Ma (absolute 2σ, stored)');
   expect(timsPairTitle(null,null)).toBeUndefined();
   expect(timsPairTitle('1',null)).toContain('uncertainty unavailable');
 });

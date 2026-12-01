@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { onMount, onDestroy, untrack } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { timsRights } from '../../lib/tims-rights.svelte';
@@ -38,7 +39,7 @@
 </script>
 <section class="stack" aria-label="Recipes"><div class="row"><h2>Recipes</h2><label>Mineral <select bind:value={mineral}>{#each minerals as m}<option value={m}>{m}</option>{/each}</select></label><button class="btn" disabled={!editable || !!onlineOnlyReason()} title={onlineOnlyReason()} onclick={() => edit(null)}>New recipe</button></div>
 {#if error}<p class="error" role="status">{error}</p>{/if}
-{#each shown as recipe}<article class="panel row"><button class="btn" onclick={() => edit(recipe)}>{recipe.name}</button><span>Revision {recipe.revision}; {recipe.active ? 'active' : 'inactive'}</span>{#if outbox.pending(`recipe:${recipe.id}`).length}<span role="status">Saved here, not sent yet</span>{/if}</article>{:else}<p>{busy ? 'Loading recipes…' : 'No recipes for this mineral.'}</p>{/each}
+{#each shown as recipe}<article class="panel row"><button class="btn" onclick={() => edit(recipe)}>{recipe.name}</button><span><Facts values={{Revision: recipe.revision, Status: recipe.active ? 'active' : 'inactive'}} /></span>{#if outbox.pending(`recipe:${recipe.id}`).length}<span role="status">Saved here, not sent yet</span>{/if}</article>{:else}<p>{busy ? 'Loading recipes…' : 'No recipes for this mineral.'}</p>{/each}
 {#if page?.nextCursor}<button class="btn" disabled={busy} onclick={() => void load(true)}>Load more recipes</button>{/if}
 {#if selected || creating}{#key formGeneration}
 <section class="panel stack" aria-label="Recipe editor"><div class="row"><h3>{selected ? `Revision ${selected.revision}` : 'New recipe from guidebook defaults'}</h3><button type="button" class="btn" onclick={close}>Close recipe</button>{#if selected}<History kind="recipe" id={selected.id} />{/if}</div>

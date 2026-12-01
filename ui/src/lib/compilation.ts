@@ -1,3 +1,4 @@
+import { displayDate } from './display-date';
 import type { ReviewSpot, Value } from './review-data';
 import type { Mark } from '../components/review/plot-data';
 import { timsTwPolygon } from './tims-review';
@@ -147,7 +148,7 @@ export function groupDatasets(datasets:Dataset[]):DatasetGroup[] {
       basis[field]=values.length===1?first.basis[field]:values.join(' / ');
     }
     return {...first,id,members,rows,basis,
-      ref:{...first.ref,label:first.group?`${first.group.label} · ${new Set(members.flatMap(d=>d.fractionId?[d.fractionId]:d.rows.map(r=>r.key))).size} fractions`:first.ref.label},
+      ref:{...first.ref,label:first.group?`Method: TIMS. Date: ${displayDate(first.date)}. Fractions: ${new Set(members.flatMap(d=>d.fractionId?[d.fractionId]:d.rows.map(r=>r.key))).size}`:first.ref.label},
       error:[...new Set(members.flatMap(d=>d.error?[d.error]:[]))].join(' ')||undefined,
       fractionId:members.length===1?first.fractionId:undefined};
   });

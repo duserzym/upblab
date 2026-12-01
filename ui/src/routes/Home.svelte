@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../components/ui/Facts.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
   import IconButton from '../components/ui/IconButton.svelte';
   import FilterBar from '../components/FilterBar.svelte';
@@ -161,23 +162,23 @@
     const sessionsPill: Pill = shell.local
       ? {
           tab: 'sessions', name: 'Sessions', module: 'UPbDB', ok: localOk,
-          state: connectivity.offlineCopy && connectivity.state === 'online' ? 'Read-only copy' : local?.phase === 'ready' ? 'This computer' : `This computer; ${localLine}`,
+          state: connectivity.offlineCopy && connectivity.state === 'online' ? 'Read-only copy' : local?.phase === 'ready' ? 'This computer' : `This computer (${localLine})`,
           detail: [
             `PostgreSQL ${local?.postgres.running ? `running on 127.0.0.1:${local.postgres.port}` : 'stopped'}${local?.postgres.source ? ` (${local.postgres.source})` : ''}`,
             `Service ${local?.service.running ? `${local.phase === 'ready' ? 'ready' : 'starting'} on 127.0.0.1:${local.service.port}` : 'stopped'}${local?.service.source ? ` (${local.service.source === 'dev' ? 'development checkout' : `bundle ${local.service.version ?? ''}`})` : ''}`,
-          ].join('; '),
+          ].join('. '),
         }
       : {
           tab: 'sessions', name: 'Sessions', module: 'UPbDB', ok: connectivity.asOf && connectivity.state !== 'online' ? null : server,
-          state: connectivity.asOf && connectivity.state !== 'online' ? 'Offline; saved data' : connectivity.offlineCopy ? 'Read-only copy' : server === false ? `${host(settings.serverUrl)} unreachable` : host(settings.serverUrl) || 'no server',
-          detail: `${settings.serverUrl}; ${server === null ? 'checking…' : server ? 'server reachable' : 'server unreachable'}`,
+          state: connectivity.asOf && connectivity.state !== 'online' ? 'Offline (saved data)' : connectivity.offlineCopy ? 'Read-only copy' : server === false ? `${host(settings.serverUrl)} unreachable` : host(settings.serverUrl) || 'no server',
+          detail: `${settings.serverUrl}. ${server === null ? 'checking…' : server ? 'server reachable' : 'server unreachable'}`,
         };
     const studioState = !isDesktop ? 'desktop app only' : studio === null ? 'checking…' : studio.found ? (studio.kind === 'checkout' ? 'development checkout' : 'installed') : 'not found';
     return [
       sessionsPill,
       {
         tab: 'reduce', name: 'Reduce', module: 'UPbRPy Studio', ok: isDesktop && studio ? studio.found : null,
-        state: studioState, detail: [studioState, studio?.path].filter(Boolean).join('; '),
+        state: studioState, detail: [studioState, studio?.path].filter(Boolean).join('. '),
       },
     ];
   });
@@ -199,7 +200,7 @@
       <p class="muted small hint">Drop a folder or files anywhere in this window, or start below.</p>
       <div class="pills" role="group" aria-label="Pipeline status" data-testid="status-pills">
         {#each pills as p (p.tab)}
-          <button class="pill" class:problem={p.ok === false} title={`${p.name}; ${p.module}: ${p.detail}`} aria-label={`${p.name}; ${p.module}: ${p.detail}`} onclick={() => shell.show(p.tab)}>
+          <button class="pill" class:problem={p.ok === false} title={`${p.name}. ${p.module}: ${p.detail}`} aria-label={`${p.name}; ${p.module}: ${p.detail}`} onclick={() => shell.show(p.tab)}>
             <span class="dot" aria-hidden="true" style="background: {color(p.ok)}"></span><strong>{p.name}</strong><span class="state">{p.state}</span>
           </button>
         {/each}
@@ -325,7 +326,7 @@
     </section>
 
       <section class="glass panel board-section working-column" aria-label="Mounts">
-        <Toolbar section="Mounts" compact bind:query={mountQuery} bind:sort={mountSort} count={mounts.length} total={overview.totalMounts} summary={`${withAtlasCount} with atlas`} filtered={atlasFilter !== 'all'} progress={mountProgress} cap={mountCap} busy={overview.refreshing}>
+        <Toolbar section="Mounts" compact bind:query={mountQuery} bind:sort={mountSort} count={mounts.length} total={overview.totalMounts} summary={withAtlasCount} filtered={atlasFilter !== 'all'} progress={mountProgress} cap={mountCap} busy={overview.refreshing}>
           {#snippet options()}
             <SegmentedControl label="Filter mounts by atlas" size="small" wrap
               options={[{value:'all',label:'All'},{value:'with',label:'With atlas'},{value:'without',label:'Without atlas'}]}
@@ -359,7 +360,7 @@
               {#each localRows as row (row.path)}
                 <article class="stack local-session-card" data-testid="local-session-card">
                   <div class="row"><strong class="mono">{row.key}</strong><span class="chip">{row.material ?? 'Unspecified'}</span></div>
-                  <p class="muted small">{day(row.started_at ?? row.modified)}; {row.acquisitions} analyses</p>
+                  <p class="muted small"><Facts values={{Date: day(row.started_at ?? row.modified), Analyses: row.acquisitions}} /></p>
                   {#if row.openable === false}
                     <p class="muted small" title={row.path}>Downloaded before the UPbDB rename. This Studio cannot open it yet.</p>
                   {:else}
@@ -379,7 +380,7 @@
         <input
           type="text"
           class="grow mono"
-          placeholder="upbdb://; grainatlas://; upbr://"
+          placeholder="upbdb://, grainatlas://, upbr://"
           bind:value={linkInput}
           aria-label="Open a link"
         />

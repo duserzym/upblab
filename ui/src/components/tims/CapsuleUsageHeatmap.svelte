@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { tick } from 'svelte';
   import { shell } from '../../lib/shell.svelte';
   import { addDays } from '../../lib/tims-batch-list';
@@ -20,14 +21,14 @@
   const picked = $derived(pinned ? days?.get(pinned) : undefined);
   const tabDate = $derived(roving || [...(days?.keys() ?? [])].sort().at(-1) || end);
   const practicalSummary = (date: string) => days?.get(date)?.events.slice(0, 3)
-    .map(item => item.legacy ? 'Batch start' : item.label).join('; ') ?? '';
+    .map(item => item.legacy ? 'Batch start' : item.label).join('. ') ?? '';
   function summary(date: string) {
     const day = days?.get(date);
     if (!day) return loaded && !partial ? 'No recorded activity' : 'No activity in loaded records';
     const steps = day.events.filter(item => !item.legacy);
     const starts = day.events.length - steps.length;
-    return [steps.length ? `${day.recorded} capsule-step records; ${steps.length} step ${steps.length === 1 ? 'entry' : 'entries'}` : '',
-      starts ? `${starts} batch ${starts === 1 ? 'start' : 'starts'} only` : ''].filter(Boolean).join('; ');
+    return [steps.length ? `${day.recorded} capsule-step records. ${steps.length} step ${steps.length === 1 ? 'entry' : 'entries'}` : '',
+      starts ? `${starts} batch ${starts === 1 ? 'start' : 'starts'} only` : ''].filter(Boolean).join('. ');
   }
   async function focusDate(date: string) {
     roving = date;
@@ -68,7 +69,7 @@
       {#each dates as date (date)}
         {#if date <= end}
           <button type="button" class="day" class:current={date === end} data-day={date} data-level={usageLevel(days?.get(date))}
-            aria-label={`${displayDate(date)}: ${summary(date)}${practicalSummary(date) ? `; ${practicalSummary(date)}` : ''}`} aria-pressed={pinned === date}
+            aria-label={`${displayDate(date)}: ${summary(date)}${practicalSummary(date) ? `. ${practicalSummary(date)}` : ''}`} aria-pressed={pinned === date}
             tabindex={tabDate === date ? 0 : -1} onpointerenter={() => hovered = date} onpointerleave={() => hovered = ''}
             onfocus={() => { focused = date; roving = date; }} onblur={() => focused = ''}
             onkeydown={event => handleKey(event, date)} onclick={() => { onpick(pinned === date ? '' : date); detailLimit = 20; }}></button>
@@ -82,7 +83,7 @@
         <strong>{displayDate(preview)}</strong>
         <span>{summary(preview)}</span>
         {#if days?.get(preview)}
-          <span>{practicalSummary(preview)}{(days.get(preview)?.events.length ?? 0) > 3 ? '; …' : ''}</span>
+          <span>{practicalSummary(preview)}{(days.get(preview)?.events.length ?? 0) > 3 ? ' …' : ''}</span>
         {/if}
       </div>
     {/if}
@@ -96,8 +97,8 @@
           {#each picked.events.slice(0, detailLimit) as item (item.key)}
             <li><button class="btn small event-link" onclick={() => void shell.openTimsBatch(item.batch.id, item.step_id || null)}>
               <strong>{item.legacy ? 'Batch start' : item.label}</strong>
-              {#if !item.legacy}<span>{item.step_name}; {item.method_code}</span>{/if}
-              <span>{item.batch.samples?.map(sample => sample.name).join(', ') || `Batch started ${item.batch.started_on}`}{item.legacy ? '' : `; ${item.capsule_count} capsules`}</span>
+              {#if !item.legacy}<span><Facts values={{Step: item.step_name, Method: item.method_code}} /></span>{/if}
+              <span><Facts values={{Samples: item.batch.samples?.map(sample => sample.name).filter(Boolean).join(', ') || 'Not recorded', Started: item.batch.samples?.length ? null : displayDate(item.batch.started_on), Capsules: item.legacy ? null : item.capsule_count}} /></span>
             </button></li>
           {/each}
         </ul>

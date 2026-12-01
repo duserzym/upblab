@@ -73,7 +73,7 @@ describe('Sessions without a preferred completed run', () => {
 describe('Home atlas status', () => {
   it('labels published, absent, pending and unknown atlases separately', () => {
     const published = mount('A', '2026-11-11T12:00:00Z');
-    expect(atlasStatus(published)).toEqual({ text: 'Atlas v3; 11 Nov', label: 'Has a published atlas, version 3' });
+    expect(atlasStatus(published)).toEqual({ text: 'Atlas v3, published 11 Nov', label: 'Has a published atlas, version 3' });
     expect(atlasStatus(mount('B'))).toEqual({ text: 'No atlas', label: 'No published atlas' });
     expect(atlasStatus({ ...mount('C'), detailsPending: true })).toEqual({ text: 'checking…', label: 'Checking for a published atlas' });
     expect(atlasStatus({ ...mount('D'), atlas: 'error' })).toEqual({ text: 'atlas unknown', label: 'Published atlas status unknown' });
@@ -90,10 +90,10 @@ describe('Home run status', () => {
     expect(runStatus(row)).toEqual({ tone: 'text-faint', text: 'not reduced' });
     expect(runStatus({ ...row, runs: null }).text).toBe('reductions unavailable');
     expect(runStatus({ ...row, runs: null, detailsPending: true }).text).toBe('loading reductions…');
-    expect(runStatus({ ...row, runs: 2, detailsPending: true }).text).toBe('2 runs; loading reductions…');
+    expect(runStatus({ ...row, runs: 2, detailsPending: true }).text).toBe('2 runs. Loading reductions…');
     expect(runStatus({ ...row, runs: 2 }).text).toBe('2 runs, none preferred');
-    expect(runStatus({ ...row, runs: 1, preferred: run, latest: run })).toMatchObject({ tone: 'ok', text: expect.stringContaining('preferred; UPbRPy 0.1') });
-    for (const status of ['failed', 'running']) expect(runStatus({ ...row, runs: 2, preferred: run, latest: { ...run, status } })).toEqual({ tone: 'warning', text: `${status}; 2 runs` });
+    expect(runStatus({ ...row, runs: 1, preferred: run, latest: run })).toMatchObject({ tone: 'ok', text: expect.stringContaining('Preferred run. Pipeline: UPbRPy 0.1') });
+    for (const status of ['failed', 'running']) expect(runStatus({ ...row, runs: 2, preferred: run, latest: { ...run, status } })).toEqual({ tone: 'warning', text: `Status: ${status}. 2 runs` });
   });
 });
 describe('Home spot bars', () => {

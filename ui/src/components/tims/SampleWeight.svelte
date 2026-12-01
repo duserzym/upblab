@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { untrack } from 'svelte';
   import { tims, type FractionOut, type BatchDetail } from '../../lib/tims-api';
   import { outbox } from '../../lib/outbox.svelte';
@@ -47,15 +48,15 @@
 </script>
 <section class="stack sample-weight" aria-label={group?'Selected capsule sample weights':'Fraction sample weight'}>
   <h4>Sample weight</h4>
-  {#if !group}<p class="small">{sampleWeightLabel(fractions[0])}</p>{:else}<p class="small muted">{fractions.length} selected capsules; only edited fields apply{mixed?'; mixed weights':''}.</p>{/if}
+  {#if !group}<p class="small">{sampleWeightLabel(fractions[0])}</p>{:else}<p class="small muted">Selected capsules: {fractions.length}. Only edited fields apply{mixed?' (mixed weights)':''}.</p>{/if}
   <form class="stack" onsubmit={event=>{event.preventDefault();void save();}}>
-    <label>Sample weight (mg)<input type="text" inputmode="decimal" bind:value disabled={!editable||busy||!!pending.length} placeholder={mixed?'Mixed; unchanged':'Not recorded'} oninput={()=>weightEdited=true} /></label>
+    <label>Sample weight (mg)<input type="text" inputmode="decimal" bind:value disabled={!editable||busy||!!pending.length} placeholder={mixed?'Mixed (unchanged)':'Not recorded'} oninput={()=>weightEdited=true} /></label>
     {#if group && editable}<button class="btn" type="button" disabled={busy||!!pending.length} onclick={()=>{value='';weightEdited=true;}}>Clear selected sample weights</button>{/if}
-    <label class="check"><input type="checkbox" bind:checked={estimated} disabled={!editable||busy||!!pending.length} onchange={()=>estimateEdited=true} /> Estimated{group&&!estimateEdited?'; unchanged':''}</label>
+    <label class="check"><input type="checkbox" bind:checked={estimated} disabled={!editable||busy||!!pending.length} onchange={()=>estimateEdited=true} /> Estimated{group&&!estimateEdited?' (unchanged)':''}</label>
     <p class="small muted">0 &lt; weight ≤ 1000 mg, up to six decimals. Empty clears the weight when edited. Estimated records metadata only; it never changes the value.</p>
     {#if editable}<button class="btn" disabled={busy||!!pending.length||!fractions.length||!changed}>Save {group?'selected sample weights':'sample weight'}</button>{/if}
   </form>
-  {#each pending as entry}<div class="stack small"><p role="status">{entry.stopped?'Needs reconciliation':'Saved here, not sent yet'}; {entry.errorCode==='batch_completed'?timsError({code:entry.errorCode,status:entry.lastStatus}):entry.lastError??'Sample weight or other fraction edit'}</p>{#if entry.stopped}<button class="btn" type="button" onclick={()=>void discard(entry.id)}>Discard saved request</button>{/if}</div>{/each}
+  {#each pending as entry}<div class="stack small"><p role="status"><Facts values={{Status: entry.stopped?'Needs reconciliation':'Saved here, not sent yet', Detail: entry.errorCode==='batch_completed'?timsError({code:entry.errorCode,status:entry.lastStatus}):entry.lastError??'Sample weight or other fraction edit'}} /></p>{#if entry.stopped}<button class="btn" type="button" onclick={()=>void discard(entry.id)}>Discard saved request</button>{/if}</div>{/each}
   {#if error||notice}<p class="small" role="status" class:error={!!error}>{error||notice}</p>{/if}
 </section>
 <style>.sample-weight{min-width:0;gap:5px}h4,p{margin:0}label{display:grid;gap:3px;font-size:var(--font-label)}input:not([type=checkbox]){width:100%;min-width:0}.check{display:flex;align-items:center;gap:5px}.small{font-size:var(--font-label)}button{white-space:normal}</style>

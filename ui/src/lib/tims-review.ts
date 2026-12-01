@@ -1,3 +1,4 @@
+import { displayDate } from './display-date';
 import { normalise, type ReviewSpot } from './review-data';
 import type { FractionOut } from './tims-api';
 import { ellipse } from './concordia';
@@ -54,7 +55,7 @@ export function runGroups(items: Acquisition[]) {
   for (const a of items) {
     const date = a.acquired_at?.slice(0,10) ?? 'Unknown analysis date';
     const key = `${date}|${a.instrument}`;
-    const g = groups.get(key) ?? {id:key,date,label:`${date}; ${a.instrument || 'Instrument not recorded'}`,fractionIds:[],instrument:a.instrument};
+    const g = groups.get(key) ?? {id:key,date,label:`Date: ${displayDate(date)}. Instrument: ${a.instrument || 'Not recorded'}`,fractionIds:[],instrument:a.instrument};
     const ids=fractionSets.get(key)??new Set<string>();if(a.fraction_id)ids.add(a.fraction_id);fractionSets.set(key,ids);
     groups.set(key,g);
   }

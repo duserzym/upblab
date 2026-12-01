@@ -54,7 +54,7 @@ export function formatTimsPair(value: StoredNumber | undefined, uncertainty: Sto
 export function timsPairTitle(value: StoredNumber | undefined, uncertainty: StoredNumber | undefined, relative = false): string | undefined {
   if (!decimal(value)) return undefined;
   const error = decimal(uncertainty);
-  return `${stored(value)}${error && !error.negative ? ` ± ${stored(uncertainty)}${relative ? '%' : ''}` : '; uncertainty unavailable'}${relative ? '' : ' Ma'}; ${relative ? 'relative' : 'absolute'} 2σ (stored)`;
+  return `${stored(value)}${error && !error.negative ? ` ± ${stored(uncertainty)}${relative ? '%' : ''}` : ' (uncertainty unavailable)'}${relative ? '' : ' Ma'} (${relative ? 'relative' : 'absolute'} 2σ, stored)`;
 }
 /** Relative percent errors keep their stored unit; no absolute error is derived. */
 export function formatTimsRatio(value: StoredNumber | undefined, percent: StoredNumber | undefined): string {

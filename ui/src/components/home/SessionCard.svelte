@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import MetaChip from '../ui/MetaChip.svelte';
   import { oversight, READ_ONLY_REASON } from '../../lib/oversight.svelte';
   import { ownerName } from '../../lib/records.svelte';
@@ -16,19 +18,19 @@
   const s = $derived(row.session);
   const status = $derived(runStatus(row));
   const segments = $derived(kindSegments(s.acquisition_count, maximum, row.kindCounts));
-  const counts = $derived(segments.map(({ kind, count }) => `${kindLabel(kind)}: ${count}`).join('; ') || 'No spots');
+  const counts = $derived(segments.map(({ kind, count }) => `${kindLabel(kind)}: ${count}`).join(', ') || 'No spots');
   const date = $derived(day(s.started_at));
-  const people = $derived([dense && ownerName(s) ? `Owner: ${ownerName(s)}` : null, s.analyst ? `Analyst: ${s.analyst}` : null, s.instrument?.name ? `Instrument: ${s.instrument.name}` : null].filter(Boolean).join('; '));
-  const byline = $derived([date, people].filter(Boolean).join('; ') || 'Date and analyst not recorded');
+  const people = $derived([dense && ownerName(s) ? `Owner: ${ownerName(s)}` : null, s.analyst ? `Analyst: ${s.analyst}` : null, s.instrument?.name ? `Instrument: ${s.instrument.name}` : null].filter(Boolean).join(', '));
+  const byline = $derived([date, people].filter(Boolean).join(', ') || 'Date and analyst not recorded');
 </script>
 <article class="panel session-card" class:dense data-testid="session-card">
   <div class="heading">
-    <button class="main mono" title={`${s.session_key}; ${counts}; ${status.text}`} aria-label="Open session {s.session_key}" onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}><span class="key">{s.session_key}</span></button>
+    <button class="main mono" title={`Session: ${s.session_key}. Spots: ${counts}. ${status.text}`} aria-label="Open session {s.session_key}" onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}><span class="key">{s.session_key}</span></button>
     {#if togglePin}<PinButton label={s.session_key} {pinned} toggle={togglePin} />{/if}
     <span class="mineral"><MetaChip text={s.material || 'Unspecified'}>{#snippet icon()}<MineralIcon mineral={s.material} />{/snippet}</MetaChip></span>
   </div>
   <div class="byline">
-    <p class="muted small byline-text" title={byline}>{#if date || people}{#if date}<span class="date">{date}</span>{/if}{#if date && people}{/if}{#if people}<span class="ellipsis">{people}</span>{/if}{:else}<span class="ellipsis">{byline}</span>{/if}</p>
+    <p class="muted small byline-text" title={byline}><Facts values={{Date: displayDate(s.started_at), Owner: dense ? ownerName(s) : null, Analyst: s.analyst, Instrument: s.instrument?.name}} /></p>
     {#if (s.laser_log_count ?? 0) > 0}
       {@const label = `${s.laser_log_count} laser log${s.laser_log_count === 1 ? '' : 's'} tied, ${s.laser_has_times ? 'with laser times' : 'no laser times'}`}
       <button class="chip access" title={label} aria-label={label} onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}>Laser log</button>
@@ -59,7 +61,7 @@
   </details>
   {#if !dense && ownerName(s)}<p class="muted small ellipsis">Owner: {ownerName(s)}</p>{/if}
   <div class="footer">
-    <p class="run small" title={status.text}><span class="dot" style:background={`var(--${status.tone})`} aria-hidden="true"></span><span class="ellipsis">{status.text}</span></p>
+    <p class="run small" title={status.text}><span class="dot" style:background={`var(--${status.tone})`} aria-hidden="true"></span><Facts values={row.preferred && status.tone==='ok' ? {Run: 'preferred', Pipeline: `${row.preferred.pipeline_name} ${row.preferred.pipeline_version}`.trim(), Completed: row.preferred.completed_at ? displayDate(row.preferred.completed_at) : null, Status: row.preferred.completed_at ? null : row.preferred.status} : {Reduction: status.text}} /></p>
     <div class="controls">
       {#if row.runs && row.runs > 0}<button class="btn" onclick={(e) => { e.stopPropagation(); shell.show('review'); void review.open({ kind: 'session', id: s.id }); }}>Review</button>{/if}
       {#if local && local.openable !== false}<button class="btn" disabled={!!localInventory.opening || !!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void localInventory.open(local)}>Open in UPbRPy Studio</button>
@@ -80,7 +82,6 @@
   .access { position: relative; z-index: 1; }
   p { margin: 0; }
   .byline-text { display: flex; gap: 0.3em; min-width: 0; }
-  .date { flex: none; white-space: nowrap; }
   .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .spot-details { position: relative; z-index: 1; }
   .spot-line { display: flex; align-items: center; gap: var(--space-1); color: var(--text-muted); cursor: pointer; list-style: none; }

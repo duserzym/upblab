@@ -633,7 +633,7 @@ test('Quantity drawer spans the board, pushes plots down, and returns focus', as
   await button.click();
   const drawer = page.getByRole('group', { name: 'Choose Y quantity' });
   await expect(drawer.getByLabel('Filter quantities')).toBeFocused();
-  await expect(drawer).toContainText('Y axis; panel 1;');
+  await expect(drawer).toContainText('Axis: Y. Panel: 1.');
   await contained(drawer, page.getByRole('region', { name: 'Age & plots', exact: true }));
   const d = (await drawer.boundingBox())!, board = (await page.getByTestId('geochem-board').boundingBox())!;
   expect(Math.abs(d.width - board.width)).toBeLessThan(1);

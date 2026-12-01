@@ -34,7 +34,7 @@ function multi(input: SingleBulkInput): MultiBulkInput {
 async function openSection(page: Page, id: string) {
   const step = batch.steps.find(s => s.id === id)!;
   const name = step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name;
-  const summary = editor(page).locator('summary').filter({ hasText: new RegExp(`^${name}(; edited)?$`) });
+  const summary = editor(page).locator('summary').filter({ hasText: new RegExp(`^${name}( [(]edited[)])?$`) });
   if (!await summary.evaluate(e => e.parentElement?.hasAttribute('open'))) await summary.click();
 }
 function stepResult(input: SingleBulkInput): BulkResult {
@@ -75,7 +75,7 @@ test('chemistry partial edit, preview cancellation, exact POST and undo', async 
   await openSection(page, step.id);
   await section(page, step).getByLabel('Performed on', { exact: true }).fill('2026-11-27');
   await editor(page).getByRole('button', { name: 'Preview group edit', exact: true }).click();
-  await expect(editor(page).getByLabel('Group edit preview')).toContainText('Apply to 2 capsules: performed on → 2026-11-27');
+  await expect(editor(page).getByLabel('Group edit preview')).toContainText('Apply to 2 capsules: performed on → 27 Nov 2026');
   expect(await writes(page)).toEqual([]);
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   const input: SingleBulkInput = { target: 'step_record', step_id: step.id, fraction_ids: batch.fractions.map(f => f.id), set: { performed_on: '2026-11-27' }, expected: Object.fromEntries(batch.fractions.map(f => [f.id, null])) };
@@ -205,7 +205,7 @@ for (const viewport of [{ width:1440,height:900 }, { width:1280,height:800 }, { 
 test('opening a section and editing before native toggle delivery keeps it open', async ({ page }) => {
   await start(page); await selectTwo(page);
   const spike = batch.steps.find(s => s.method_code === 'SP-TIMS-SPIKE')!;
-  const summary = editor(page).locator('summary').filter({ hasText: /^Spike(; edited)?$/ });
+  const summary = editor(page).locator('summary').filter({ hasText: /^Spike( [(]edited[)])?$/ });
   // Synthetic timing stress: input runs before the activation render or queued toggle delivery.
   // Normal mouse and keyboard interaction is covered separately below.
   await editor(page).getByLabel('Weighed by', { exact: true }).evaluate(element => {
@@ -227,14 +227,14 @@ test('opening a section and editing before native toggle delivery keeps it open'
 for (const activation of ['mouse', 'Enter', 'Space'] as const) {
   test(`opening a section with ${activation} and typing immediately keeps it open`, async ({ page }) => {
     await start(page); await selectTwo(page);
-    const summary = editor(page).locator('summary').filter({ hasText: /^Spike(; edited)?$/ });
+    const summary = editor(page).locator('summary').filter({ hasText: /^Spike( [(]edited[)])?$/ });
     const input = editor(page).getByLabel('Weighed by', { exact: true });
     const activate = () => activation === 'mouse' ? summary.click() : summary.press(activation);
     await activate();
     await input.pressSequentially('Synthetic analyst');
     await expect(input).toBeVisible();
     await expect(input).toHaveValue('Synthetic analyst');
-    await expect(summary).toHaveText('Spike; edited');
+    await expect(summary).toHaveText('Spike (edited)');
     // Edited sections must still close and reopen with the same activation method.
     await activate();
     await expect(input).toBeHidden();
@@ -268,7 +268,7 @@ test('several sections share one exact POST, preview and undo; selection and sec
   await reply(page, `POST ${bulkPath}`, result);
   await editor(page).getByRole('button', { name: 'Preview group edit', exact: true }).click();
   const preview = editor(page).getByLabel('Group edit preview');
-  await expect(preview).toContainText(`${step.method_name}: Apply to 2 capsules: performed on → 2026-11-27`);
+  await expect(preview).toContainText(`${step.method_name}: Apply to 2 capsules: performed on → 27 Nov 2026`);
   await expect(preview).toContainText('Spike: Apply to 2 capsules: weighed by name → Synthetic analyst');
   await expect(preview).toContainText('Fraction info: Apply to 2 capsules: notes → Combined note');
   await editor(page).getByRole('button', { name: 'Confirm group edit', exact: true }).click();

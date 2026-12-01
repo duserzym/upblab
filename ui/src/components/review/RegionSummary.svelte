@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { review } from '../../lib/review.svelte';
   import { regionSummary, regionLabel } from '../../lib/region-summary';
   const region = $derived(review.region);
@@ -15,7 +17,7 @@
   <div class="stack region-summary" data-testid="region-summary">
     <header>
       <h2>{mountLabel}</h2>
-      <p class="small">{regionLabel(region)}{'; '}{summary.spots} spots{#if region.kind !== 'mount' && region.spots.length !== summary.spots}{' '}(viewer listed {region.spots.length}){/if}</p>
+      <p class="small"><Facts values={{Region: regionLabel(region), Spots: summary.spots}} />{#if region.kind !== 'mount' && region.spots.length !== summary.spots}{' '}(viewer listed {region.spots.length}){/if}</p>
       {#if review.regionBack}
         <button class="btn" onclick={() => review.regionBack && review.select(review.regionBack)}>Back to {review.regionBack.label}</button>
       {/if}
@@ -30,7 +32,7 @@
       <h3>LA-ICP-MS sessions</h3>
       {#each summary.sessions as session}
         <div class="session small">
-          <div><strong>{session.key}</strong><br /><span class="muted">{session.date}; {session.spots} spots</span></div>
+          <div><strong>{session.key}</strong><br /><span class="muted"><Facts values={{Date: displayDate(session.date), Spots: session.spots}} /></span></div>
           {#if review.scope?.kind === 'session' && review.scope.id === session.id}<span class="small muted">shown</span>
           {:else}<button class="btn" onclick={() => void review.open({ kind: 'session', id: session.id })}>Review session</button>{/if}
         </div>
@@ -42,7 +44,7 @@
       {#if summary.fractions.length}
         <ul class="small">{#each summary.fractions.slice(0, 20) as match}
           {@const grainLabel = match.source.grain_label || review.regionRows.find(row => row.grainId === match.source.grain_id && row.grainLabel)?.grainLabel}
-          <li>{match.fraction.name || match.fraction.capsule_label || 'Unnamed fraction'}{'; '}{grainLabel ? `grain ${grainLabel}` : 'grain not linked'}</li>
+          <li><Facts values={{Fraction: match.fraction.name || match.fraction.capsule_label || 'Unnamed fraction', Grain: grainLabel || 'not linked'}} /></li>
         {/each}</ul>
         {#if summary.fractions.length > 20}<p class="small muted">and {summary.fractions.length - 20} more</p>{/if}
       {:else if !review.regionFractionNotice}<p class="small muted">None plucked</p>{/if}

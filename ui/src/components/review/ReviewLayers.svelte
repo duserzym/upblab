@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { statusWords } from '../../lib/tims-api';
   import { tick, untrack } from 'svelte';
   import { review } from '../../lib/review.svelte';
@@ -223,7 +224,7 @@
           <small class="count">{layer.rows.length}</small>
         {/if}
         <span class="plucked-badges">{#each fractionBadges(layer, review.fractionIndex) as match (match.fraction.id)}
-          <small class="plucked-badge" title={`${statusWords(match.fraction.status)}${match.source.is_fragment ? `; fragment: ${match.source.fragment_note}` : ''}`}>{match.fraction.name}; {match.fraction.capsule_label ?? 'No capsule'}{match.source.is_fragment ? ' ◇' : ''}</small>
+          <small class="plucked-badge" title={`${statusWords(match.fraction.status)}${match.source.is_fragment ? `. Fragment: ${match.source.fragment_note}` : ''}`}><Facts values={{Fraction: match.fraction.name, Capsule: match.fraction.capsule_label ?? 'Not recorded'}} />{match.source.is_fragment ? ' ◇' : ''}</small>
         {/each}</span>
         {#if (siblings(parent)?.length ?? 0) > 1}
           <button type="button" class="icon handle" draggable="true" aria-label={`Reorder ${layer.name}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"

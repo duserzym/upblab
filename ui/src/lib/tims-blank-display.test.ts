@@ -19,7 +19,7 @@ it('displays missing, zero and sigma bases without inventing uncertainties',()=>
 it('draws precisely the server means, SD band and weighted uncertainty without recomputing averages',()=>{
   const r=blankStat({mean_pg:'123',sd_pg:'7',weighted_mean_pg:'99',weighted_uncertainty_pg:'3'}),copy=structuredClone(r);
   const plot=statisticPlot([r],()=> 'invented-color');expect(plot.marks.map(m=>m.point?.[1])).toEqual([123,99]);expect(plot.bands[0].upper).toHaveLength(2);expect(plot.bands[0].upper[0]?.[1]).toBe(130);expect(plot.bands[0].lower[0]?.[1]).toBe(116);
-  expect(plot.marks[1].path?.map(p=>p?.[1])).toEqual([96,102]);expect(r).toEqual(copy);expect(statSummary(r)).toContain('1 reduction, 1 measured, 1 assumed');expect(statSummary(r)).toContain('1 zero uncertainty');expect(plot.marks[0].spot.sampleName).toContain('n=3');
+  expect(plot.marks[1].path?.map(p=>p?.[1])).toEqual([96,102]);expect(r).toEqual(copy);expect(statSummary(r)).toContain('Reduction: 1. Measured: 1. Assumed: 1');expect(statSummary(r)).toContain('Zero uncertainty: 1');expect(plot.marks[0].spot.sampleName).toContain('Assertions: 3');
 });
 it('keeps null-bin gaps and null uncertainty instead of drawing invented values',()=>{
   const rows=[blankStat(),blankStat({bin_key:'missing',bin_date:'2026-02-01',mean_pg:null,sd_pg:null,weighted_mean_pg:null,weighted_uncertainty_pg:null,weighted_uncertainty_sigma:null}),blankStat({bin_key:'later',bin_date:'2026-03-01',weighted_mean_pg:null,weighted_uncertainty_pg:null,weighted_uncertainty_sigma:null})];

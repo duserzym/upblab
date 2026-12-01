@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { onDestroy } from 'svelte';
   import { tims, parameterSummary, type SpikeAddition, type StepOut, type VersionOut, type Parameters } from '../../lib/tims-api';
   import { OnlineAction, ReplyScope } from '../../lib/tims-requests';
@@ -106,7 +108,7 @@
       {#if spiking}
         <fieldset class="stack">
           <legend>Session spike bottles</legend>
-          {#if session.before || session.after}<p class="small">Earlier session record; {session.before || '—'} g begin; {session.after || '—'} g end</p>{/if}
+          {#if session.before || session.after}<p class="small">Earlier session record: <Facts values={{Beginning: `${session.before || '—'} g`, End: `${session.after || '—'} g`}} /></p>{/if}
           {#each bottles as bottle (bottle.bottleId)}
             {@const inUse = !!latestBottleReading(spikes, sessionStepIds, bottle, knownVersions)}
             <div class="row heading">
@@ -128,7 +130,7 @@
     </form>
   {:else}
     {#if spiking}<SpikePicker value={String(step.parameters.spike_version ?? '')} {lab} {knownVersions} disabled={!editable || busy} onchange={(id, version, spikeType) => { toggleEdit(); addBottle(id, version, spikeType); }} />{/if}
-    <p class="small muted">{spiking ? 'Spiking date' : 'Performed on'}; {step.performed_on ?? 'Not recorded'}</p>
+    <p class="small muted">{spiking ? 'Spiking date' : 'Performed on'}: {displayDate(step.performed_on)}</p>
     {#if parameterDefinitions(definitions).length}
       <ul>{#each parameterDefinitions(definitions) as d}
         <li>{parameterSummary(d, step.parameters[parameterKey(d)], knownVersions)}</li>
@@ -139,15 +141,15 @@
         <ul class="stack">
           {#each session.bottles as bottle (bottle.bottleId)}
             {@const latest = latestBottleReading(spikes, sessionStepIds, bottle, knownVersions)}
-            <li><strong>{bottle.label}</strong><br /><span class="small">{bottle.before} g beginning{latest ? `; ${latest.bottle_after_g} g latest recorded` : ''}</span></li>
+            <li><strong>{bottle.label}</strong><br /><span class="small"><Facts values={{Beginning: `${bottle.before} g`, 'Latest recorded': latest ? `${latest.bottle_after_g} g` : null}} /></span></li>
           {/each}
         </ul>
       {:else}<p class="small">Open Edit step to set the beginning weight for each bottle.</p>{/if}
-      {#if session.before || session.after}<p class="small">Earlier session record; {session.before || '—'} g begin; {session.after || '—'} g end</p>{/if}
+      {#if session.before || session.after}<p class="small">Earlier session record: <Facts values={{Beginning: `${session.before || '—'} g`, End: `${session.after || '—'} g`}} /></p>{/if}
     {/if}
     {@const summary = spiking ? session.notes : column ? columnNotes.notes : step.notes}
     {#if summary}<p>{summary}</p>{/if}
-    {#if column}<ColumnProtocol reference={columnProtocol(step.parameters.scheme)} loadError={labProtocols.state(lab).error} labProtocol={labProtocol(lab, columnProtocol(step.parameters.scheme)?.scheme)} value={columnNotes.protocol} saved={!!columnNotes.protocol} context={`Batch step ${step.ordinal}; ${step.performed_on ?? 'Date unrecorded'}`} />{/if}
+    {#if column}<ColumnProtocol reference={columnProtocol(step.parameters.scheme)} loadError={labProtocols.state(lab).error} labProtocol={labProtocol(lab, columnProtocol(step.parameters.scheme)?.scheme)} value={columnNotes.protocol} saved={!!columnNotes.protocol} context={`Batch step: ${step.ordinal}. Date: ${displayDate(step.performed_on)}`} />{/if}
   {/if}
   {#if error}<p class="error" role="status">{error}</p>{/if}
 </article>

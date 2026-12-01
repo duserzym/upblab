@@ -68,7 +68,7 @@ export function atlasStatus(row: MountRow): { text: string; label: string } {
     const parts = Number.isFinite(timestamp) ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).formatToParts(timestamp) : [];
     const published = parts.length ? `${parts.find(p => p.type === 'day')?.value} ${parts.find(p => p.type === 'month')?.value}` : '';
     return {
-      text: `Atlas${atlas.version != null ? ` v${atlas.version}` : ''}${published ? `; ${published}` : ''}`,
+      text: `Atlas${atlas.version != null ? ` v${atlas.version}` : ''}${published ? `, published ${published}` : ''}`,
       label: `Has a published atlas${atlas.version != null ? `, version ${atlas.version}` : ''}`,
     };
   }
@@ -84,14 +84,14 @@ export function mountHomeLink(row: MountRow, viewAs = false): string {
 }
 
 export function runStatus(row: SessionRow): { tone: 'ok' | 'warning' | 'text-faint'; text: string } {
-  if (row.detailsPending) return { tone: 'text-faint', text: row.runs === null ? 'loading reductions…' : `${row.runs} run${row.runs === 1 ? '' : 's'}; loading reductions…` };
+  if (row.detailsPending) return { tone: 'text-faint', text: row.runs === null ? 'loading reductions…' : `${row.runs} run${row.runs === 1 ? '' : 's'}. Loading reductions…` };
   if (row.runs === null) return { tone: 'text-faint', text: 'reductions unavailable' };
   if (!row.runs) return { tone: 'text-faint', text: 'not reduced' };
   if (row.latest && ['failed', 'running', 'pending', 'queued'].includes(row.latest.status))
-    return { tone: 'warning', text: `${row.latest.status}; ${row.runs} run${row.runs === 1 ? '' : 's'}` };
+    return { tone: 'warning', text: `Status: ${row.latest.status}. ${row.runs} run${row.runs === 1 ? '' : 's'}` };
   if (!row.preferred) return { tone: 'warning', text: `${row.runs} run${row.runs === 1 ? '' : 's'}, none preferred` };
   const r = row.preferred;
-  return { tone: 'ok', text: `preferred; ${r.pipeline_name} ${r.pipeline_version}${r.completed_at ? `; ${day(r.completed_at)}` : `; ${r.status}`}` };
+  return { tone: 'ok', text: `Preferred run. Pipeline: ${r.pipeline_name} ${r.pipeline_version}${r.completed_at ? `. Completed: ${day(r.completed_at)}` : `. Status: ${r.status}`}` };
 }
 
 export function kindSegments(count: number, maximum: number, counts?: Record<string, number> | null) {

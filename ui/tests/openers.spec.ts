@@ -420,7 +420,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     const info = details(page);
     await expect(info.getByRole('heading', { name: 'Zircon_4', exact: true })).toBeVisible();
     await expect(tile).toHaveAttribute('data-collapsed', 'false');
-    await expect(info).toContainText('Sample A; grain area/2');
+    await expect(info).toContainText('Sample: Sample A Grain: area/2');
     await expect(info).toContainText('559 ± 9 Ma');
     await expect(info).toContainText('discordant');
     await expect(info).toContainText('high ratio scatter');
@@ -431,7 +431,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     await inside(info.getByRole('button', { name: 'Edit in UPbRPy Studio', exact: true }), tile);
     const run = info.getByTestId('spot-run');
     await expect(run).toContainText('run-preferre');
-    await expect(run).toContainText('Pipeline 0.1.0; Demo analyst');
+    await expect(run).toContainText('Pipeline: 0.1.0 Operator: Demo analyst');
     await expect.poll(async () => {
       const body = await info.evaluate(el => ({ scroll: el.scrollHeight, visible: el.clientHeight }));
       return body.scroll <= body.visible + 1;

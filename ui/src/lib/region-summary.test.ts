@@ -73,7 +73,7 @@ describe('images title', () => {
   const samples = ['A', 'B', 'C'].map(sample_name => normalise({ sample_name }));
   const refs = ['91500', 'Plesovice'].map(reference_material_name => normalise({ kind: 'standard', reference_material_name }));
   it('names up to two unknowns and counts the rest, with standards in the tooltip', () => {
-    expect(imagesTitle('Demo', [...refs, ...samples])).toEqual({ label: 'Demo', samples: 'A, B +1', text: 'SEM images; Demo; A, B +1', full: 'Mount Demo: A, B, C; standards 91500, Plesovice' });
+    expect(imagesTitle('Demo', [...refs, ...samples])).toEqual({ label: 'Demo', samples: 'A, B +1', text: 'SEM images. Mount: Demo. Samples: A, B +1', full: 'Mount Demo: A, B, C. standards 91500, Plesovice' });
   });
   it('names references only when there are no unknowns', () => {
     expect(imagesTitle('Demo', refs).samples).toBe('91500, Plesovice');
@@ -81,7 +81,7 @@ describe('images title', () => {
   });
   it('handles empty labels and empty mounts', () => {
     expect(imagesTitle(null, samples).text).toBe('SEM images');
-    expect(imagesTitle('Demo', []).text).toBe('SEM images; Demo');
+    expect(imagesTitle('Demo', []).text).toBe('SEM images. Mount: Demo');
   });
   it('prefers the reported known project and ignores unrelated status', () => {
     const row = normalise({ atlas_project_id: 'p1', mount_id: 'm1' });

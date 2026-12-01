@@ -24,7 +24,8 @@ const schedule: ScheduleItem[] = [
   { step_id: 'diss-step', method_code: 'SP-TIMS-DISS', step_name: 'Dissolution', date: '2026-11-12', capsule_count: 9, minerals: ['zircon'] },
   { step_id: 'diss-step', method_code: 'SP-TIMS-DISS', step_name: 'Dissolution', date: '2026-11-13', capsule_count: 6, minerals: ['zircon', 'apatite'] },
 ];
-const row = (index: number, set = sets[0].id): BatchOut => ({ ...batch, id: index ? `usage-${index}` : batch.id, capsule_set_id: set, started_on: '2025-01-01', schedule });
+const usageSamples = [{ id: 'invented-usage-a', name: 'Invented zircon A' }, { id: 'invented-usage-b', name: 'Invented zircon B' }];
+const row = (index: number, set = sets[0].id): BatchOut => ({ ...batch, id: index ? `usage-${index}` : batch.id, capsule_set_id: set, started_on: '2025-01-01', samples: usageSamples, schedule });
 const history = (page: Page) => page.getByRole('region', { name: 'Capsule sets', exact: true });
 const card = (page: Page, set = 'Krogh K') => history(page).getByRole('article', { name: set, exact: true });
 const day = (page: Page, date: string, set?: string) => card(page, set).locator(`button[data-day="${date}"]`);
@@ -93,7 +94,7 @@ async function start(page: Page, options: { total?: number; readOnly?: boolean; 
         { ...schedule[0], date: '2026-11-12', capsule_count: 10 },
         { ...schedule[0], date: '2026-11-13', capsule_count: 15 },
       ] }));
-      if (inNovember && options.legacy) body = [{ ...row(0), started_on: '2026-11-06', schedule: undefined }];
+      if (inNovember && options.legacy) body = [{ ...row(0), started_on: '2026-11-06', samples: undefined, schedule: undefined }];
       // Real history for a second set, and an off-lab record that must never appear.
       if (inNovember && !options.legacy && !options.total && !options.catalog) (body as BatchOut[]).push(
         { ...row(999, 'inactive-set'), schedule: [{ ...schedule[0], capsule_count: 2 }] },
@@ -135,7 +136,7 @@ test('shows aligned usage per set, hover and keyboard details, and exact batch/s
   await expect(day(page, latest, 'Lumen L')).toHaveAccessibleName(/No recorded activity/);
   await expect(history(page).getByRole('button', { name: /Usage calendar/ })).toHaveCount(0);
   const ca = day(page, '2026-11-10');
-  await expect(ca).toHaveAccessibleName(/45 capsule-step records; 3 step entries/);
+  await expect(ca).toHaveAccessibleName(/45 capsule-step records. 3 step entries/);
   await expect(day(page, '2026-11-10', 'Fable F')).toHaveAccessibleName(/2 capsule-step records/);
   await expect(ca).toHaveAttribute('data-level', '4');
   await ca.hover();
@@ -153,8 +154,9 @@ test('shows aligned usage per set, hover and keyboard details, and exact batch/s
   await expect(day(page, '2026-11-12')).toBeFocused();
   await day(page, '2026-11-12').press('Enter');
   const detail = card(page).getByRole('region', { name: /Usage on.*November 12/ });
-  await expect(detail.getByRole('button', { name: /Z1.*9 capsules/ })).toHaveCount(3);
-  await expect(detail).toContainText('Dissolution; SP-TIMS-DISS');
+  await expect(detail.getByRole('button', { name: /Z1.*Samples: Invented zircon A, Invented zircon B.*Capsules: 9/ })).toHaveCount(3);
+  await expect(detail).toContainText('Step: Dissolution Method: SP-TIMS-DISS');
+  await expect(detail).toContainText('Samples: Invented zircon A, Invented zircon B');
   await detail.getByRole('button', { name: 'Close details' }).focus();
   await detail.getByRole('button', { name: 'Close details' }).press('Escape');
   await expect(detail).toHaveCount(0);
@@ -171,7 +173,7 @@ test('shows aligned usage per set, hover and keyboard details, and exact batch/s
   await expect(history(page).getByRole('region', { name: 'Capsule set editor' }).getByRole('button', { name: 'History', exact: true })).toBeVisible();
   await history(page).getByRole('button', { name: 'Close set', exact: true }).click();
   await expect(history(page).getByRole('button', { name: 'Edit capsule set Krogh K' })).toBeFocused();
-  await detail.getByRole('button', { name: /Z1.*9 capsules/ }).first().click();
+  await detail.getByRole('button', { name: /Z1.*Samples: Invented zircon A, Invented zircon B.*Capsules: 9/ }).first().click();
   await expect(page.getByRole('group', { name: 'Choose a batch step' }).getByRole('button', { name: /Dissolution/ })).toHaveAttribute('aria-pressed', 'true');
   expect(state.details).toContain(`/v1/tims/batches/${batch.id}`); expect(state.writes).toHaveLength(0);
 });
@@ -229,9 +231,9 @@ test('legacy records show only a striped batch start, never inferred capsule cou
   await expect(marker).toHaveAttribute('data-level', 'legacy');
   await expect(marker).toHaveAccessibleName(/1 batch start only/);
   await expect(day(page, '2026-11-07')).toHaveAccessibleName(/No activity in loaded records/);
-  await expect(card(page)).toContainText('0 loaded active days; 1 batch-start day');
+  await expect(card(page)).toContainText('0 loaded active days. 1 batch-start day');
   await marker.click();
-  await expect(card(page).getByRole('button', { name: /Batch start.*2026-11-06/ })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: /Batch start.*Samples: Not recorded.*Started: Friday, November 6, 2026/ })).toBeVisible();
   expect(state.details).toHaveLength(0);
 });
 

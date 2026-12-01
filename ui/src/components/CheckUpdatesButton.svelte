@@ -79,7 +79,7 @@
   bind:this={button}
   class="tab icon"
   aria-label="Check for updates"
-  title="Check for updates; UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : `; ${view.text}`}{updater.standards.warning ? '; Standards warning' : ''}"
+  title="Check for updates. UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : `. Status: ${view.text}`}{updater.standards.warning ? '. Standards warning' : ''}"
   data-testid="check-updates"
   data-badge={view.badge ? 'true' : undefined}
   aria-busy={view.busy}

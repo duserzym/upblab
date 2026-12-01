@@ -1,13 +1,14 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import type { Snippet } from 'svelte';
   import type { Sort } from '../../lib/home';
   let { section, query = $bindable(''), sort = $bindable<Sort>('newest'), count, total, summary, filtered = false, progress, cap, refresh, busy = false, options, compact = false, legend }:
-    { section: string; query?: string; sort?: Sort; count: number; total: number; summary?: string; filtered?: boolean; progress?: string; cap?: { shown: number; total: number; hasMore?: boolean; loadRest: () => void }; refresh?: () => void; busy?: boolean; options?: Snippet; compact?: boolean; legend?: Snippet } = $props();
+    { section: string; query?: string; sort?: Sort; count: number; total: number; summary?: number; filtered?: boolean; progress?: string; cap?: { shown: number; total: number; hasMore?: boolean; loadRest: () => void }; refresh?: () => void; busy?: boolean; options?: Snippet; compact?: boolean; legend?: Snippet } = $props();
 </script>
 <header class="toolbar" class:compact>
   <div class="row toolbar-title">
   <h2>{section}</h2>
-  <span class="muted small count">{total}{summary ? `; ${summary}` : ''}</span>
+  <span class="muted small count"><Facts values={{Total: total, 'With atlas': summary}} /></span>
   {#if query.trim() || filtered}<span class="muted small">{count} matching</span>{/if}
   {#if progress}<span class="muted small" role="status">{progress}</span>{/if}
   {@render legend?.()}
@@ -22,7 +23,7 @@
   {#if refresh}<button class="btn small" disabled={busy} onclick={refresh}>{busy ? 'Refreshing…' : 'Refresh'}</button>{/if}
   </div>
 {#if cap && (cap.shown < cap.total || cap.hasMore)}
-  <p class="muted small scope">Showing {cap.shown}{cap.hasMore ? '; More available' : ` of ${cap.total}`}; <button class="btn small" disabled={busy} onclick={cap.loadRest}>{cap.hasMore ? 'Load more' : 'Load the rest'}</button></p>
+  <p class="muted small scope">Showing {cap.shown}{cap.hasMore ? '. More available' : ` of ${cap.total}`}. <button class="btn small" disabled={busy} onclick={cap.loadRest}>{cap.hasMore ? 'Load more' : 'Load the rest'}</button></p>
 {/if}
 </header>
 <style>

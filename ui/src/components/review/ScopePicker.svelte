@@ -3,8 +3,8 @@
   let prompted = false;
 </script>
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { ownerName } from '../../lib/records.svelte';
-  import { plural } from '../../lib/plural';
   import { tick, untrack, type Snippet } from 'svelte';
   import { review } from '../../lib/review.svelte';
   import { settings } from '../../lib/settings.svelte';
@@ -21,15 +21,15 @@
   const name = $derived(session?.session_key ?? mount?.label ?? 'Choose a session or mount');
   const matching = $derived(scopeRows(review.sessions, review.mounts, query));
   const columns = $derived([
-    matching.sessions.map(s => ({ id: s.id, kind: 'session' as const, name: s.session_key, facts: [ownerName(s) ? `Owner: ${ownerName(s)}` : '', s.material ? `Material: ${s.material}` : '', plural(s.acquisition_count, 'spot'), sessionStatus(s)].filter(Boolean).join('; ') })),
-    matching.mounts.map(m => ({ id: m.id, kind: 'mount' as const, name: m.label, facts: [ownerName(m) ? `Owner: ${ownerName(m)}` : '', plural(m.spot_count, 'spot')].filter(Boolean).join('; ') })),
+    matching.sessions.map(s => ({ id: s.id, kind: 'session' as const, name: s.session_key, facts: {Owner: ownerName(s), Material: s.material, Spots: s.acquisition_count, Reduction: sessionStatus(s)} })),
+    matching.mounts.map(m => ({ id: m.id, kind: 'mount' as const, name: m.label, facts: {Owner: ownerName(m), Spots: m.spot_count} })),
   ]);
   const runs = $derived(completeRuns(review.runs));
   const resolved = $derived(resolvedRun(runs, review.scope?.kind === 'session' ? review.scope.run : undefined));
   const preferred = $derived(resolvedRun(runs));
   const runChoices = $derived(preferred ? [{ value: 'preferred', run: preferred, alias: true }, ...runs.map(run => ({ value: run.id, run, alias: false }))] : []);
   const lengths = $derived(open === 'scope' ? columns.map(c => c.length) : [runChoices.length]);
-  const runValue = $derived(resolved ? `${formatRunTime(resolved.started_at)}; ${resolved.id.slice(0, 8)}` : 'No complete runs');
+  const runValue = $derived(resolved ? `Started: ${formatRunTime(resolved.started_at)}. Run: ${resolved.id.slice(0, 8)}` : 'No complete runs');
   $effect(() => {
     if (active && settings.loaded && review.state === 'ready' && !review.scope && !prompted) {
       prompted = true;
@@ -98,7 +98,7 @@
         title={name} bind:this={sessionField} onclick={() => void toggle('scope')}>
         {@render icon('m2 6 8-4 8 4-8 4zm0 4 8 4 8-4M2 14l8 4 8-4', 'leading')}
         <span class="field-text"><small>{review.scope?.kind === 'mount' ? 'Mount' : 'Session'}</small><span class="value">{name}</span></span>
-        {#if review.scope}<span class="facts">{session ? `Material: ${session.material}; ${plural(session.acquisition_count, 'spot')}` : plural(mount?.spot_count ?? review.rows.length, 'spot')}</span>{/if}
+        {#if review.scope}<span class="facts"><Facts values={{Material: session?.material, Spots: session?.acquisition_count ?? mount?.spot_count ?? review.rows.length}} /></span>{/if}
         {@render icon('m5 7 5 5 5-5', 'chevron')}
       </button>
       {#if review.scope?.kind === 'session'}
@@ -133,7 +133,7 @@
                     tabindex={(cursor.column === column && cursor.index === index) || (cursor.column !== column && index === 0) ? 0 : -1}
                     data-column={column} data-index={index} onfocus={() => cursor = { column, index }}
                     onkeydown={e => navigate(e, column, index)} onclick={() => chooseScope(row.kind, row.id)}>
-                    <span class="option-name">{row.name}</span><small class="muted option-facts">{row.facts}</small><span class="check" aria-hidden="true">{selected ? '✓' : ''}</span>
+                    <span class="option-name">{row.name}</span><small class="muted option-facts"><Facts values={row.facts} /></small><span class="check" aria-hidden="true">{selected ? '✓' : ''}</span>
                   </button>
                 {/each}
               </div>
@@ -150,8 +150,8 @@
               tabindex={cursor.index === index ? 0 : -1} data-column="0" data-index={index} data-run={choice.value}
               onfocus={() => cursor = { column: 0, index }} onkeydown={e => navigate(e, 0, index)} onclick={() => chooseRun(choice.value)}>
               <span class="run-description">
-                <span>{choice.alias ? (r.is_preferred_for_session ? 'Preferred run' : 'Newest run, not preferred') : `${formatRunTime(r.started_at)}; ${r.id.slice(0, 8)}`}</span>
-                <small class="muted">{choice.alias ? `${formatRunTime(r.started_at)}; ${r.id.slice(0, 8)}; ` : ''}{[r.run_by, r.upbrpy_version || r.pipeline_version].filter(Boolean).join('; ')}; {plural(r.result_count, 'spot')}</small>
+                <span>{choice.alias ? (r.is_preferred_for_session ? 'Preferred run' : 'Newest run, not preferred') : `Started: ${formatRunTime(r.started_at)}. Run: ${r.id.slice(0, 8)}`}</span>
+                <small class="muted"><Facts values={{Started: choice.alias ? formatRunTime(r.started_at) : null, Run: choice.alias ? r.id.slice(0,8) : null, Analyst: r.run_by, Pipeline: r.upbrpy_version || r.pipeline_version, Spots: r.result_count}} /></small>
                 {#if r.parsing_changed_at}<small class="warning">made before spot names were re-parsed</small>{/if}
               </span>
               <span class="run-badges">{#if r.is_preferred_for_session}<span class="badge success">Preferred</span>{/if}{#if r.id === runs[0]?.id}<span class="badge warning">Newest</span>{/if}</span>

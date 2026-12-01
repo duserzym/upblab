@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { type VersionOut } from '../../lib/tims-api';
   import { formatSpikeValue, isotopeLabel, subfractionLabel, uncertaintyLabel, versionStatusLabel } from '../../lib/spike-format';
   import { spikeDois } from '../../lib/spike-reference';
@@ -10,7 +11,7 @@
 <section class="panel stack composition" aria-label="Spike composition">
   <header class="stack">
     <div class="row">
-      <h4>{version.solution_name}; {subfractionLabel(version.subfraction, version.subfraction_name)}; {version.version}</h4>
+      <h4><Facts values={{Solution: version.solution_name, Subfraction: subfractionLabel(version.subfraction, version.subfraction_name), Version: version.version}} /></h4>
       <span class="badge" class:current={version.status === 'current'} class:warning={version.status === 'withdrawn'} class:muted={version.status === 'superseded'}>{versionStatusLabel(version.status)}</span>
     </div>
     {#if !version.is_current}<p class="warning small">This version is not current.</p>{/if}

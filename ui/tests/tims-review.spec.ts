@@ -17,14 +17,14 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
       await expect(crop.locator('clipPath polygon')).toHaveCount(1); await expect(crop.locator('image[href]')).not.toHaveCount(0);
       await expect(section.locator('strong').filter({ hasText: /^Zircon_1$/ })).toBeVisible();
       await expect(section).toContainText('Synthetic-A'); await expect(section).toContainText('K1'); await expect(section).toContainText('Krogh');
-      await expect(section).toContainText('Synthetic analyst'); await expect(section).toContainText('2026-11-06');
+      await expect(section).toContainText('Synthetic analyst'); await expect(section).toContainText('Batch started: 6 Nov 2026');
       await expect(section).toContainText('Temperature: 180 °C'); await expect(section).toContainText('Duration: 12 h');
       await expect(section).toContainText('Dissolution'); await expect(section).toContainText('Acid: 29 M HF'); await expect(section).toContainText('Duration: 48 h');
       await expect(section).toContainText('dissolved during CA'); await expect(section).toContainText('Synthetic recorded outcome');
-      await expect(section).toContainText('Synthetic fragment A'); await expect(section).toContainText('Synthetic spike; Master; v1; superseded');
+      await expect(section).toContainText('Synthetic fragment A'); await expect(section).toContainText('Solution: Synthetic spike. Subfraction: Master. Version: v1. Status: superseded');
       await expect(section).toContainText('from this grain');
       const tree = page.getByRole('tree', { name: 'Result spots', exact: true });
-      await expect(tree.getByText(/z1; K1/).first()).toBeAttached();
+      await expect(tree.getByText(/Fraction: z1 Capsule: K1/).first()).toBeAttached();
       const plucked = page.getByRole('button', { name: 'Plucked 3', exact: true });
       await expect(plucked).toHaveAttribute('aria-pressed', 'false'); await plucked.click();
       await expect(page.locator('[data-spot-key]')).toHaveCount(3);

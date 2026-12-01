@@ -145,7 +145,7 @@
           <button class="panel solution" aria-pressed={solutionId === solution.id} aria-label={solution.name} onclick={() => selectSolution(solution)}>
             <span class="row title-line"><strong>{solution.name}</strong>{#if spikeDefault?.default_spike_solution_id === solution.id}<StatusChip text="Default" />{/if}<MetaChip text={solution.origin === 'registry' ? 'EARTHTIME' : 'Lab'} />{#if !solution.active}<StatusChip text="Inactive" />{/if}</span>
             {#if aliases.length}<span class="small muted">also {aliases.join(', ')}</span>{/if}
-            {#if solution.isotopes.length}<span class="small muted" aria-label={solution.isotopes.join('; ')}>{solution.isotopes.map(isotopeLabel).join('; ')}</span>{/if}
+            {#if solution.isotopes.length}<span class="small muted" aria-label={solution.isotopes.join('; ')}>{#each solution.isotopes as isotope}<span>{isotopeLabel(isotope)}</span> {/each}</span>{/if}
             <span class="small muted">{count} current {count === 1 ? 'version' : 'versions'}</span>
           </button>
         {:else}<p class="small muted">{busy ? 'Loading spikes…' : 'No visible spikes.'}</p>{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../components/ui/Facts.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
   import SavedDataPanel from '../components/SavedDataPanel.svelte';
   import UpdatesPanel from '../components/UpdatesPanel.svelte';
@@ -158,12 +159,12 @@
               <dt>State</dt>
               <dd>
                 <span class="dot" style="background: {status.phase === 'ready' ? 'var(--ok)' : status.phase === 'failed' ? 'var(--danger)' : 'var(--text-faint)'}"></span>
-                {status.phase === 'ready' ? 'running' : status.phase}{status.phase === 'starting' && status.step ? `; ${status.step}` : ''}
+                <Facts values={{State: status.phase === 'ready' ? 'running' : status.phase, Step: status.phase === 'starting' ? status.step : null}} />
               </dd>
               <dt>PostgreSQL</dt>
-              <dd>{status.postgres.running ? `127.0.0.1:${status.postgres.port}` : 'stopped'}{status.postgres.source ? `; ${status.postgres.source}` : ''}</dd>
+              <dd><Facts values={{Address: status.postgres.running ? `127.0.0.1:${status.postgres.port}` : 'stopped', Source: status.postgres.source}} /></dd>
               <dt>Service</dt>
-              <dd>{status.url ?? (status.service.running ? `127.0.0.1:${status.service.port}` : 'stopped')}{status.service.source ? `; ${status.service.source === 'dev' ? status.service.path : `bundle ${status.service.version}`}` : ''}</dd>
+              <dd><Facts values={{Address: status.url ?? (status.service.running ? `127.0.0.1:${status.service.port}` : 'stopped'), Source: status.service.source ? status.service.source === 'dev' ? status.service.path : `bundle ${status.service.version}` : null}} /></dd>
               {#if status.error}<dt>Error</dt><dd class="error">{status.error}</dd>{/if}
             </dl>
           {/if}

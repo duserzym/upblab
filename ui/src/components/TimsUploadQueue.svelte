@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from './ui/Facts.svelte';
   import { timsUpload } from '../lib/tims-upload.svelte';
   import { oversight } from '../lib/oversight.svelte';
   import { shell } from '../lib/shell.svelte';
@@ -12,7 +13,7 @@
       {#each timsUpload.rows as row (row.key)}
         <div class="file-row" data-testid="tims-upload-row" data-state={row.state}>
           <strong title={row.source.name}>{row.source.name}</strong><span>{row.source.size.toLocaleString()} bytes</span><span class="destination" title={labNames[row.lab]||row.lab}>{labNames[row.lab]||row.lab}</span>
-          <span>{row.state}{row.state==='hashing'?`; ${Math.round(row.hashed/Math.max(1,row.source.size)*100)}% hashed`:row.state==='uploading'?`; ${row.sent.toLocaleString()} bytes sent`:''}</span>
+          <span><Facts values={{State: row.state, Hashed: row.state==='hashing' ? `${Math.round(row.hashed/Math.max(1,row.source.size)*100)}%` : null, 'Bytes sent': row.state==='uploading' ? row.sent.toLocaleString() : null}} /></span>
           {#if row.error}<span class="warning" title={row.error}>{row.error}</span>{/if}
           {#if row.state==='failed'}<button class="btn small" disabled={timsUpload.busy||!!oversight.viewAs} onclick={()=>timsUpload.retry(row)}>Retry {row.source.name}</button>{/if}
         </div>

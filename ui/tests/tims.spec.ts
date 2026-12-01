@@ -10,6 +10,7 @@ import { inventedElements } from './fixtures/tims-atlas';
 import { writeCapsulePreparation } from '../src/lib/tims-capsule-intake';
 import { readSpikingSession, writeSpikingSession } from '../src/lib/tims-spiking';
 import { writeColumnNotes } from '../src/lib/tims-protocol';
+import { displayDate } from '../src/lib/display-date';
 import type { ColumnProtocolOut, SourceOut } from '../src/lib/tims-api';
 // Preserve the stack in the supervisor's run if a Svelte runtime error recurs.
 const pageErrors = new WeakMap<Page, string[]>();
@@ -206,7 +207,7 @@ test('missing source and operator labels use shared cached names', async ({ page
   } });
   await openBatch(page); await expect(page.getByRole('region', { name: 'Chemistry batch' })).toContainText('Invented other analyst');
   await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
-  await expect(page.getByRole('region', { name: 'Capsule details' })).toContainText('Mount: Shared invented mount; Grain: 3');
+  await expect(page.getByRole('region', { name: 'Capsule details' })).toContainText('Mount: Shared invented mount Grain: 3');
   expect(await readCount(page, '/v1/accounts?limit=500')).toBe(1); expect(await readCount(page, '/v1/mounts/mount-demo')).toBe(1); expect(await readCount(page, '/v1/mounts/mount-demo/elements')).toBe(1);
 });
 for (const [width, height] of [[1280, 800], [1440, 900]]) {
@@ -282,7 +283,7 @@ test('an open batch retains the multi-lab selector and returns to the selected l
 test('step edits are durable while offline, then sent with an Idempotency-Key', async ({ page }) => {
   await start(page, { cached: { asOf: '2026-11-06T10:00:00Z', reason: 'unreachable' } }); await openBatch(page);
   const step = await openStep(page, 'Chemical abrasion'); await step.getByRole('button', { name: 'Edit step', exact: true }).click(); await step.getByLabel('Temperature (°C)').fill('195'); await step.getByRole('button', { name: 'Save step here' }).click();
-  await expect(page.getByRole('complementary', { name: 'Saved edits' })).toContainText('1 edit not sent yet'); expect(await writes(page)).toHaveLength(0);
+  await expect(page.getByRole('complementary', { name: 'Saved edits' })).toContainText('Saved here, not sent yet: 1 edit'); expect(await writes(page)).toHaveLength(0);
   const changed = { ...batch, steps: batch.steps.map(s => s.id === 'ca-step' ? { ...s, parameters: { ...s.parameters, temperature_c: 195 } } : s) };
   await reply(page, `PATCH /v1/tims/batches/${batch.id}/steps/ca-step`, 200, changed.steps[0]); await reply(page, `/v1/tims/batches/${batch.id}`, 200, changed); await reply(page, '/v1/accounts/me', 200, { id: 'invented-account', username: 'demo' });
   await page.evaluate(() => { (window as unknown as { __fake: { goOnline(): void } }).__fake.goOnline(); window.dispatchEvent(new Event('online')); }); await expect.poll(() => writes(page)).toHaveLength(1); const [write] = await writes(page);
@@ -299,7 +300,7 @@ test('spike picker chooses registered versions without composition review and ke
   const picker = page.getByRole('region', { name: 'Spike version picker' }); await expect(picker.getByLabel('Solution', { exact: true }).getByRole('option')).toHaveCount(solutions.length + 1); await picker.getByLabel('Solution', { exact: true }).selectOption('synthetic-solution'); await picker.getByLabel('Subfraction', { exact: true }).selectOption('synthetic-bottle'); await picker.getByRole('checkbox', { name: 'Show older versions' }).check(); await picker.getByLabel('Version', { exact: true }).selectOption(version.id);
   await expect(picker.getByRole('region', { name: 'Spike composition' })).toHaveCount(0); await expect(picker).toContainText('not current'); expect(await writes(page)).toHaveLength(0);
   await picker.getByRole('button', { name: 'Use version' }).click(); await expect(picker).toHaveCount(0); expect(await writes(page)).toHaveLength(0);
-  await expect(step).toContainText('Spike: Synthetic spike; v1');
+  await expect(step).toContainText('Spike: Synthetic spike Version: v1');
   await step.getByRole('button', { name: /^(Change|Choose spike)$/ }).click();
   await expect(picker.getByLabel('Solution', { exact: true }).getByRole('option')).toHaveCount(solutions.length + 1);
   expect(await readCount(page, '/v1/tims/spikes?limit=500')).toBe(1);
@@ -326,7 +327,7 @@ test('spikes have a compact catalogue, a default master calibration and disclose
   await expect(catalogue).toContainText('also REF-X'); await expect(catalogue).toContainText('2 current versions');
   const master = detail.getByRole('region', { name: 'EARTHTIME master solution', exact: true });
   await expect(master.getByRole('row', { name: /^View v1/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(composition.getByRole('heading')).toContainText([`${publishedVersion.solution_name}; EARTHTIME master solution; v1`, 'Reference']);
+  await expect(composition.getByRole('heading')).toContainText([`Solution: ${publishedVersion.solution_name} Subfraction: EARTHTIME master solution Version: v1`, 'Reference']);
   await expect(page.getByRole('region', { name: 'Spikes', exact: true })).not.toContainText(/registry|overlay/);
   await expect(detail.getByRole('row', { name: /^View v2/ })).toBeHidden();
   await expect(detail.getByRole('row', { name: /^View v0/ })).toBeHidden();
@@ -434,7 +435,7 @@ test('column reference opens externally and starts an empty batch copy that can 
   await step.getByRole('button', { name: 'Save step here' }).click();
   await expect.poll(() => writes(page)).toHaveLength(1);
   expect((await writes(page))[0]).toMatchObject({ method: 'PATCH', path: `/v1/tims/batches/${batch.id}/steps/${columnStep.id}`, body: { notes: saved.notes } });
-  await step.getByText('Column protocol; edited', { exact: true }).click();
+  await step.getByText('Column protocol (edited)', { exact: true }).click();
   await expect(step.getByRole('heading', { name: 'Invented batch protocol', exact: true })).toBeVisible();
   await expect(step.locator('.column-protocol')).toContainText('Record the trial identifier.');
   await expect(step.locator('.attribution')).toHaveText('Boise State Isotope Geology Laboratory · U-Th-Pb Lab Guidebook · edited copy');
@@ -457,7 +458,7 @@ test('capsules retain inherited and saved copies and start empty when their sche
   await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const drawer = page.getByRole('region', { name: 'Capsule details' });
   await drawer.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await drawer.getByText('Column protocol; edited', { exact: true }).click();
+  await drawer.getByText('Column protocol (edited)', { exact: true }).click();
   await expect(drawer.getByRole('heading', { name: 'Invented inherited protocol', exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Print column protocol' })).toBeVisible();
   await drawer.getByRole('button', { name: 'Edit protocol copy', exact: true }).click();
@@ -501,13 +502,13 @@ test('a new batch inherits its lab protocol, prints it, and seeds batch and caps
   await page.getByRole('form', { name: 'New batch' }).getByLabel('Active capsule set').selectOption(batch.capsule_set_id);
   await page.getByRole('button', { name: 'Create batch', exact: true }).click();
   const step = await openStep(page, 'Column chemistry');
-  await step.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
+  await step.getByText('Column protocol (lab protocol rev 3)', { exact: true }).click();
   await expect(step.locator('.column-protocol')).toContainText('Step A: rinse twice.');
   await expect(step.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   await expect(step.getByRole('link', { name: inventedProtocol.title, exact: true })).toHaveAttribute('href', inventedProtocol.source_url);
   await expect(step.locator('.attribution')).toHaveText(inventedProtocol.attribution);
   await step.getByRole('button', { name: 'Edit step', exact: true }).click();
-  await step.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
+  await step.getByText('Column protocol (lab protocol rev 3)', { exact: true }).click();
   await step.getByRole('button', { name: 'Add protocol copy', exact: true }).click();
   await expect(step.getByLabel('Protocol text')).toHaveValue(inventedProtocol.text);
   await step.getByRole('button', { name: 'Use inherited protocol', exact: true }).click();
@@ -516,7 +517,7 @@ test('a new batch inherits its lab protocol, prints it, and seeds batch and caps
   await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await capsule.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
+  await capsule.getByText('Column protocol (lab protocol rev 3)', { exact: true }).click();
   await capsule.getByRole('button', { name: 'Add protocol copy', exact: true }).click();
   await expect(capsule.getByLabel('Protocol text')).toHaveValue(inventedProtocol.text);
   await capsule.getByLabel('Protocol text').fill('Invented capsule override\nStep B: record the trial.');
@@ -537,7 +538,7 @@ test('saved capsule text overrides batch and lab protocols', async ({ page }) =>
   await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await capsule.getByText('Column protocol; edited', { exact: true }).click();
+  await capsule.getByText('Column protocol (edited)', { exact: true }).click();
   await expect(capsule.getByRole('heading', { name: 'Invented saved capsule', exact: true })).toBeVisible();
   await expect(capsule.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   await capsule.getByRole('button', { name: 'Use inherited protocol', exact: true }).click();
@@ -549,7 +550,7 @@ test('an owner saves the loaded revision online and reads protocol history', asy
     [`/v1/history/column-protocol/${inventedProtocol.id}`]: [{ id: 'invented-protocol-history', actor: 'Invented owner', action: 'updated' }] },
     apiReplies: { [`PATCH /v1/tims/column-protocols/${inventedProtocol.id}`]: { status: 200, body: saved } } });
   const area = await openLabProtocols(page), row = area.getByRole('article', { name: 'HCl anion lab protocol', exact: true });
-  await expect(row).toContainText('Revision 3'); await expect(row).toContainText(inventedProtocol.updated_at);
+  await expect(row).toContainText('Revision: 3'); await expect(row).toContainText(`Updated: ${displayDate(inventedProtocol.updated_at)}`);
   await row.getByRole('button', { name: 'History', exact: true }).click();
   await expect(row.getByRole('region', { name: 'History' })).toContainText('Invented owner');
   await row.getByRole('button', { name: 'Edit HCl anion lab protocol', exact: true }).click();
@@ -559,7 +560,7 @@ test('an owner saves the loaded revision online and reads protocol history', asy
   await expect.poll(() => writes(page)).toHaveLength(1);
   expect((await writes(page))[0]).toMatchObject({ method: 'PATCH', path: `/v1/tims/column-protocols/${inventedProtocol.id}`,
     body: { revision: 3, text: saved.text, title: saved.title, attribution: saved.attribution, source_url: saved.source_url } });
-  await expect(row).toContainText('Revision 4');
+  await expect(row).toContainText('Revision: 4');
   await expect(area.getByRole('form', { name: 'Lab protocol editor' })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Saved edits' })).toHaveCount(0);
 });
@@ -581,7 +582,7 @@ test('members see lab protocols read-only and can print the saved text offline',
   await expect(area).toContainText("Only lab owners can edit the lab's column protocol.");
   await expect(area.getByRole('button', { name: /^(Edit|Create) .* lab protocol$/ })).toHaveCount(0);
   const row = area.getByRole('article', { name: 'HCl anion lab protocol', exact: true });
-  await row.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
+  await row.getByText('Column protocol (lab protocol rev 3)', { exact: true }).click();
   await expect(row.locator('.column-protocol')).toContainText('Step A: rinse twice.');
   await expect(row.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   expect(await writes(page)).toHaveLength(0);
@@ -639,17 +640,17 @@ test('queued capsule edits retain names and colors, exclude archived sets from n
   await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click();
   // Saving only a color must not append an unchanged metadata PATCH behind the rename.
   await form.getByLabel('Set color').selectOption('rose'); await form.getByRole('button', { name: 'Save capsule set here' }).click();
-  const saved = page.getByRole('complementary', { name: 'Saved edits' }); await expect(saved).toContainText('1 edit not sent yet');
+  const saved = page.getByRole('complementary', { name: 'Saved edits' }); await expect(saved).toContainText('Saved here, not sent yet: 1 edit');
   await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click();
   await form.getByRole('button', { name: 'Archive set', exact: true }).click();
   await page.getByRole('dialog', { name: 'Archive capsule set' }).getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(area).toContainText('No active capsule sets'); await expect(saved).toContainText('2 edits not sent yet');
+  await expect(area).toContainText('No active capsule sets'); await expect(saved).toContainText('Saved here, not sent yet: 2 edits');
   await nav.getByRole('button', { name: 'Batches', exact: true }).click();
   await expect(page.getByLabel('Capsule set', { exact: true }).locator('option[value="set-k"]')).toHaveText('Queued name K');
   await nav.getByRole('button', { name: 'Capsule sets', exact: true }).click(); await area.getByLabel('Show archived sets').check();
   await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toHaveAttribute('data-palette', 'rose');
   await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click(); await form.getByRole('button', { name: 'Restore set', exact: true }).click();
-  await expect(saved).toContainText('3 edits not sent yet'); await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toContainText('Active');
+  await expect(saved).toContainText('Saved here, not sent yet: 3 edits'); await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toContainText('Active');
   expect(await writes(page)).toHaveLength(0);
   await reply(page, '/v1/accounts/me', 200, fixtures['/v1/accounts/me']);
   const updated = { ...batch.capsule_set, name: 'Queued name' };
@@ -679,7 +680,7 @@ test('refused archive stays in Saved edits for retry and retains its history', a
   const calls = await writes(page); expect(calls).toHaveLength(2); expect(calls[0].body).toEqual({ active: false }); expect(calls[0].idempotencyKey).toBe(calls[1].idempotencyKey);
 });
 test('pick notes preview, then a separate confirmation imports the exact plan with a key', async ({ page }) => {
-  await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 200, body: { plan, created: { batches: [batch.id], fractions: ['invented-fraction'], sources: ['invented-source'] } } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('1 batch, 1 fraction, 1 source'); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Sample Synthetic-A (DEMO-2026); Set Krogh K; Mount Invented mount S; Spot S 1; Grain Invented grain one'); expect((await writes(page)).map(w => w.path)).toEqual(['/v1/tims/pick-notes/preview']); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); const confirm = page.getByRole('dialog', { name: 'Import pick notes' }); await expect(confirm).toContainText('1 batch, 1 fraction, 1 source'); await confirm.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Imported batches' }).getByRole('button', { name: 'Open batch Krogh; 2026-11-06', exact: true })).toBeVisible(); expect((await writes(page))[1]).toMatchObject({ method: 'POST', path: '/v1/tims/pick-notes/import', body: { text: 'K1-z1:S 1', lab_id: lab } }); expect((await writes(page))[1].idempotencyKey).toBeTruthy();
+  await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 200, body: { plan, created: { batches: [batch.id], fractions: ['invented-fraction'], sources: ['invented-source'] } } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('1 batch, 1 fraction, 1 source'); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Sample Synthetic-A (DEMO-2026). Set Krogh K. Mount Invented mount S. Spot S 1. Grain Invented grain one'); expect((await writes(page)).map(w => w.path)).toEqual(['/v1/tims/pick-notes/preview']); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); const confirm = page.getByRole('dialog', { name: 'Import pick notes' }); await expect(confirm).toContainText('1 batch, 1 fraction, 1 source'); await confirm.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Imported batches' }).getByRole('button', { name: 'Open batch Set: Krogh. Started: 6 Nov 2026', exact: true })).toBeVisible(); expect((await writes(page))[1]).toMatchObject({ method: 'POST', path: '/v1/tims/pick-notes/import', body: { text: 'K1-z1:S 1', lab_id: lab } }); expect((await writes(page))[1].idempotencyKey).toBeTruthy();
 });
 test('refused preview and a refusal at import show the returned plan and disable import', async ({ page }) => {
   const refused = { ...plan, summary: { ok: 0, refused: 1 }, lines: plan.lines.map(l => ({ ...l, status: 'refused', code: 'capsule_taken', message: 'Invented capsule occupied.' })) };
@@ -700,7 +701,7 @@ test('delivering an unrelated queued recipe does not refresh a mounted chemistry
   const nav = page.getByRole('navigation', { name: 'TIMS sections' });
   await nav.getByRole('button', { name: 'Recipes', exact: true }).click(); await page.getByRole('button', { name: recipe.name, exact: true }).click();
   await page.getByLabel('Recipe notes').fill('Saved elsewhere'); await page.getByRole('button', { name: 'Save recipe here' }).click();
-  await expect(page.getByRole('complementary', { name: 'Saved edits' })).toContainText('1 edit not sent yet');
+  await expect(page.getByRole('complementary', { name: 'Saved edits' })).toContainText('Saved here, not sent yet: 1 edit');
   await nav.getByRole('button', { name: 'Batches', exact: true }).click(); await openBatch(page);
   await expect.poll(() => readCount(page, `/v1/tims/batches/${batch.id}`)).toBe(1);
   await reply(page, '/v1/accounts/me', 200, fixtures['/v1/accounts/me']);
@@ -757,7 +758,7 @@ for (const [width, height] of [[1280, 800], [1440, 900], [1024, 640]]) for (cons
     // K1 has no spike; K2 has a pinned version and positive recorded weight.
     // Switching capsules must update both the explanation and native option state.
     await capsule.getByRole('button', { name: 'Next capsule', exact: true }).click();
-    await expect(capsule.getByRole('heading', { level: 3 })).toHaveText('K2; z2');
+    await expect(capsule.getByRole('heading', { level: 3 })).toHaveText('K2 Fraction: z2');
     if (!await capsule.getByLabel('Status', { exact: true }).isVisible()) await capsule.getByText('Fraction status and notes', { exact: true }).click();
     await expect(capsule.getByLabel('Status', { exact: true })).toHaveAccessibleDescription('');
     await expect(capsule.getByLabel('Status', { exact: true }).getByRole('option', { name: 'spiked', exact: true })).toHaveJSProperty('disabled', false);
@@ -830,14 +831,14 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     for (const query of ['195', 'S 195']) {
       await filter.fill(query);
       await expect(picker.getByRole('button', { name: /ZZ01_S_1950/ })).toHaveCount(0);
-      await picker.getByRole('button', { name: /ZZ01_S_195; grain 001_ZZ01\/12/ }).click();
+      await picker.getByRole('button', { name: /ZZ01_S_195\. Grain: 001_ZZ01\/12/ }).click();
       await expect(picker.getByLabel('ZZ01_S_195', { exact: true })).toBeChecked();
       await picker.getByRole('button', { name: 'Choose another', exact: true }).click();
     }
     expect(await readCount(page, '/v1/mounts?limit=5&q=ZZ01')).toBe(0);
     expect(await readCount(page, '/v1/mounts/mount-zz01/elements')).toBe(1);
     expect(await problems(page, 'TIMS spot picker')).toEqual([]);
-    await picker.getByRole('button', { name: /ZZ01_S_195; grain 001_ZZ01\/12/ }).click();
+    await picker.getByRole('button', { name: /ZZ01_S_195\. Grain: 001_ZZ01\/12/ }).click();
     await picker.getByRole('button', { name: 'Load into K3', exact: true }).click();
     const capsule = page.getByRole('button', { name: 'K3 z3; ZZ01_S_195', exact: true });
     await expect(capsule).toHaveAttribute('title', /ZZ01_S_195/);
@@ -855,7 +856,7 @@ test('sample submit opens the matching mount among two and preselects its sample
   await filter.press('Enter');
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('Invented ZZ01 spot mount');
   await expect(picker.getByRole('combobox', { name: 'Sample', exact: true })).toHaveValue('ZZ01');
-  await expect(picker.getByRole('button', { name: /ZZ01_S_195; grain/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /ZZ01_S_195\. Grain:/ })).toBeVisible();
   expect(await readCount(page, '/v1/mounts?limit=5&q=ZZ01')).toBe(1);
   // A different sample also changes mounts when one is already open.
   await filter.fill('ZZ02');
@@ -871,8 +872,8 @@ test('ambiguous spot matches list mount choices with full spot names', async ({ 
   await picker.getByRole('searchbox', { name: 'Filter grains' }).fill('ZZ01_S_195');
   await picker.getByRole('button', { name: 'Find spot', exact: true }).click();
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('');
-  await expect(picker.getByRole('button', { name: 'Invented ZZ01 comparison mount; ZZ01_S_195', exact: true })).toBeVisible();
-  await picker.getByRole('button', { name: 'Invented ZZ01 spot mount; ZZ01_S_195', exact: true }).click();
+  await expect(picker.getByRole('button', { name: 'Mount: Invented ZZ01 comparison mount Matches: ZZ01_S_195', exact: true })).toBeVisible();
+  await picker.getByRole('button', { name: 'Mount: Invented ZZ01 spot mount Matches: ZZ01_S_195', exact: true }).click();
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('Invented ZZ01 spot mount');
   await expect(picker.getByRole('combobox', { name: 'Sample', exact: true })).toHaveValue('ZZ01');
   expect(await readCount(page, '/v1/mounts/mount-zz01/elements')).toBe(1);
@@ -919,13 +920,13 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) test(`loose-grain caps
   await well.click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   const card = capsule.getByRole('article');
-  await expect(card).toContainText('Loose grain; Grain: LG-invented-1');
+  await expect(card).toContainText('Source: Loose grain Grain: LG-invented-1');
   await expect(card).not.toContainText('Not recorded');
-  await expect(card.getByText('Loose grain; No GrainAtlas image.', { exact: true })).toBeVisible();
+  await expect(card.getByText('Loose grain. No GrainAtlas image.', { exact: true })).toBeVisible();
   expect(await card.locator('.loose-image').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }))).toEqual({ width: 104, height: 104 });
   await expect(card.getByTestId('tims-grain-image')).toHaveCount(0);
-  await expect(capsule.getByText('Replaced Loose grain; Grain: LG-invented-old', { exact: true })).toBeVisible();
-  await expect(capsule.getByText(/^Replaced Loose grain; Grain: LG-invented-old; Unknown viewer/)).toBeVisible();
+  await expect(capsule.getByText('Replaced Loose grain (grain LG-invented-old)', { exact: true })).toBeVisible();
+  await expect(capsule.getByText(/^Replaced Source: Loose grain Grain: LG-invented-old By: Unknown viewer/)).toBeVisible();
   const buttons = capsule.getByRole('button', { name: 'Replace grain', exact: true });
   await expect(buttons).toHaveCount(2);
   for (const button of await buttons.all()) {
@@ -953,7 +954,7 @@ test('Source to replace names loose grains and disables replacement only for the
   const actions = page.getByRole('region', { name: 'Capsule details' }).getByRole('group', { name: 'Capsule actions' });
   const select = actions.getByRole('combobox', { name: 'Source to replace' });
   const replace = actions.getByRole('button', { name: 'Replace grain', exact: true });
-  await expect(select.getByRole('option', { name: 'Loose grain; Grain: LG-invented-1', exact: true })).toHaveCount(1);
+  await expect(select.getByRole('option', { name: 'Loose grain (grain LG-invented-1)', exact: true })).toHaveCount(1);
   await expect(replace).toBeDisabled();
   await select.selectOption('registered-source');
   await expect(replace).toBeEnabled();
@@ -972,9 +973,9 @@ for (const crossSample of [false, true]) test(`Replace grain preserves history (
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('group', { name: 'Capsule actions' }).getByRole('button', { name: 'Replace grain', exact: true }).click();
   const picker = page.getByRole('region', { name: 'GrainAtlas picker' });
-  await expect(picker).toContainText('Replacing Invented grain one; spot Zircon_1');
+  await expect(picker).toContainText('Replacing Grain: Invented grain one Spot: Zircon_1');
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12; grain 002_Demo\/4/ }).click();
+  await picker.getByRole('button', { name: /Demo-12\. Grain: 002_Demo\/4/ }).click();
   await expect(picker).toContainText(crossSample
     ? `This grain is from Synthetic-B, not ${batch.fractions[0].sample.name}. K1 will hold a new Synthetic-B fraction; z1 is kept as a replaced record.`
     : 'The old grain stays recorded as replaced.');
@@ -983,8 +984,8 @@ for (const crossSample of [false, true]) test(`Replace grain preserves history (
   await reply(page, `POST ${replacementPath}`, 200, next);
   await reply(page, `/v1/tims/batches/${batch.id}`, 200, { ...batch, fractions: [...batch.fractions.filter(f => f.id !== batch.fractions[0].id), next], capsule_map: { ...batch.capsule_map, 1: next.id } });
   await picker.getByRole('button', { name: 'Replace', exact: true }).click();
-  await expect(capsule).toContainText('Replaced Invented grain one (spot Zircon_1); Invented analyst; 24 Nov 2026; Wrong grain selected');
-  if (crossSample) await expect(capsule).toContainText(`Replaces z1; ${batch.fractions[0].sample.name}; Invented analyst; 24 Nov 2026`);
+  await expect(capsule).toContainText(`Replaced Grain: Invented grain one Spot: Zircon_1 By: Invented analyst Date: ${displayDate(next.replaced_sources?.[0].retired_at)} Reason: Wrong grain selected`);
+  if (crossSample) await expect(capsule).toContainText(`Replaces Fraction: z1 Sample: ${batch.fractions[0].sample.name} By: Invented analyst Date: ${displayDate(next.replaces?.retired_at)}`);
   await expect(page.getByRole('button', { name: new RegExp(`^K1 ${next.name}(?:; |$)`) })).toHaveAttribute('aria-pressed', 'true');
   const recorded = await writes(page);
   expect(recorded).toHaveLength(1);
@@ -1001,7 +1002,7 @@ for (const status of [404, 405, 409]) test(`Replace grain leaves the capsule int
   await capsule.getByRole('group', { name: 'Capsule actions' }).getByRole('button', { name: 'Replace grain', exact: true }).click();
   const picker = page.getByRole('region', { name: 'GrainAtlas picker' });
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12\. Grain:/ }).click();
   await picker.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(picker).toContainText(status === 409 ? '409: Invented chemistry record blocks this replacement.' : 'This server does not support Replace grain yet.');
   await expect(capsule).toContainText('Grain: Invented grain one');
@@ -1023,7 +1024,7 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) for (cons
   await expect(actions.getByRole('button', { name: 'Replace grain', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(capsule.getByRole('button', { name: 'Close capsule' })).toBeInViewport({ ratio: 1 });
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12\. Grain:/ }).click();
   await expect(picker.getByRole('button', { name: 'Add source', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('region', { name: 'Capsule grid' })).toBeInViewport({ ratio: 1 });
   expect(await problems(page, 'Capsule bench with picker')).toEqual([]);
@@ -1068,7 +1069,7 @@ test('mount combobox filters loaded metadata, navigates by keyboard and pages on
   await expect(combo).toHaveAttribute('aria-expanded', 'false');
   await picker.getByRole('button', { name: 'Change mount', exact: true }).click();
   await expect(picker.getByRole('group', { name: 'Recent', exact: true })).toContainText(capsuleMount.label);
-  await combo.fill('other-project'); await expect(options).toContainText('50X; 2 samples; 2 grains');
+  await combo.fill('other-project'); await expect(options).toContainText('Magnification: 50X Samples: 2 Grains: 2');
   await combo.press('Escape'); await expect(combo).toHaveValue(capsuleMount.label);
   await combo.fill(''); await combo.press('End'); await expect(combo).toHaveAttribute('aria-activedescendant', /.+-1$/);
   await combo.press('ArrowUp'); await expect(combo).toHaveAttribute('aria-activedescendant', /.+-0$/);
@@ -1118,7 +1119,7 @@ test('a successful assignment keeps the mount and sample and clears a search hid
   await chooseMount(picker, capsuleMount.label);
   await picker.getByRole('combobox', { name: 'Sample', exact: true }).selectOption(sample);
   await picker.getByRole('searchbox', { name: 'Filter grains' }).fill('Demo-12');
-  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12\. Grain:/ }).click();
   await picker.getByRole('button', { name: 'Load into K3', exact: true }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await expect(capsule).toContainText('Loaded z1 into K3.');
@@ -1165,7 +1166,7 @@ test('new batch quietly pins the lab default and Change opens the existing picke
   await start(page);
   await page.getByRole('button', { name: 'New batch', exact: true }).click();
   const form = page.getByRole('form', { name: 'New batch', exact: true });
-  await expect(form).toContainText(`Spike: ${publishedVersion.solution_name}; ${publishedVersion.version}`);
+  await expect(form).toContainText(`Spike: ${publishedVersion.solution_name} Version: ${publishedVersion.version}`);
   await expect(form.getByText(/review/i)).toHaveCount(0);
   await expect(form.getByRole('region', { name: 'Spike composition' })).toHaveCount(0);
   await form.getByRole('button', { name: 'Change', exact: true }).click();

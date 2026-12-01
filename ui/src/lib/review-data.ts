@@ -166,7 +166,7 @@ function depthGroup(key: string): DepthGroup {
 export function depthColumnLabel(key: string): string {
   return key.replace(/_DH_corrected$/i, ' (downhole corrected)')
     .replace(/_fractionation_corrected$/i, ' (fractionation corrected)')
-    .replace(/^(20[478]Pb)_corrected_/, '$1 correction; ')
+    .replace(/^(20[478]Pb)_corrected_/, '$1 correction: ')
     .replace(/_(?:age|date)$/i, ' (Ma)')
     .replace(/_/g, ' ');
 }

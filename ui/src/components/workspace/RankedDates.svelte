@@ -13,5 +13,5 @@
   const guides=$derived(mean?(bounds:Bounds)=>[{path:[[bounds.x[0],mean!.value],[bounds.x[1],mean!.value]] as [number,number][],label:'Stored mean'}]:undefined);
 </script>
 <Plot compact backgroundForBounds={mean?.two_sigma!=null?(b)=>[{upper:[[b.x[0],mean!.value+mean!.two_sigma!],[b.x[1],mean!.value+mean!.two_sigma!]],lower:[[b.x[0],mean!.value-mean!.two_sigma!],[b.x[1],mean!.value-mean!.two_sigma!]],color:referenceBand}]:undefined} {marks} {selected} {onselect} guidesForBounds={guides} bind:viewport onbox={b=>{const row=raw.find(m=>m.point&&m.point[0]>=b.x[0]&&m.point[0]<=b.x[1]&&m.point[1]>=b.y[0]&&m.point[1]<=b.y[1]);if(row)onselect(row.spot);}} legend={false} xLabel="Rank" yLabel="206Pb/238U date (Ma), ± 2σ" />
-<p class="small muted">{mean ? `Stored mean: ${tims?formatTimsPair(mean.value,mean.two_sigma):`${mean.value}${mean.two_sigma==null?'':` ± ${mean.two_sigma}`}`} Ma (2σ); ` : ''}Fits: open in Studio</p>
+<p class="small muted">{mean ? `Stored mean: ${tims?formatTimsPair(mean.value,mean.two_sigma):`${mean.value}${mean.two_sigma==null?'':` ± ${mean.two_sigma}`}`} Ma (2σ). ` : ''}Fits: open in Studio</p>
 <style>p{margin:0;flex:none;font-size:var(--font-label);height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>

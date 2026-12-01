@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import Reduction from './Reduction.svelte';
   import StatusChip from '../ui/StatusChip.svelte';
   import OperatorName from './OperatorName.svelte';
@@ -341,7 +343,7 @@
 </script>
 
 <section class="stack batch" aria-label="Chemistry batch">
-  <p class="batch-status small" class:error={!!error} role="status">{error || (batch?.completed_at ? `Completed ${batch.completed_at}; ${batch.completed_by_name ?? 'Analyst not supplied'}` : '')}</p>
+  <p class="batch-status small" class:error={!!error} role="status">{error || (batch?.completed_at ? `Completed: ${displayDate(batch.completed_at)}. Analyst: ${batch.completed_by_name ?? 'Not supplied'}.` : '')}</p>
   {#if !batch}
     <button type="button" class="breadcrumb" aria-label="Back to batches" onclick={onback}><Icon kind="chevron-left" />Batches</button>
     <p>{busy ? 'Loading batch…' : 'Batch unavailable.'}</p>
@@ -433,11 +435,11 @@
               {/key}
             {:else if selected !== null}
             <div class="row heading inspector-head">
-              <div class="stack title"><h3 title={fraction?.name}>{label}{fraction ? `; ${fraction.name}` : ''}</h3>
+              <div class="stack title"><h3 title={fraction?.name}>{label}{#if fraction}{' '}<span>Fraction: {fraction.name}</span>{/if}</h3>
                 <span class="row capsule-progress"><StatusChip text={`grain ${capsuleReady?.grain ? '✓' : 'pending'}`} tone={capsuleReady?.grain ? 'success' : 'neutral'} /> <StatusChip text={`spike ${capsuleReady?.spike ? '✓' : 'pending'}`} tone={capsuleReady?.spike ? 'success' : 'neutral'} /></span>
                 {#if fraction}
                   <p class="muted small capsule-sample" title={fraction.sample.name} data-testid="capsule-sample">{fraction.sample.name}</p>
-                  <p class="muted small capsule-state">{[preparation && capsulePreparations[preparation], statusWords(fraction.status)].filter(Boolean).join('; ')}</p>
+                  <p class="muted small capsule-state"><Facts values={{Preparation: preparation ? capsulePreparations[preparation] : null, Status: statusWords(fraction.status)}} /></p>
                 {:else}<p class="muted small">Empty capsule</p>{/if}
               </div>
               <div class="row">
@@ -501,16 +503,16 @@
               <section class="panel stack matrix" aria-label="Capsule record matrix">
                 <h3>Step × capsule matrix</h3>
                 {#each batch.steps as step (step.id)}
-                  <section class="stack"><h4>{step.method_name}{spikingSessionId(step) !== step.id ? '; additional entry' : ''}</h4><div class="row">
+                  <section class="stack"><h4>{step.method_name}{spikingSessionId(step) !== step.id ? ' (additional entry)' : ''}</h4><div class="row">
                     {#each batch.fractions.filter(f => f.capsule_number !== null) as f (f.id)}
                       {@const record = batch.fraction_step_records.find(r => r.step_id === step.id && r.fraction_id === f.id)}
                       {@const spike = batch.spikes.find(r => r.step_id === step.id && r.fraction_id === f.id)}
                       {@const kind = readCapsulePreparation(f.notes).preparation}
                       <button type="button" class="btn small matrix-cell" onclick={() => choose(f.capsule_number!, step.id)}>
-                        <span><strong>{f.capsule_label}</strong>; {spike ? `${spike.spike_weight_g} g` : record?.skipped ? 'skipped' : record?.outcome ? statusWords(record.outcome) : 'no outcome'}</span>
+                        <span><Facts values={{Capsule: f.capsule_label, [spike ? 'Spike weight' : 'Outcome']: spike ? `${spike.spike_weight_g} g` : record?.skipped ? 'skipped' : record?.outcome ? statusWords(record.outcome) : 'not recorded'}} /></span>
                         {#if kind}<span class="small muted">{capsulePreparations[kind]}</span>{/if}
                         {#if Object.keys(record?.parameters ?? {}).length}<span class="small muted">Overridden</span>{/if}
-                        <span class="small">{effectiveParameters(step.parameters, record).map(p => `${parameterSummary(step.parameter_definitions.find(d => (d.config_key ?? d.name) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}${p.overridden ? ' (overridden)' : ''}`).join('; ')}</span>
+                        <span class="small">{#each effectiveParameters(step.parameters, record) as p}<span>{parameterSummary(step.parameter_definitions.find(d => (d.config_key ?? d.name) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}{p.overridden ? ' (overridden)' : ''}</span> {/each}</span>
                       </button>
                     {/each}
                   </div></section>

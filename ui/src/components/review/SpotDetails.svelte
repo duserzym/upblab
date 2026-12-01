@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import TimsFractions from './TimsFractions.svelte';
   import { oversight, READ_ONLY_REASON } from '../../lib/oversight.svelte';
   import { editInAtlas, openInStudio } from '../../lib/apps.svelte';
@@ -26,14 +27,16 @@
   <div class="details" class:with-tims={hasFractions}>
     <header class="identity">
       <div class="identity-actions">
-        <h2>{spot.label}</h2>
+        <div class="identity-name">
+          <h2>{spot.label}</h2>
+          <p class="small"><Facts values={{Sample: spot.sampleName, Kind: spot.isReference ? spot.kind.replaceAll('_',' ') : null, Grain: spot.grainLabel??'none'}} /></p>
+        </div>
         <div class="openers row">
         <button class="btn edit-action" disabled={!!oversight.viewAs || !spot.atlasProjectId} title={oversight.viewAs ? READ_ONLY_REASON : spot.atlasProjectId ? 'Edit this spot in grainatlas (E)' : 'No published images'} onclick={() => void editInAtlas({ project: spot!.atlasProjectId, mount: spot!.mountId, spot: spot!.atlasSpotId }, 'review')}><span aria-hidden="true">✎</span> Edit in grainatlas</button>
         <button class="btn edit-action" disabled={!!oversight.viewAs || !spot.runId && !spot.sessionId} title={oversight.viewAs ? READ_ONLY_REASON : spot.runId || spot.sessionId ? 'Edit this spot\'s data reduction in UPbRPy Studio (S)' : 'Not measured yet'} onclick={() => void openInStudio({ session: spot!.sessionId, run: spot!.runId, acquisition: spot!.acquisitionId }, 'review')}><span aria-hidden="true">✎</span> Edit in UPbRPy Studio</button>
         </div>
       </div>
-      <p class="small">{spot.isReference ? `${spot.sampleName}; ${spot.kind.replaceAll('_', ' ')}` : spot.sampleName}; grain {spot.grainLabel??'none'}</p>
-      <p class="small muted">{review.mounts.find(m=>m.id===spot.mountId)?.label??spot.mountId??'No mount'}; {spot.sessionKey??spot.sessionId??'no session'}</p>
+      <p class="small muted"><Facts values={{Mount: review.mounts.find(m=>m.id===spot.mountId)?.label??spot.mountId??'Not recorded', Session: spot.sessionKey??spot.sessionId??'Not recorded'}} /></p>
       <AtlasGuidance mount={spot.mountId} from="review" />
       <StudioGuidance from="review" />
     </header>
@@ -43,7 +46,7 @@
       <section class="date">
         <h3>Preferred date</h3>
         <p class="value">{dateLabel(spot)}{spot.date?' Ma':''}</p>
-        <p class="small muted">{spot.date?.method??'No stored method'}; 2σ (2se); {spot.date?.passes===true?'pass':spot.date?.passes===false?'does not pass':'pass not recorded'}</p>
+        <p class="small muted"><Facts values={{Method: `${spot.date?.method??'Not recorded'} (2σ, 2se)`, Acceptance: spot.date?.passes===true?'pass':spot.date?.passes===false?'does not pass':'not recorded'}} /></p>
       </section>
       <section class="values">
         <h3>Dates, ratios and concentrations (± 2se)</h3>
@@ -64,8 +67,8 @@
     </div>
     {#if spot.acquisitionId && spot.runId}
       <section class="run-info" data-testid="spot-run">
-        <h3>Run</h3><p class="mono small run" title={spot.runId}>{spot.runId.slice(0,12)}; {run?.is_preferred?'preferred':'not preferred'}</p>
-        <p class="small muted">Pipeline {run?.pipeline_version??'not recorded'}; {run?.run_by??'operator not recorded'}</p>
+        <h3>Run</h3><p class="mono small run" title={spot.runId}><Facts values={{ID: spot.runId.slice(0,12), Status: run?.is_preferred?'preferred':'not preferred'}} /></p>
+        <p class="small muted"><Facts values={{Pipeline: run?.pipeline_version??'not recorded', Operator: run?.run_by??'not recorded'}} /></p>
       </section>
     {/if}
   </div>
@@ -75,9 +78,11 @@
   h2,h3,p {margin:0;} h2 {font-size:var(--font-body);overflow-wrap:anywhere;min-width:0;}
   h3 {font-size:var(--font-label);line-height:12px;font-weight:500;color:var(--text-muted);margin:0 0 2px;}
   .small,.grid-kv {font-size:var(--font-label);line-height:1.3;}
+  /* Align inline fact groups to the text row, without extra baseline descenders. */
+  .details :global(.facts) {vertical-align:top;line-height:inherit;column-gap:8px;}
   .identity {display:grid;gap:2px;min-width:0;} .identity p {overflow-wrap:anywhere;}
   .identity-actions {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;}
-  .identity-actions h2 {flex:1 1 auto;}
+  .identity-name {flex:1 1 180px;display:grid;gap:2px;min-width:0;}
   .openers, .more {flex-wrap:wrap;gap:4px;} .btn {font-size:var(--font-label);padding:3px 8px;white-space:normal;text-align:left;border-radius:var(--radius-sm);}
   .value {font-size:var(--font-heading);font-weight:550;white-space:nowrap;color:var(--accent);}
   dd {min-width:0;} dt {min-width:0;overflow-wrap:normal;word-break:keep-all;} .num {white-space:nowrap;overflow-wrap:normal;}
@@ -87,14 +92,19 @@
   .grid-kv dd {box-shadow:inset 0 -1px var(--hairline);}
   /* The dock body is the query container for the grid itself. */
   @container (min-width: 560px) {
-    .details {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"id id" "date flags" "values values" "run more";align-items:start;column-gap:8px;}
+    .details {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-areas:"id id" "date flags" "values values" "run more";align-items:start;column-gap:8px;}
     .details.with-tims {grid-template-areas:"id id" "date flags" "values values" "run more" "tims tims";}
     .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content minmax(min-content,1fr) max-content;}
     .tims-fractions {grid-area:tims;min-width:0;}
     .identity {grid-area:id;} .date {grid-area:date;} .values {grid-area:values;} .flags {grid-area:flags;} .more {grid-area:more;} .run-info {grid-area:run;}
-    .run-info h3 {display:inline;margin-right:8px;} .run-info .run {display:inline;}
+    /* Share the opener row with identity facts; keep the run's labels in a two-row grid. */
+    .identity-actions {display:grid;grid-template-columns:minmax(0,1fr) auto;}
+    .run-info {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;}
+    .run-info h3 {grid-row:1 / span 2;margin:0;line-height:inherit;}
+    .run-info p {min-width:0;}
   }
   @container (min-width: 900px) {
+    .identity-actions {display:flex;}
     .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content;}
     .details {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,0.9fr);grid-template-areas:"id values flags" "date values more" "run run run";}
     .details.with-tims {grid-template-areas:"id values flags" "date values more" "run run run" "tims tims tims";}

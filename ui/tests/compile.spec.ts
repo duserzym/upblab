@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openWorkbench,writes,panelBoxes,stableBoxes} from './workbench-helpers';
-import {saved,savedSpec} from './fixtures/review5b';
+import {saved,savedSpec,compileLaserRows,laserSessions,sampleId} from './fixtures/review5b';
 import {session} from './fixtures/review';
 import {problems} from './problems';
 import {observeAxisText,expectNumericAxes} from './plot-axes';
@@ -67,6 +67,45 @@ for(const [width,height] of [[1440,900],[1024,640]])test(`Compile numeric canvas
   for(const checkbox of await datasets.all())await checkbox.check();
   const charts=page.getByTestId('review-plot').filter({visible:true});await expect(charts).toHaveCount(3);
   for(const chart of await charts.all())await expectNumericAxes(chart);
+});
+
+for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640]])for(const theme of ['light','dark'])test(`Compile dataset names are complete ${width}x${height} ${theme}`,async({page})=>{
+  const names=[
+    'Invented_SF_LA_campaign_one_with_a_long_name',
+    'Invented-SF-LA-campaign-two.with.a.long.name',
+    'Saved_dataset; verbatim.name-with_mixed_separators',
+  ];
+  const rows=compileLaserRows.map(row=>({...row,session_key:names[laserSessions.findIndex(s=>s.id===row.session_id)]}));
+  await page.setViewportSize({width,height});
+  await openWorkbench(page,{compile:true,store:{theme,themeChosen:true},apiReplies:{[`/v1/samples/${sampleId}/results?limit=200`]:{status:200,body:{rows}}}});
+  const expand=page.getByRole('button',{name:'Expand Datasets & filters',exact:true});
+  if(await expand.isVisible())await expand.click();
+  await page.getByRole('button',{name:'Add another sample',exact:true}).click();
+  const rail=page.getByRole('region',{name:'Datasets & filters',exact:true});
+  await expect(rail.getByTestId('dataset-name')).toHaveCount(4);
+  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+  const completeText=async(node:import('@playwright/test').Locator)=>{
+    await node.scrollIntoViewIfNeeded();
+    await expect(node).toBeInViewport({ratio:0.99});
+    expect(await node.evaluate(el=>{
+      const box=el.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el);
+      const style=getComputedStyle(el);
+      return el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 &&
+        style.textOverflow!=='ellipsis' && !['hidden','clip'].includes(style.overflowY) &&
+        (style.webkitLineClamp==='none'||style.webkitLineClamp==='') &&
+        [...range.getClientRects()].every(r=>r.left>=box.left-1&&r.right<=box.right+1&&r.top>=box.top-1&&r.bottom<=box.bottom+1);
+    })).toBe(true);
+  };
+  const heading=rail.locator('header h2');await expect(heading).toHaveText('Datasets & filters');await completeText(heading);
+  for(const name of [...names,'TIMS']){
+    const node=rail.getByTestId('dataset-name').filter({hasText:name});
+    await expect(node).toHaveText(name);await completeText(node);
+    await expect(node.locator('[title]')).toHaveAttribute('title',name);
+  }
+  const legend=page.getByRole('region',{name:'Legend & basis',exact:true});
+  await expect(legend.getByRole('heading',{name:'Legend & basis',exact:true})).toHaveCount(1);
+  expect(await problems(page,'Compile full dataset names')).toEqual([]);
+  expect(await writes(page)).toEqual([]);
 });
 
 // The desktop host is mocked; no real Studio installation is used.

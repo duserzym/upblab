@@ -1,3 +1,4 @@
+import { displayDate } from './display-date';
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./viewer-settings.svelte', () => ({viewerRead:vi.fn(),viewerSave:vi.fn()}));
 vi.mock('./tims-api', () => ({onlineForm:vi.fn()}));
@@ -9,7 +10,7 @@ import { buildSpec, datasetRef, newSpec, levelRows, groupDatasets, styleDatasetM
 
 import {resultRead} from './review-results-api';
 import {reduction,dateDetails} from './tims-reduction-api';
-import {sampleId,compileLaserRows,overview,dates} from '../../tests/fixtures/review5b';
+import {sampleId,compileLaserRows,overview,dates,acquisitions} from '../../tests/fixtures/review5b';
 
 // Use the actual Svelte client proxy: a plain-object fixture would miss the
 // DataCloneError that prevented every online compilation save in the browser.
@@ -42,7 +43,7 @@ it('maps the screenshot sample to three LA campaigns and one ten-fraction TIMS s
   const merged=mergeDatasets([], [...laser.datasets,...tims.datasets]),groups=groupDatasets(merged);
   expect(groups).toHaveLength(4);
   const run=groups.find(d=>d.ref.kind.startsWith('tims'))!;
-  expect(run.ref.label).toBe('TIMS · 2026-11-30 · 10 fractions');
+  expect(run.ref.label).toBe(`Method: TIMS. Date: ${displayDate(acquisitions[0].acquired_at)}. Fractions: 10`);
   expect(run.members).toHaveLength(10);expect(run.rows).toHaveLength(10);
   expect(new Set(run.members.map(d=>JSON.stringify(d.ref.style))).size).toBe(1);
   expect(new Set(groups.map(d=>d.ref.style!.marker)).size).toBe(4);

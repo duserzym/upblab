@@ -63,7 +63,7 @@
 
 {#snippet pinChip(pin: HomePin, measuring = false)}
   <span class="chip pinned-chip" data-testid={measuring ? undefined : 'pinned-item'}>
-    <button class="linkish pin-label" title={pin.label} onclick={() => open(pin)}>{pin.label}{#if !loaded(pin)} <span class="muted">; not loaded</span>{/if}</button>
+    <button class="linkish pin-label" title={pin.label} onclick={() => open(pin)}>{pin.label}{#if !loaded(pin)} <span class="muted">(not loaded)</span>{/if}</button>
     <button class="unpin" aria-label="Unpin {pin.label}" onclick={() => togglePin(pin)}>×</button>
   </span>
 {/snippet}

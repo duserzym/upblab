@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import SampleWeight from './SampleWeight.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import { untrack, onDestroy } from 'svelte';
@@ -162,7 +164,7 @@
   <div class="fraction-scroll stack" use:stableScroll={`${batch.id}:capsule`}>
   <SegmentedControl label="Capsule navigation" size="small" wrap
     value={sessionStep?.id ?? step?.id ?? ''} onchange={onstep}
-    options={[{value:'',label:preparation ? 'Capsule record' : 'Sources'}, ...chemistrySteps.map(s => ({value:s.id,label:`${repeats.has(s.method_code) ? `${s.ordinal}. ` : ''}${s.method_name}${recordSteps.has(s.id) ? '; recorded' : ''}`}))]} />
+    options={[{value:'',label:preparation ? 'Capsule record' : 'Sources'}, ...chemistrySteps.map(s => ({value:s.id,label:`${repeats.has(s.method_code) ? `${s.ordinal}. ` : ''}${s.method_name}${recordSteps.has(s.id) ? ' (recorded)' : ''}`}))]} />
   {#if !step}
     <SampleWeight fractions={[fraction]} editable={weightEditable} />
     <section class="stack" aria-label="Capsule sources">
@@ -173,7 +175,7 @@
           {#if !chemistrySteps.some(item => item.method_code === 'SP-TIMS-SPIKE')}<p class="small muted">Add a Spiking step in Batch steps to record the blank’s spike.</p>{/if}
         {:else}
           <h4>TIMS-only sample</h4>
-          <p class="muted">{fraction.sample.name}; {statusWords(fraction.status)}</p>
+          <p class="muted"><Facts values={{Sample: fraction.sample.name, Status: statusWords(fraction.status)}} /></p>
         {/if}
       {:else}
       <div class="row heading"><h4>Grain and LA spots</h4>{#if !isBlank}<button class="btn small" type="button" disabled={!editable} onclick={onpick}>Browse GrainAtlas</button>{/if}</div>
@@ -183,14 +185,14 @@
         {@const names = sourceNames(source, mount)}
         <article class="source">
           {#if names.loose}
-            <div id={`${uid}-${source.id}-image`} class="loose-image small muted">Loose grain; No GrainAtlas image.</div>
+            <div id={`${uid}-${source.id}-image`} class="loose-image small muted">Loose grain. No GrainAtlas image.</div>
           {:else}<GrainImage {source} {mount} size={104} {geometryError} />{/if}
           <div class="stack labels">
             {#if sources.some(s => s.spot_id || s.atlas_spot_id)}
               <ul aria-label="Linked LA spots">{#each sources.filter(s => s.spot_id || s.atlas_spot_id) as linked (linked.id)}<li><strong>{sourceNames(linked, mount).spot}</strong></li>{/each}</ul>
             {:else}<span class="small muted">No linked LA spots</span>{/if}
-            <p class="small muted">{names.loose ? 'Loose grain' : `Mount: ${names.mount}`}; Grain: {names.grain}</p>
-            {#each [...new Set(sources.filter(s => s.is_fragment).map(s => s.fragment_note))] as fragmentNote}<p class="small warning">Fragment; {fragmentNote}</p>{/each}
+            <p class="small muted"><Facts values={{Source: names.loose ? 'Loose grain' : null, Mount: names.loose ? null : names.mount, Grain: names.grain}} /></p>
+            {#each [...new Set(sources.filter(s => s.is_fragment).map(s => s.fragment_note))] as fragmentNote}<p class="small warning">Fragment note: {fragmentNote}</p>{/each}
             {#each [...new Set(sources.map(s => s.note).filter(Boolean))] as note}<p class="small">{note}</p>{/each}
             {#each sources as linked (linked.id)}
               {@const loose = isLooseGrain(linked)}
@@ -210,13 +212,13 @@
       {/if}
       {#each fraction.replaced_sources ?? [] as retired (retired.id)}
         {@const names = sourceNames(retired)}
-        <p class="small muted">Replaced {names.loose ? 'Loose grain; Grain: ' : ''}{names.grain}{names.spot !== 'Not recorded' ? ` (spot ${names.spot})` : ''}; {retired.retired_by_name ?? 'Unknown viewer'}; {retired.retired_at ? new Date(retired.retired_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Date unrecorded'}{retired.reason ? `; ${retired.reason}` : ''}</p>
+        <p class="small muted">Replaced <Facts values={{Source: names.loose ? 'Loose grain' : null, Grain: names.grain, Spot: names.spot !== 'Not recorded' ? names.spot : null, By: retired.retired_by_name ?? 'Unknown viewer', Date: displayDate(retired.retired_at), Reason: retired.reason}} /></p>
       {/each}
       {#if fraction.replaces}
-        <p class="small muted">Replaces {fraction.replaces.name}; {fraction.replaces.sample_name}; {fraction.replaces.retired_by_name ?? 'Unknown viewer'}; {fraction.replaces.retired_at ? new Date(fraction.replaces.retired_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Date unrecorded'}{fraction.replaces.source_labels?.length ? `; ${fraction.replaces.source_labels.join(', ')}` : ''}</p>
+        <p class="small muted">Replaces <Facts values={{Fraction: fraction.replaces.name, Sample: fraction.replaces.sample_name, By: fraction.replaces.retired_by_name ?? 'Unknown viewer', Date: displayDate(fraction.replaces.retired_at), Sources: fraction.replaces.source_labels?.join(', ')}} /></p>
         {#each fraction.replaces.sources ?? [] as retired}
           {@const names = sourceNames(retired)}
-          <p class="small muted">Replaced {names.loose ? `Loose grain; Grain: ${names.grain}` : `${names.grain} (spot ${names.spot})`}</p>
+          <p class="small muted">Replaced {names.loose ? `Loose grain (grain ${names.grain})` : `${names.grain} (spot ${names.spot})`}</p>
         {/each}
       {/if}
     </section>
@@ -233,7 +235,7 @@
       <div class="row heading">
         <div>
           <h4>{step.method_name}</h4>
-          {#if spiking}<p class="small muted">Spiking date; {sessionStep?.performed_on ?? 'Not recorded'}</p>{/if}
+          {#if spiking}<p class="small muted">Spiking date: {displayDate(sessionStep?.performed_on)}</p>{/if}
         </div>
         <button class="btn small" type="button" onclick={() => onbatchstep(sessionStep?.id ?? step!.id)}>{spiking ? 'Spiking session' : 'Batch defaults'}</button>
       </div>
@@ -252,7 +254,7 @@
         {#if repeatDraft}<button class="btn small" type="button" onclick={() => resetSpikeForm(false)}>Cancel entry</button>
         {:else if addition && editable}<button class="btn small" type="button" disabled={busy || !emptyRepeat && !!onlineOnlyReason()} onclick={() => resetSpikeForm(true)}>Add another spike entry</button>{/if}
         {#if step.id === sessionStep?.id && !repeatDraft}<details class="details" ontoggle={event => recordOpen = event.currentTarget.open}>
-          <summary>Spiking step record{skipped ? '; skipped' : ''}</summary>
+          <summary>Spiking step record{skipped ? ' (skipped)' : ''}</summary>
           <form id={`${uid}-record`} class="stack" onsubmit={e => { e.preventDefault(); void saveRecord(); }}>
             <ParameterFields definitions={step.parameter_definitions} values={overrides} onchange={v => overrides = v} inherited={step.parameters} knownVersions={batch.spike_versions} fraction disabled={!editable || busy} lab={batch.lab_id} />
             <label class="check"><input type="checkbox" bind:checked={skipped} disabled={!editable || busy} /> Skipped</label>
@@ -263,11 +265,11 @@
         {@const values = effectiveParameters(step.parameters, { parameters: overrides })}
         {@const outcomes = choices(step.parameter_definitions.find(d => d.role === 'outcome') ?? { name: 'outcome' })}
         <form id={`${uid}-record`} class="stack" onsubmit={e => { e.preventDefault(); void saveRecord(); }}>
-          {#if values.length}<p class="small muted">{values.map(p => `${parameterSummary(step.parameter_definitions.find(d => parameterKey(d) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}${p.overridden ? ' (overridden)' : ''}`).join('; ')}</p>{/if}
+          {#if values.length}<p class="small muted">{#each values as p}<span>{parameterSummary(step.parameter_definitions.find(d => parameterKey(d) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}{p.overridden ? ' (overridden)' : ''}</span> {/each}</p>{/if}
           <label>Capsule date <input type="date" bind:value={date} disabled={!editable || busy} /></label>
           <label>Capsule performed at (UTC, optional) <input type="datetime-local" bind:value={performedAt} disabled={!editable || busy} /></label>
           <label>Capsule operator <input bind:value={recordOperator} placeholder={batch.operator_name || "Batch operator"} disabled={!editable || busy} /></label>
-          {#if step.performed_on}<p class="small muted">Batch date; {step.performed_on}</p>{/if}
+          {#if step.performed_on}<p class="small muted">Batch date: {displayDate(step.performed_on)}</p>{/if}
           <ParameterFields definitions={step.parameter_definitions.filter(d => !spikeKeys.includes(parameterKey(d)))} values={overrides} onchange={v => overrides = v} inherited={step.parameters} knownVersions={batch.spike_versions} fraction disabled={!editable || busy} lab={batch.lab_id} />
           <label class="check"><input type="checkbox" bind:checked={skipped} disabled={!editable || busy} /> Skipped</label>
           {#if outcomes.length}
@@ -278,7 +280,7 @@
               loadError={labProtocols.state(batch.lab_id).error} labProtocol={labProtocol(batch.lab_id, columnProtocol(overrides.scheme ?? step.parameters.scheme, fraction.mineral)?.scheme)} layer="capsule"
               inherited={inheritedProtocol} saved={!!(savedProtocol || inheritedProtocol)}
               value={protocolDraft} onchange={editable && !busy ? value => protocolDraft = value : undefined}
-              context={`${batch.capsule_set.name}; ${fraction.capsule_label}; ${date || step.performed_on || 'Date unrecorded'}`} />
+              context={`Set: ${batch.capsule_set.name}. Capsule: ${fraction.capsule_label}. Date: ${displayDate(date || step.performed_on)}`} />
           {/if}
           <label>Step note <textarea rows="2" bind:value={outcomeNote} disabled={!editable || busy}></textarea></label>
         </form>
@@ -295,7 +297,7 @@
           <select aria-label="Source to replace" bind:value={replaceSourceId}>
             {#each fraction.sources.filter(s => !s.retired_at) as source (source.id)}
               {@const names = sourceNames(source, source.mount_id ? geometry[source.mount_id] : undefined)}
-              <option value={source.id}>{names.loose ? `Loose grain; Grain: ${names.grain}` : names.spot}</option>
+              <option value={source.id}>{names.loose ? `Loose grain (grain ${names.grain})` : names.spot}</option>
             {/each}
           </select>
         {/if}

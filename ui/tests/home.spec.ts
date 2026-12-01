@@ -229,7 +229,7 @@ for (const theme of ['light', 'dark']) {
       const hint = page.getByTestId('offline-banner');
       await expect(hint).toBeVisible();
       await expect(hint).toContainText('Offline: showing data saved on this computer');
-      await expect(page.getByTestId('status-pills')).toContainText('Offline; saved data');
+      await expect(page.getByTestId('status-pills')).toContainText('Offline (saved data)');
       await expectMatchingActionTiles(page);
       const tiles = page.locator('button.action-tile[aria-label]');
       for (const tile of await tiles.all()) {
@@ -293,12 +293,12 @@ for (const desktop of [true, false]) {
       await expect(page.locator('.board-section')).toHaveCount(2); // Sessions and the single Mounts section.
       await expect(page.getByTestId('session-card')).toHaveCount(homeSessions.length);
       await expect(page.getByTestId('mount-card')).toHaveCount(homeMounts.length);
-      await expect(mounts.locator('.toolbar')).toContainText('Mounts 40');
-      await expect(sessions.locator('.toolbar')).toContainText('Sessions 15');
+      await expect(mounts.locator('.toolbar')).toContainText('Mounts Total: 40');
+      await expect(sessions.locator('.toolbar')).toContainText('Sessions Total: 15');
       await expect(page.getByRole('button', { name: 'Show all', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Load the rest', exact: true })).toHaveCount(0);
       await expect(mounts.getByRole('status')).toHaveCount(0);
-      await expect(mounts.locator('.toolbar')).toContainText(`Mounts 40; ${homeAtlasMounts.length} with atlas`);
+      await expect(mounts.locator('.toolbar')).toContainText(`Mounts Total: 40 With atlas: ${homeAtlasMounts.length}`);
       for (const mount of homeMounts) {
         const card = page.getByTestId('mount-card').filter({ has: page.getByText(mount.label, { exact: true }) });
         const published = homeAtlasMounts.includes(mount);
@@ -330,7 +330,7 @@ for (const desktop of [true, false]) {
       await page.getByLabel('Search mounts').fill('Zircon_mount_37');
       await expect(page.getByTestId('mount-card')).toHaveCount(1);
       await expect(page.getByTestId('mount-card')).toContainText('Zircon_mount_37');
-      await expect(mounts.locator('.toolbar')).toContainText('Mounts 40');
+      await expect(mounts.locator('.toolbar')).toContainText('Mounts Total: 40');
       await page.getByLabel('Search mounts').fill('Published images 37');
       await expect(page.getByTestId('mount-card')).toHaveCount(1);
       await expect(page.getByTestId('mount-card')).toContainText('Atlas: Published images 37');

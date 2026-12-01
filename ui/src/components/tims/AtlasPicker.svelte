@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { firstPage, mineralWords, type ReplaceSourceInput, type FractionOut, type ListPage, type Mineral, type SourceOut } from '../../lib/tims-api';
   import { grainSources, missingSpotSources } from '../../lib/tims-capsule-import';
@@ -239,7 +240,7 @@
 <section class="stack atlas-picker" aria-label="GrainAtlas picker">
   <div class="picker-scroll stack" use:stableScroll={`${batch}:picker`}>
   <div class="row heading"><h3>GrainAtlas</h3><button class="btn small" type="button" onclick={close}>Back to capsule</button></div>
-  {#if replacing}{@const names = sourceNames(replacing)}<p class="small">Replacing {names.grain}; spot {names.spot}</p>{/if}
+  {#if replacing}{@const names = sourceNames(replacing)}<p class="small">Replacing <Facts values={{Grain: names.grain, Spot: names.spot}} /></p>{/if}
   <MountPicker {mounts} {recent} selected={mounts.find(m => m.id === mountId)} busy={mountBusy} hasMore={!!mountsPage?.nextCursor}
     onchoose={mount => { if (!mounts.some(m => m.id === mount.id)) mounts = [...mounts, mount]; void openMount(mount.id); }}
     onmore={() => void loadMounts(true)} onsearch={query => void loadMounts(false, query)} />
@@ -260,7 +261,7 @@
       {#each findResult.matches as found (found.mount.id)}
         {@const names = [...new Set(found.matches.flatMap(match => match.spotNames))]}
         <button class="btn mount-match" type="button" onclick={() => chooseFound(found, grainQuery.trim())} title={names.join(', ')}>
-          {found.mount.label}; {names.slice(0, 5).join(', ')}{names.length > 5 ? `; and ${names.length - 5} more` : ''}
+          <Facts values={{Mount: found.mount.label, Matches: names.slice(0,5).join(', ')+(names.length>5?` and ${names.length-5} more`:'')}} />
         </button>
       {/each}
       {#if !findBusy && !findResult.matches.length}<p class="small muted" role="status">No matching spots in the checked mounts. Include the sample name, or choose a mount.</p>{/if}

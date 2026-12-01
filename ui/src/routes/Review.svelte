@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../components/ui/Facts.svelte';
   import TimsReview from '../components/review/TimsReview.svelte';
   import { viewerRead } from '../lib/viewer-settings.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
@@ -378,7 +379,7 @@
   <GrainAtlasLocalNotice {active} view="review" />
   <ReviewDock bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
     {#snippet imagesTitle()}
-      <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{'; '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{'; '}{imageHeading.samples}{/if}{/if}</span>
+      <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{' '}<span>Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{' '}<span>Samples:</span>{' '}{imageHeading.samples}{/if}{/if}</span>
     {/snippet}
     {#snippet headerActions(pane)}
       {#if pane === 'images'}
@@ -392,7 +393,7 @@
     {#snippet detailsRail(expand)}
       <div class="details-summary">
         {#if review.region}
-          <button class="summary-name region-rail" title="Region summary: expand Spot metadata to see sessions and counts" onclick={expand}>{review.mounts.find(mount => mount.id === review.region?.mount)?.label ?? review.region.mountLabel}{'; '}{review.region.kind === 'mount' ? 'whole mount' : regionLabel(review.region)}</button>
+          <button class="summary-name region-rail" title="Region summary: expand Spot metadata to see sessions and counts" onclick={expand}><Facts values={{Mount: review.mounts.find(mount => mount.id === review.region?.mount)?.label ?? review.region.mountLabel, Region: review.region.kind === 'mount' ? 'whole mount' : regionLabel(review.region)}} /></button>
         {:else if selectedSpot}
           <span class="summary-name" title={selectedSpot.label}>{selectedSpot.label}</span>
           <span class="summary-date" title="Preferred date">{dateLabel(selectedSpot)}{selectedSpot.date ? ' Ma' : ''}</span>

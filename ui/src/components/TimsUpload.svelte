@@ -16,7 +16,7 @@
   const eligible = $derived(labs.filter(l => l.my_role || identity.account?.is_superuser));
   const completed = $derived(timsUpload.rows.filter(r => r.state === 'stored' || r.state === 'duplicate already stored').length);
   const failed = $derived(timsUpload.rows.filter(r => r.state === 'failed').length);
-  const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `${completed}/${timsUpload.rows.length} stored${failed ? `; ${failed} failed` : timsUpload.busy ? '; uploading' : ''}` : 'Choose files or a folder'));
+  const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `Stored ${completed} of ${timsUpload.rows.length} files.${failed ? ` Failed: ${failed}.` : timsUpload.busy ? ' Uploading.' : ''}` : 'Choose files or a folder'));
   const detail = 'Original bytes are hashed and stored unchanged. Uploads need a connection. Keep originals; retry here or reselect after reopening to resume.';
   $effect(() => { void source; untrack(() => { timsUpload.syncIdentity(); labs=[]; labNames={}; lab=''; cursor=null; error=''; authError=false; busy=false; showQueue=false; }); });
   let loaded = '';

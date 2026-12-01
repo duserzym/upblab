@@ -12,7 +12,7 @@ export interface SpotSearchMatch { choice: GrainChoice; spotNames: string[]; ran
 export const spotName = (spot: SpotGeometry) => spot.label || spot.name || 'Unnamed spot';
 export function grainChoiceLabel(choice: GrainChoice) {
   const names = [...new Set(choice.spots.map(spotName))];
-  return names.length ? `${names.join(', ')}; grain ${grainLabel(choice.grain)}` : grainLabel(choice.grain);
+  return names.length ? `Spots: ${names.join(', ')}. Grain: ${grainLabel(choice.grain)}` : grainLabel(choice.grain);
 }
 
 const number = (token: string) => /^\d+$/.test(token);

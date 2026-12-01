@@ -59,8 +59,8 @@ export function imagesTitle(label: string | null | undefined, rows: readonly Rev
   }
   const names = [...(unknowns.size ? unknowns : references)];
   const samples = names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '');
-  const full = `Mount ${label}${unknowns.size ? `: ${[...unknowns].join(', ')}` : ''}${references.size ? `${unknowns.size ? '; ' : ': '}standards ${[...references].join(', ')}` : ''}`;
-  return { label, samples, text: `SEM images; ${label}${samples ? `; ${samples}` : ''}`, full };
+  const full = `Mount ${label}${unknowns.size ? `: ${[...unknowns].join(', ')}` : ''}${references.size ? `${unknowns.size ? '. ' : ': '}standards ${[...references].join(', ')}` : ''}`;
+  return { label, samples, text: `SEM images. Mount: ${label}${samples ? `. Samples: ${samples}` : ''}`, full };
 }
 
 export function imageMount(

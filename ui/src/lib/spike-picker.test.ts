@@ -42,7 +42,7 @@ it('keeps a successful solution reply when the parent updates its selected versi
   p.select(version.id);
   finish({ items: solutions, nextCursor: null }); await loading; flushSync();
   expect(p.instance.solutions).toEqual(solutions);
-  expect(p.instance.selectedName).toBe('Synthetic spike; Master; v1 (superseded)');
+  expect(p.instance.selectedName).toBe('Solution: Synthetic spike. Subfraction: Master. Version: v1 (superseded)');
   p.select(''); expect(p.instance.solutions).toEqual(solutions);
   expect(p.api.spikes).toHaveBeenCalledTimes(1);
 });
@@ -56,10 +56,10 @@ it('clears the catalogue and rejects an old reply when the lab changes', async (
 });
 it('uses the batch version details without another read, or one version read when they are absent', async () => {
   const known = picker(version.id, { [version.id]: version });
-  expect(known.instance.selectedName).toBe('Synthetic spike; Master; v1 (superseded)');
+  expect(known.instance.selectedName).toBe('Solution: Synthetic spike. Subfraction: Master. Version: v1 (superseded)');
   expect(known.api.version).not.toHaveBeenCalled();
   const missing = picker(version.id);
   await Promise.resolve(); flushSync();
   expect(missing.api.version).toHaveBeenCalledExactlyOnceWith(version.id);
-  expect(missing.instance.selectedName).toBe('Synthetic spike; Master; v1 (superseded)');
+  expect(missing.instance.selectedName).toBe('Solution: Synthetic spike. Subfraction: Master. Version: v1 (superseded)');
 });

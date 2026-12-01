@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { getContext, setContext, onMount, untrack, tick } from 'svelte';
   import Plot from '../review/Plot.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
@@ -117,7 +119,7 @@
     <div class="controls-frame">
     <div class="row filters">
     {#if !readonly}<SegmentedControl label="Blank history level" size="small" wrap options={[{value:'capsule',label:'By capsule'},{value:'set',label:'Set average'},{value:'all',label:'All sets'}]} value={level} onchange={changeLevel} />{/if}
-      {#if !(readonly&&capsule)&&level!=='all'}<label>Blank capsule set <select bind:value={setId} disabled={saving}>{#each sets as s}<option value={s.id}>{s.name} {s.code}{s.active?'':'; archived'}</option>{/each}</select></label>{/if}
+      {#if !(readonly&&capsule)&&level!=='all'}<label>Blank capsule set <select bind:value={setId} disabled={saving}>{#each sets as s}<option value={s.id}>{s.name} {s.code}{s.active?'':' (archived)'}</option>{/each}</select></label>{/if}
       {#if !(readonly&&capsule)&&level==='capsule'}<label>Position <select bind:value={position} disabled={saving}>{#each Array.from({length:chosen?.positions??0},(_,i)=>i+1) as p}<option value={p}>{chosen?.capsule_labels[p-1]||p}</option>{/each}</select></label>{/if}
       {#if level!=='capsule'}<label>Bin <select bind:value={bin}><option value="batch">Batch</option><option value="month">Month</option></select></label>{/if}
       <SegmentedControl label="Blank run filter" wrap size="small" options={[{value:'blank',label:'Blank runs'},{value:'zircon',label:'Zircon'},{value:'both',label:'Both'}]} value={kind} onchange={v=>kind=v as BlankKind} />
@@ -126,14 +128,14 @@
     </div>
 
     {#if currentUse}
-      <p class="small">{selectedUse?selectedUse.eligibility==='eligible'?`Selected fraction: eligible; ${selectedUse.eligibility_reason}`:`Selected fraction: ${selectedUse.eligibility==='unknown'?'eligibility unknown':'not eligible'}; ${selectedUse.eligibility_reason}`:busy?'Reading selected use eligibility…':cursor?'The selected use is not in the loaded page. Load more history to find it.':'The selected use is not present in this history.'}</p>
+      <p class="small">{#if selectedUse}<Facts values={{'Selected fraction': selectedUse.eligibility==='eligible'?'eligible':selectedUse.eligibility==='unknown'?'eligibility unknown':'not eligible', Reason: selectedUse.eligibility_reason}} />{:else}{busy?'Reading selected use eligibility…':cursor?'The selected use is not in the loaded page. Load more history to find it.':'The selected use is not present in this history.'}{/if}</p>
       <button class="btn small" onclick={()=>{if(chosen)void shell.openCapsuleBlanks(lab,setId,position,chosen);}}>Open in Capsule sets</button>
     {/if}
     </div>
     <div class="plot-frame" data-testid="blank-plot-frame" data-sd-band={bands.some(b=>b.upper.some(Boolean))} data-weighted={series.some(r=>r.weighted_mean_pg!==null)&&level!=='capsule'}>
     <div class="plot-caption">
-    <div class="read-status small" role="status">{error||(!available?blankUnavailable:busy?'Loading blank history…':!setId&&level!=='all'?'Choose a capsule set.':loaded?`${level==='capsule'?history.length:stats.length} loaded rows${cursor||overlayCursor?'; partial history; load more below':''}`:'')}{#if error}<button class="btn small" onclick={()=>{seen=new Set();seenOverlay=new Set();void load();}}>Retry blank history</button>{/if}</div>
-    {#if level!=='capsule'}<p class="small muted" title={formula}>Mean ± sample SD band; ◆ Weighted mean ± stored uncertainty (1σ). Missing uncertainty stays missing. Server bins are complete.</p>{:else}<p class="small muted">● Reduction Pbc; ■ Measured lab blank; ▲ Assumption; + Stale; Bars: stored σ; Faded: superseded; Dates: measurement or chemistry.</p>{/if}
+    <div class="read-status small" role="status">{error||(!available?blankUnavailable:busy?'Loading blank history…':!setId&&level!=='all'?'Choose a capsule set.':loaded?`${level==='capsule'?history.length:stats.length} loaded rows${cursor||overlayCursor?'. Partial history. Load more below.':''}`:'')}{#if error}<button class="btn small" onclick={()=>{seen=new Set();seenOverlay=new Set();void load();}}>Retry blank history</button>{/if}</div>
+    {#if level!=='capsule'}<p class="small muted" title={formula}><Facts values={{Band: 'Mean ± sample SD', '◆': 'Weighted mean ± stored uncertainty (1σ)'}} /> Missing uncertainty stays missing. Server bins are complete.</p>{:else}<p class="small muted"><Facts values={{'●': 'Reduction Pbc', '■': 'Measured lab blank', '▲': 'Assumption', '+': 'Stale', Bars: 'stored σ', Faded: 'superseded', Dates: 'measurement or chemistry'}} /></p>{/if}
     {#if level==='all'}<p class="small muted">All sets visible to your account, across accessible labs. Active eligible assertions; sources can coexist.</p>{/if}
     </div>
       <Plot compact plotLabel="Blank history" pointActions={false} hoverSummary {marks} {bands} fitBounds={fit} emptyBounds={{x:[0,1],y:[0,1]}} {selected} onselect={s=>void select(s.key)} onbox={()=>{}} bind:viewport sharedHover={false} keyboardPoints legend={false} xLabel="Date (UTC)" xValueFormat={dayLabel} yLabel="Pb blank (pg)" yAxisInset={10}>
@@ -143,11 +145,11 @@
       </Plot>
     </div>
 
-    {#if level!=='capsule'}<div class="row count-strip small" aria-label="Blank counts per bin">{#each series as r (statKey(r))}<button class="btn small" title={statSummary(r)} onclick={()=>void select(statKey(r))}>{r.batch_label??r.bin_key}{r.set_key?`; ${sets.find(s=>s.id===r.set_key)?.code??r.set_key}`:''}: n={r.n}</button>{/each}</div>{/if}
+    {#if level!=='capsule'}<div class="row count-strip small" aria-label="Blank counts per bin">{#each series as r (statKey(r))}<button class="btn small" title={statSummary(r)} onclick={()=>void select(statKey(r))}><Facts values={{Bin: r.batch_label??r.bin_key, Set: r.set_key ? sets.find(s=>s.id===r.set_key)?.code??r.set_key : null, n: r.n}} /></button>{/each}</div>{/if}
     <div class="table-scroll" bind:this={table} onkeydown={tableKey} role="grid" tabindex="0" aria-label="Blank history records">
       {#if level==='capsule'}
         <table aria-label="Capsule blank points"><thead><tr>{#each [['used_on','Date / basis'],['batch_label','Batch'],['fraction_name','Fraction'],['mineral','Mineral'],['run_kind','Run kind'],['pb_blank_pg','Value ± u (σ)'],['source','Source'],['stale','Revision state']] as [key,title]}<th aria-sort={sort===key?(descending?'descending':'ascending'):'none'}><button onclick={()=>sortBy(key)}>{title}</button></th>{/each}</tr></thead><tbody>
-          {#each orderedUses as r (r.row_id)}<tr data-blank-row={r.row_id} aria-selected={selected===r.row_id} class:current-use={r.fraction_id===currentUse}><td>{r.used_on}<br /><span class="muted">{r.date_basis}</span></td><td>{r.batch_label}</td><td><button class="btn small" data-select onclick={()=>void select(r.row_id)}>{r.fraction_name}{r.fraction_id===currentUse?'; selected use':''}</button></td><td>{r.mineral??'not recorded'}</td><td>{r.run_kind??'unknown'}</td><td>{valueLabel(r.pb_blank_pg,r.uncertainty_pg,r.uncertainty_sigma)}</td><td>{sourceLabels[r.source]}</td><td>{revisionLabel(r)}</td></tr>{/each}
+          {#each orderedUses as r (r.row_id)}<tr data-blank-row={r.row_id} aria-selected={selected===r.row_id} class:current-use={r.fraction_id===currentUse}><td>{displayDate(r.used_on)}<br /><span class="muted">{r.date_basis}</span></td><td>{r.batch_label}</td><td><button class="btn small" data-select onclick={()=>void select(r.row_id)}>{r.fraction_name}{r.fraction_id===currentUse?' (selected use)':''}</button></td><td>{r.mineral??'not recorded'}</td><td>{r.run_kind??'unknown'}</td><td>{valueLabel(r.pb_blank_pg,r.uncertainty_pg,r.uncertainty_sigma)}</td><td>{sourceLabels[r.source]}</td><td>{revisionLabel(r)}</td></tr>{/each}
         </tbody></table>
         {#if loaded&&!eligible.length&&available}<p class="small muted">No eligible blank values in the loaded history.</p>{/if}
       {:else}
@@ -158,7 +160,7 @@
     {#if cursor}<button class="btn small" disabled={busy} onclick={()=>void load(true)}>Load more blank history</button>{/if}
     {#if overlayCursor&&overlay}<button class="btn small" disabled={busy} onclick={()=>void load(false,true)}>Load more set overlays</button>{/if}
     {#if showExcluded}
-      {#if level==='capsule'}<table aria-label="Excluded and unrecorded capsule uses"><thead><tr><th>Date</th><th>Batch / fraction</th><th>State and reason</th></tr></thead><tbody>{#each exclusions as r (r.row_id)}<tr><td>{r.used_on}</td><td>{r.batch_label} / {r.fraction_name}</td><td>{r.eligibility}: {r.eligibility_reason}{r.source==='not_recorded'?'; no observation recorded for current capsule use':''}</td></tr>{/each}</tbody></table>{:else}
+      {#if level==='capsule'}<table aria-label="Excluded and unrecorded capsule uses"><thead><tr><th>Date</th><th>Batch / fraction</th><th>State and reason</th></tr></thead><tbody>{#each exclusions as r (r.row_id)}<tr><td>{displayDate(r.used_on)}</td><td>{r.batch_label} / {r.fraction_name}</td><td>{r.eligibility}: {r.eligibility_reason}{r.source==='not_recorded'?'. No observation recorded for current capsule use.':''}</td></tr>{/each}</tbody></table>{:else}
         <p class="small muted">The server supplies exclusion counts here. Use By capsule to inspect individual excluded and unrecorded uses.</p>
         <table aria-label="Excluded and unrecorded blank counts"><thead><tr><th>Bin / set</th><th>Excluded / not recorded</th><th>Reasons (uses)</th></tr></thead><tbody>{#each series as r (statKey(r))}<tr><td>{r.batch_label??r.bin_key} {r.set_key}</td><td>{r.excluded_uses} / {r.not_recorded_uses}</td><td>{#each Object.entries(r.excluded_reasons) as [reason,n]}<div>{reason}: {n}</div>{/each}{#each Object.entries(r.not_recorded_reasons) as [reason,n]}<div>{reason}: {n}</div>{/each}</td></tr>{/each}</tbody></table>
       {/if}
@@ -167,13 +169,13 @@
     {#if pending.length}<p class="small" role="status">{pending.length} blank entries saved here, not sent yet. Inspect Saved edits for delivery or permission errors.</p>{/if}
     {#if entry&&canAdd}
       <form class="panel stack" aria-label="Add measured blank" onsubmit={e=>{e.preventDefault();void save();}}>
-        <h4>Add measured blank</h4><p class="small muted">Capsule {chosen?.name}; position {position}. Saving adds an assertion. Corrections supersede a previous entry and require a note.</p>
-        <label>Capsule use <select required bind:value={useId} disabled={saving} onchange={()=>supersedes=''}><option value="">Choose batch / fraction</option>{#each uses as r}<option value={r.fraction_id}>{r.batch_label} / {r.fraction_name}; {r.run_kind??'unknown'}</option>{/each}</select></label>
+        <h4>Add measured blank</h4><p class="small muted">Capsule: {chosen?.name}. Position: {position}. Saving adds an assertion. Corrections supersede a previous entry and require a note.</p>
+        <label>Capsule use <select required bind:value={useId} disabled={saving} onchange={()=>supersedes=''}><option value="">Choose batch / fraction</option>{#each uses as r}<option value={r.fraction_id}>Batch: {r.batch_label}. Fraction: {r.fraction_name}. Run: {r.run_kind??'unknown'}</option>{/each}</select></label>
         {#if cursor}<p class="small muted">Only loaded uses are offered. Load more blank history for earlier uses.</p>{/if}
-        <p class="small" role="status">{use?`${use.eligibility}; ${use.eligibility_reason}`:'Choose a use to see server eligibility.'}</p>
+        <p class="small" role="status">{#if use}<Facts values={{Eligibility: use.eligibility, Reason: use.eligibility_reason}} />{:else}Choose a use to see server eligibility.{/if}</p>
         <label>Blank source <select bind:value={source} disabled={saving} onchange={()=>supersedes=''}><option value="measured_lab_blank">Measured lab blank</option><option value="entered_assumption">Assumption</option></select></label>
         {#if use&&source==='measured_lab_blank'&&use.run_kind!=='lab_blank'}<p class="small">Measured lab blank requires a registered blank run. This use can record an assumption.</p>{/if}
-        <label>Correction <select bind:value={supersedes} disabled={saving}><option value="">New independent entry</option>{#each corrections as r}<option value={r.observation_id??''}>Supersede {r.used_on}; {r.pb_blank_pg} pg; {r.observation_id}</option>{/each}</select></label>
+        <label>Correction <select bind:value={supersedes} disabled={saving}><option value="">New independent entry</option>{#each corrections as r}<option value={r.observation_id??''}>Supersede date: {displayDate(r.used_on)}. Blank: {r.pb_blank_pg} pg. ID: {r.observation_id}</option>{/each}</select></label>
         <div class="row"><label>Pb blank (pg)<input required inputmode="decimal" pattern={'[0-9]+([.][0-9]{1,24})?'} bind:value={value} disabled={saving} /></label><label>Uncertainty (pg)<input inputmode="decimal" pattern={'[0-9]+([.][0-9]{1,24})?'} bind:value={uncertainty} disabled={saving} /></label><label>Sigma<select bind:value={sigma} disabled={saving}><option value={1}>1σ</option><option value={2}>2σ</option></select></label></div>
         <label>Measurement date (optional)<input type="date" bind:value={date} disabled={saving} /></label><p class="small muted">Without a measurement date, the server uses the chemistry date.</p>
         <label>Note <textarea bind:value={note} required={!!supersedes} disabled={saving}></textarea></label>

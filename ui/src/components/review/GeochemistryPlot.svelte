@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { containedPopover } from '../../lib/contained-popover';
   import { getContext, untrack } from 'svelte';
@@ -74,11 +75,11 @@
     {#each MINERALS as m}<button class="btn preset-action" aria-label={`Apply ${m} preset`} aria-pressed={mineral===m} onclick={()=>{mineral=m;update(applyPreset(m));maximized=null;picker=null;presetPopup?.hidePopover();}}>{m}</button>{/each}
     <p class="small muted">Choose a preset to replace the current panels. You can change each axis afterwards.</p>
   </div>
-  <span class="small muted">{panels.length}/{MAX_PANELS} panels; read-only</span>
+  <span class="small muted"><Facts values={{Panels: `${panels.length}/${MAX_PANELS}`, Access: 'read-only'}} /></span>
 </div>
 {#if picker && editedPanel}
   {#key `${picker.panel}-${picker.axis}`}
-    <QuantityPicker {quantities} anchor={picker.anchor} axis={picker.axis.toUpperCase()} title={`${picker.axis.toUpperCase()} axis; panel ${panels.findIndex(p=>p.id===picker?.panel)+1}; ${axisLabel(resolveQuantity(editedPanel[picker.axis], quantities))}`} onpick={pick} onclose={()=>picker=null} />
+    <QuantityPicker {quantities} anchor={picker.anchor} axis={picker.axis.toUpperCase()} title={`Axis: ${picker.axis.toUpperCase()}. Panel: ${panels.findIndex(p=>p.id===picker?.panel)+1}. Quantity: ${axisLabel(resolveQuantity(editedPanel[picker.axis], quantities))}`} onpick={pick} onclose={()=>picker=null} />
   {/key}
 {/if}
 <div class="board" bind:this={host} data-testid="geochem-board" data-columns={columns} data-mineral={mineral} data-panel-count={panels.length}>

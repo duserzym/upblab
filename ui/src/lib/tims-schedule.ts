@@ -1,3 +1,4 @@
+import { displayDate } from './display-date';
 import type { BatchOut, ScheduleItem } from './tims-api';
 import type { BatchFilters } from './tims-model';
 export type StepKind = 'abrasion' | 'dissolution' | 'conversion' | 'cleaning' | 'loading' | 'other';
@@ -39,7 +40,7 @@ export function batchEvents(rows: BatchOut[], filters: BatchFilters, window: { s
   });
 }
 export function scheduleTitle(item: BatchEvent, name: string) {
-  return `${name}; ${item.step_name}; ${item.date}; ${item.capsule_count} capsules${item.temperature_c == null ? '' : `; ${item.temperature_c} °C`}`;
+  return `Set: ${name}. Step: ${item.step_name}. Date: ${displayDate(item.date)}. Capsules: ${item.capsule_count}${item.temperature_c == null ? '' : `. Temperature: ${item.temperature_c} °C`}`;
 }
 /** Reserve label width on each track so events on adjacent dates cannot overlap. */
 export function packScheduleLane(items: BatchEvent[], dayWidth: number) {

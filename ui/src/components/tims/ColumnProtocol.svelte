@@ -25,7 +25,7 @@
 
 {#if current || reference || onchange}
 <details class="protocol">
-  <summary>Column protocol{resolved.source === 'lab' ? `; lab protocol rev ${labProtocol?.revision}` : resolved.source ? '; edited' : ''}</summary>
+  <summary>Column protocol{resolved.source === 'lab' ? ` (lab protocol rev ${labProtocol?.revision})` : resolved.source ? ' (edited)' : ''}</summary>
   {#if resolved.source === 'lab'}<p class="small screen-only provenance">From {#if sourceLink}<a href={sourceLink} target="_blank" rel="noreferrer" onclick={event => {
     if (isDesktop) { event.preventDefault(); void openExternal(sourceLink); }
   }}>{sourceTitle}</a>{:else}{sourceTitle}{/if}</p>{/if}

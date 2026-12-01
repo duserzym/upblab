@@ -23,8 +23,8 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     const tile = page.locator('[data-review-panel="images"]'), header = tile.locator('header');
     const title = header.getByRole('button', { name: `Summarise mount ${mount.label}`, exact: true });
     await expect(title).toBeVisible();
-    await expect(header).toContainText(`SEM images; ${mount.label}`);
-    await expect(header.locator('.image-heading')).toHaveAttribute('title', /Mount Demo zircon mount: Sample A, Sample B; standards Demo reference/);
+    await expect(header).toContainText(`SEM images Mount: ${mount.label}`);
+    await expect(header.locator('.image-heading')).toHaveAttribute('title', /Mount Demo zircon mount: Sample A, Sample B\. standards Demo reference/);
     for (const name of ['Edit in grainatlas', 'Maximise SEM images', 'Move SEM images']) {
       const button = header.getByRole('button', { name, exact: true });
       await expect(button).toBeVisible(); await inside(button, header);
@@ -52,7 +52,7 @@ test('sample summaries show stored sessions and counts, Back to restores the pri
     await expect(summary(page).locator('.counts div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')).toHaveText(value);
   }
   await expect(summary(page)).toContainText(regionSession.session_key);
-  await expect(summary(page)).toContainText('2026-11-12');
+  await expect(summary(page)).toContainText('Date: 12 Nov 2026');
   await expect(summary(page)).toContainText('shown');
   await expect(summary(page)).toContainText('z1');
   await summary(page).getByRole('button', { name: 'Back to Zircon_2', exact: true }).click();

@@ -94,7 +94,7 @@
             <button class="btn primary" onclick={() => void check(appUrl)}>Retry now</button>
             <button class="btn" onclick={() => shell.show('settings')}>Change server URL</button>
             <span class="spacer"></span>
-            {#if checkedAt}<span class="faint small">Last checked {checkedAt.toLocaleTimeString()}; retrying every few seconds</span>{/if}
+            {#if checkedAt}<span class="faint small">Last checked {checkedAt.toLocaleTimeString()}. Retrying every few seconds</span>{/if}
           </div>
         {/if}
       </div>

@@ -142,7 +142,7 @@ test('each step date has a pill, including split capsule dates, and opens the se
     const day = calendar.locator('.day').filter({ has: page.locator(`time[datetime="2026-11-${date}"]`) });
     await expect(day.getByRole('button', { name: `Krogh; ${label}`, exact: true })).toBeVisible();
   }
-  await expect(calendar.getByRole('button', { name: 'Krogh; CA 210 °C; 15', exact: true })).toHaveAttribute('title', /Chemical abrasion; 2026-11-11; 15 capsules; 210 °C/);
+  await expect(calendar.getByRole('button', { name: 'Krogh; CA 210 °C; 15', exact: true })).toHaveAttribute('title', /Step: Chemical abrasion. Date: 11 Nov 2026. Capsules: 15. Temperature: 210 °C/);
   await calendar.getByRole('button', { name: 'Krogh; Z1; 9', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Choose a batch step' }).getByRole('button', { name: /Dissolution/ })).toHaveAttribute('aria-pressed', 'true');
 });

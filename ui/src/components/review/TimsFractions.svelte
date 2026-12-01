@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { sourceNames, sourceSpotNames, type MountGeometry } from '../../lib/tims-geometry';
   import { grainImageScope } from '../../lib/tims-requests';
   import GrainImage from '../tims/GrainImage.svelte';
@@ -36,20 +38,20 @@
       <article class="panel stack small">
         <GrainImage source={{ ...match.source, mount_id: match.source.mount_id ?? spot?.mountId ?? null }} size={120} loadGeometry ongeometry={value => { if (sourceMount && geometry[sourceMount] !== value) geometry = { ...geometry, [sourceMount]: value }; }} enabled={!!stored || !original.batch_id || !!review.batchErrors[original.batch_id]} />
         {#if spotNames.length}<p><strong>{spotNames.join(', ')}</strong></p>{/if}
-        {#if names.mount !== 'Not recorded' || names.grain !== 'Not recorded'}<p>{names.mount}; grain {names.grain}</p>{/if}
-        <p><strong>{fraction.name}</strong>; {capsuleLabel(fraction)}; {batch?.capsule_set.name ?? fraction.capsule_set_name ?? 'No capsule set'}</p>
-        <p class:warning={fraction.status === 'dissolved_in_ca'}>Status: {statusWords(fraction.status)}; Sample: {fraction.sample.name}; Mineral: {mineralWords(fraction.mineral)}</p>
+        {#if names.mount !== 'Not recorded' || names.grain !== 'Not recorded'}<p><Facts values={{Mount: names.mount, Grain: names.grain}} /></p>{/if}
+        <p><Facts values={{Fraction: fraction.name, Capsule: capsuleLabel(fraction), Set: batch?.capsule_set.name ?? fraction.capsule_set_name ?? 'Not recorded'}} /></p>
+        <p class:warning={fraction.status === 'dissolved_in_ca'}><Facts values={{Status: statusWords(fraction.status), Sample: fraction.sample.name, Mineral: mineralWords(fraction.mineral)}} /></p>
         {#if match.fromGrain}<p class="muted">from this grain</p>{/if}
-        {#if match.source.is_fragment}<p>Fragment; {match.source.fragment_note}</p>{/if}
+        {#if match.source.is_fragment}<p>Fragment note: {match.source.fragment_note}</p>{/if}
         {#if match.source.note}<p>{match.source.note}</p>{/if}
-        {#if timsRights.recordReason(`fraction:${fraction.id}`) || fraction.batch_id && timsRights.recordReason(`batch:${fraction.batch_id}`)}<p class="muted">Read-only; {timsRights.recordReason(`fraction:${fraction.id}`) || timsRights.recordReason(`batch:${fraction.batch_id}`)}</p>{/if}
+        {#if timsRights.recordReason(`fraction:${fraction.id}`) || fraction.batch_id && timsRights.recordReason(`batch:${fraction.batch_id}`)}<p class="muted">Read-only. {timsRights.recordReason(`fraction:${fraction.id}`) || timsRights.recordReason(`batch:${fraction.batch_id}`)}</p>{/if}
         {#if fraction.notes}<p>{fraction.notes}</p>{/if}
-        {#if pending.length}<p class="muted">Saved here, not sent yet; {pending.flatMap(e => Object.keys(e.body as object)).join(', ')}</p>{/if}
+        {#if pending.length}<p class="muted">Saved here, not sent yet. Fields: {pending.flatMap(e => Object.keys(e.body as object)).join(', ')}</p>{/if}
         {#if batch}
-          <p>Batch {batch.started_on}; <OperatorName {batch} /></p>
+          <p>Batch started: {displayDate(batch.started_on)}. <OperatorName {batch} /></p>
           <ol class="stack">
             {#each fractionChemistry(batch, fraction) as step (step.id)}
-              <li><strong>{step.name}</strong>{step.skipped ? '; skipped' : ''}{step.performedOn ? `; ${step.performedOn}` : ''}
+              <li><strong>{step.name}</strong><Facts values={{Status: step.skipped ? 'skipped' : null, Performed: step.performedOn ? displayDate(step.performedOn) : null}} />
                 {#each step.values as value}<p>{value}</p>{/each}
                 {#if step.spike}<p>{step.spike}</p>{/if}
                 {#if step.outcome}<p class:warning={step.outcome === 'dissolved during CA'}>{step.outcome}</p>{/if}

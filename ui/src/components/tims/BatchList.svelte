@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import BatchMonthGrid from './BatchMonthGrid.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { onDestroy, tick, untrack, type Snippet } from 'svelte';
@@ -28,10 +30,11 @@
   const query = $derived(viewQuery(lab, filters, view, period));
   const visible = $derived(visibleBatches(rows, filters, 'rows', period, today));
   const events = $derived(batchEvents(rows, filters, period));
-  const eventLabel = (item: BatchEvent) => item.legacy ? label(item.batch) : `${name(item.batch)}; ${item.label}; ${item.capsule_count}`;
+  const eventLabel = (item: BatchEvent) => item.legacy ? `${name(item.batch)}; ${item.batch.started_on}; ${batchState(item.batch).text}` : `${name(item.batch)}; ${item.label}; ${item.capsule_count}`;
+  const eventText = (item: BatchEvent) => item.legacy ? label(item.batch) : `${name(item.batch)}: ${item.label} for ${item.capsule_count} capsules`;
   const openEvent = (item: BatchEvent) => void shell.openTimsBatch(item.batch.id, item.step_id || null);
   const name = (row: BatchOut) => batchSetName(row, sets);
-  const label = (row: BatchOut) => `${name(row)}; ${row.started_on}; ${batchState(row).text}`;
+  const label = (row: BatchOut) => `Set: ${name(row)}. Started: ${displayDate(row.started_on)}. Status: ${batchState(row).text}`;
   const sorted = $derived(sort === 'date' && !ascending && !legacy ? visible : [...visible].sort((a, b) => {
     const comparison = sort === 'set' ? name(a).localeCompare(name(b)) : a.started_on.localeCompare(b.started_on);
     return (ascending ? comparison : -comparison) || a.id.localeCompare(b.id);
@@ -130,14 +133,14 @@
             <time datetime={row.started_on} title={row.started_on}>{formatCalendarDate(row.started_on)}</time>
             <span class="truncate" title={batchSamples(row)}>{batchSamples(row)}</span>
             <span>{#if row.counts}<ProgressBar value={row.counts.spike} total={row.counts.capsules} noun="spiked" />{:else}<span aria-label="Spike progress unavailable">—</span>{/if}</span>
-            <span id={`batch-state-${row.id}`}><StatusChip {...state} /><span class="secondary muted small">{operatorName(row, identity.account)}; {row.recipe_name ?? recipes.find(recipe => recipe.id === row.recipe_id)?.name ?? (row.recipe_id ? 'Recipe name not supplied' : 'No recipe')}</span></span>
+            <span id={`batch-state-${row.id}`}><StatusChip {...state} /><span class="secondary muted small"><Facts values={{Operator: operatorName(row, identity.account), Recipe: row.recipe_name ?? recipes.find(recipe => recipe.id === row.recipe_id)?.name ?? (row.recipe_id ? 'Name not supplied' : 'No recipe')}} /></span></span>
           </button></td></tr>
         {:else}<tr><td colspan="5">{busy ? 'Loading batches…' : 'No batches match these filters.'}</td></tr>{/each}</tbody>
       </table>
     </section>
     {#if page?.nextCursor}<button class="btn" disabled={busy} onclick={() => void more()}>Load more batches</button>{/if}
   {:else if view === 'calendar'}
-    <BatchMonthGrid resetKey={JSON.stringify([viewer, query, refresh])} {month} {today} {events} {name} {eventLabel} chipText={item => item.legacy ? name(item.batch) : eventLabel(item)} {openEvent} />
+    <BatchMonthGrid resetKey={JSON.stringify([viewer, query, refresh])} {month} {today} {events} {name} {eventLabel} chipText={item => item.legacy ? name(item.batch) : eventText(item)} {openEvent} />
   {:else}
     <!-- The scrollable region is a keyboard scroll target as well as containing tabbable bars. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -150,7 +153,7 @@
             <div class="lane-track">
               <span class="today-line" style:left={`${daysBetween(window.start, today) * dayWidth}px`} title="Today"></span>
               {#each lane.bars as bar (bar.item.key)}
-                <button class="lane-bar" data-testid="tims-batch-bar" data-track={bar.track} data-kind={bar.item.kind} style:left={`${daysBetween(window.start, bar.item.date) * dayWidth}px`} style:width="148px" style:top={`${bar.track * 32 + 6}px`} aria-label={eventLabel(bar.item)} title={scheduleTitle(bar.item, name(bar.item.batch))} onclick={() => openEvent(bar.item)}>{eventLabel(bar.item)}</button>
+                <button class="lane-bar" data-testid="tims-batch-bar" data-track={bar.track} data-kind={bar.item.kind} style:left={`${daysBetween(window.start, bar.item.date) * dayWidth}px`} style:width="148px" style:top={`${bar.track * 32 + 6}px`} aria-label={eventLabel(bar.item)} title={scheduleTitle(bar.item, name(bar.item.batch))} onclick={() => openEvent(bar.item)}>{eventText(bar.item)}</button>
               {/each}
             </div>
           </div>

@@ -8,8 +8,8 @@ const target = { batch: 'batch-invented', lab: 'lab-invented', position: 14 };
 it('keeps control samples out of the TIMS-only picker and distinguishes duplicate names by project and IGSN', () => {
   expect(preparationSamples([sample, blank], 'lab-blank')).toEqual([blank]);
   expect(preparationSamples([sample, blank], 'tims-only')).toEqual([sample]);
-  expect(capsuleSampleLabel(sample)).toBe('Invented specimen; DEMO; INVENTED01');
-  expect(capsuleSampleLabel(blank)).toBe('Invented lab blank; DEMO');
+  expect(capsuleSampleLabel(sample)).toBe('Sample: Invented specimen. Project: DEMO. IGSN: INVENTED01');
+  expect(capsuleSampleLabel(blank)).toBe('Sample: Invented lab blank. Project: DEMO');
   expect(() => sampleCapsuleInput('lab-blank', sample, target, { name: '', mineral: 'zircon', notes: '' })).toThrow();
 });
 

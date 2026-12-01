@@ -1,3 +1,4 @@
+import { displayDate } from './display-date';
 import type { BatchDetail, FractionOut, Parameters, StepOut } from './tims-api';
 import { readCapsulePreparation } from './tims-capsule-intake';
 import { readCapsuleNotes, readColumnNotes } from './tims-protocol';
@@ -69,17 +70,18 @@ const capsuleCount = (n: number) => `${n} capsule${n === 1 ? '' : 's'}`;
 export function groupPreview(batch: BatchDetail, fractions: FractionOut[], target: BulkTarget, step: StepOut | undefined, touched: Parameters, names: Record<string, string> = {}): string {
   const active = fractions.filter(f => !lost(f)), skipped = fractions.filter(lost);
   const fields: [string, unknown][] = Object.entries(touched).flatMap<[string, unknown]>(([key, value]) => key === 'parameters' ? Object.entries(value as Parameters) : [[key, value]]);
+  const shownValue = (key: string, value: unknown) => key === 'performed_on' && typeof value === 'string' && value ? displayDate(value) : names[String(value)] ?? (value === null || value === '' ? 'clear' : String(value));
   const lines = fields.map(([key, value]) => {
     const differing = active.filter(f => { const current = groupValue(batch, f, target, step); const old = key in (touched.parameters as Parameters ?? {}) ? (current.parameters as Parameters)?.[key] : current[key]; return old !== null && old !== undefined && old !== '' && JSON.stringify(old) !== JSON.stringify(value); });
-    return `${({ spike_version_id: 'spike', outcome_note: 'notes' } as Record<string,string>)[key] ?? key.replaceAll('_', ' ')} → ${names[String(value)] ?? (value === null || value === '' ? 'clear' : String(value))}${differing.length ? `; ${capsuleCount(differing.length)} already had a different value (${differing.map(f => { const current = groupValue(batch, f, target, step); const old = key in (touched.parameters as Parameters ?? {}) ? (current.parameters as Parameters)?.[key] : current[key]; return `${f.capsule_label}: ${names[String(old)] ?? String(old)}`; }).join(', ')})` : ''}`;
+    return `${({ spike_version_id: 'spike', outcome_note: 'notes' } as Record<string,string>)[key] ?? key.replaceAll('_', ' ')} → ${shownValue(key, value)}${differing.length ? `. ${capsuleCount(differing.length)} already had a different value (${differing.map(f => { const current = groupValue(batch, f, target, step); const old = key in (touched.parameters as Parameters ?? {}) ? (current.parameters as Parameters)?.[key] : current[key]; return `${f.capsule_label}: ${shownValue(key, old)}`; }).join(', ')})` : ''}`;
   });
-  return `Apply to ${capsuleCount(active.length)}: ${lines.join('; ')}${skipped.length ? `; ${capsuleCount(skipped.length)} lost or dissolved in CA and skipped (${skipped.map(f => f.capsule_label).join(', ')})` : ''}`;
+  return `Apply to ${capsuleCount(active.length)}: ${lines.join('. ')}${skipped.length ? `. ${capsuleCount(skipped.length)} lost or dissolved in CA and skipped (${skipped.map(f => f.capsule_label).join(', ')})` : ''}`;
 }
 
 export interface GroupSection { key: string; label: string; target: BulkTarget; step?: StepOut }
 export function groupSections(batch: BatchDetail): GroupSection[] {
   return [...[...batch.steps].sort((a,b) => a.ordinal - b.ordinal).map(step => ({ key: step.id,
-    label: `${step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name}${batch.steps.filter(s => s.method_code === step.method_code).length > 1 ? `; ${step.ordinal}` : ''}`,
+    label: `${step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name}${batch.steps.filter(s => s.method_code === step.method_code).length > 1 ? ` (step ${step.ordinal})` : ''}`,
     target: (step.method_code === 'SP-TIMS-SPIKE' ? 'spike' : 'step_record') as BulkTarget, step })),
     { key: 'fraction', label: 'Fraction info', target: 'fraction' as BulkTarget }];
 }
@@ -91,6 +93,6 @@ export function multiBulkPayload(batch: BatchDetail, fractions: FractionOut[], d
 }
 export function combinedPreview(batch: BatchDetail, fractions: FractionOut[], drafts: Record<string, Parameters>, names: Record<string,string> = {}, defaults: Record<string,boolean> = {}): string {
   return groupSections(batch).filter(s => Object.keys(drafts[s.key] ?? {}).length).map(s =>
-    `${s.label}: ${groupPreview(batch, fractions, s.target, s.step, drafts[s.key], names)}${defaults[s.key] ? '; Set batch parameters/date and clear selected overrides for those fields.' : ''}`
+    `${s.label}: ${groupPreview(batch, fractions, s.target, s.step, drafts[s.key], names)}${defaults[s.key] ? '. Set batch parameters/date and clear selected overrides for those fields.' : ''}`
   ).join('\n');
 }

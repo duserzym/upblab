@@ -6,7 +6,7 @@ export function formatRunTime(value?: string | null): string {
   const date = new Date(value ?? '');
   if (!Number.isFinite(date.getTime())) return 'Unknown time';
   const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()];
-  return `${date.getDate()} ${month} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${date.getDate()} ${month} ${date.getFullYear()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 export function sessionStatus(session: SessionOut): string {
   return session.preferred_run ? 'preferred run' : session.run_count ? plural(session.run_count, 'run') : 'not reduced';

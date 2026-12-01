@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { referenceBand } from '../../lib/chart-colors';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -112,7 +113,7 @@
     <IconButton size="small" icon="close" label="Clear box" onclick={() => boxed = new Set()} />
   {/if}
   {#if hidden.size}<button class="btn plot-control" onclick={onrestore}>Show hidden ({hidden.size})</button>{/if}
-  <span class="faint small" aria-live="polite">{shown.length}/{allMarks.length} plotted{outside ? `; ${outside} outside view` : ''}</span>
+  <span class="faint small" aria-live="polite"><Facts values={{Plotted: `${shown.length}/${allMarks.length}`, 'Outside view': outside || null}} /></span>
 
   {#if compact && clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
 {/snippet}

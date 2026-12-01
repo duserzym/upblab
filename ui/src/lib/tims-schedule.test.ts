@@ -55,7 +55,7 @@ it('does not invent steps for an empty schedule and degrades old servers without
 });
 it('provides full date, step, count and temperature in the title, and packs adjacent lane labels', () => {
   const events = batchEvents([batch([item('CA', [], { temperature_c: 210 }), item('LOAD', [], { date: '2026-11-17', step_id: 'load' })])], emptyBatchFilters(), { start: '2026-11-01', end: '2026-11-30' });
-  expect(scheduleTitle(events[0], 'Krogh')).toBe('Krogh; Full method name; 2026-11-16; 1 capsules; 210 °C');
+  expect(scheduleTitle(events[0], 'Krogh')).toBe('Set: Krogh. Step: Full method name. Date: 16 Nov 2026. Capsules: 1. Temperature: 210 °C');
   expect(packScheduleLane(events, 22).tracks).toBe(2);
 });
 it('groups thousands of synthetic capsules without any server calls', () => {

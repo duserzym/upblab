@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { reduction, type ReductionFraction } from '../../lib/tims-reduction-api';
@@ -64,7 +65,7 @@
     <section class="reduction-table" aria-label="Fraction reduction overview">
       <table>
         <colgroup><col class="fraction-col" /><col class="sample-col" /><col class="runs-col" /><col class="ratio-col" />{#each datePairs as _}<col class="date-col" />{/each}{#each [1,2,3] as _}<col class="chemistry-col" />{/each}<col class="action-col" /></colgroup>
-        <thead><tr><th scope="col">Capsule; Fraction</th><th scope="col">Sample</th><th scope="col">Runs</th><th scope="col">Ratios</th>{#each datePairs as pair}<th scope="col" class="date-heading">{pair.label}<span>Ma; ± 2σ</span></th>{/each}<th scope="col" class="chemistry-col">Th/U</th><th scope="col" class="chemistry-col">Pb*/Pbc</th><th scope="col" class="chemistry-col">Pbc<span>pg</span></th><th scope="col">Next</th></tr></thead>
+        <thead><tr><th scope="col">Capsule / fraction</th><th scope="col">Sample</th><th scope="col">Runs</th><th scope="col">Ratios</th>{#each datePairs as pair}<th scope="col" class="date-heading">{pair.label}<span>Ma ± 2σ</span></th>{/each}<th scope="col" class="chemistry-col">Th/U</th><th scope="col" class="chemistry-col">Pb*/Pbc</th><th scope="col" class="chemistry-col">Pbc<span>pg</span></th><th scope="col">Next</th></tr></thead>
         <tbody>
         {#each rows as row (row.fraction_id)}
           {@const fraction = fractionIndex.get(row.fraction_id)}
@@ -73,7 +74,7 @@
           <!-- The fraction button provides native keyboard access; clicking any non-action cell opens the same detail. -->
           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
           <tr data-testid="reduction-row" onclick={() => selected = row.fraction_id}>
-            <th scope="row"><button class="fraction-link" aria-label={`Open fraction ${row.name}`} onclick={event => { event.stopPropagation(); selected = row.fraction_id; }}><strong>{fraction ? capsuleLabel(fraction) : unavailable}; {row.name}</strong></button></th>
+            <th scope="row"><button class="fraction-link" aria-label={`Open fraction ${row.name}`} onclick={event => { event.stopPropagation(); selected = row.fraction_id; }}><strong><Facts values={{Capsule: fraction ? capsuleLabel(fraction) : unavailable, Fraction: row.name}} /></strong></button></th>
             <td class="sample" title={fraction?.sample.name ?? samples.find(item => item.id === row.sample_id)?.name ?? 'Sample name unavailable'}>{fraction?.sample.name ?? samples.find(item => item.id === row.sample_id)?.name ?? unavailable}</td>
             <td class="runs"><StatusChip text={runChip(row.runs, 'Pb', row.runs_truncated)} /><StatusChip text={runChip(row.runs, 'U', row.runs_truncated)} /></td>
             <td class="revisions">{#each overviewRevisions(row.current_ratio, row.latest_ratio) as revision}<ReductionRevision {revision} />{:else}<StatusChip text="None" />{/each}</td>

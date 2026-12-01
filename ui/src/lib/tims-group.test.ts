@@ -59,7 +59,7 @@ describe('group drafts and preview', () => {
     const b = batch(), step = b.steps[0];
     b.fractions[0].status = 'picked'; b.fractions[1].status = 'lost';
     step.performed_on = '2026-11-20'; b.fraction_step_records = [];
-    expect(groupPreview(b, b.fractions, 'step_record', step, { performed_on: '2026-11-27' })).toBe('Apply to 1 capsule: performed on → 2026-11-27; 1 capsule already had a different value (K1: 2026-11-20); 1 capsule lost or dissolved in CA and skipped (K2)');
+    expect(groupPreview(b, b.fractions, 'step_record', step, { performed_on: '2026-11-27' })).toBe('Apply to 1 capsule: performed on → 27 Nov 2026. 1 capsule already had a different value (K1: 20 Nov 2026). 1 capsule lost or dissolved in CA and skipped (K2)');
   });
   it('previews a registered spike name and touched parameter', () => {
     const b = batch();
@@ -111,8 +111,8 @@ describe('combined group apply', () => {
     b.fraction_step_records = []; b.fractions[0].status = 'picked'; b.fractions[1].status = 'lost';
     step.performed_on = '2026-11-20';
     const preview = combinedPreview(b, b.fractions, { [step.id]: { performed_on: '2026-11-27' }, fraction: { notes: 'Shared' } }, {}, { [step.id]: true });
-    expect(preview).toContain(`${step.method_name}: Apply to 1 capsule: performed on → 2026-11-27`);
-    expect(preview).toContain('K1: 2026-11-20');
+    expect(preview).toContain(`${step.method_name}: Apply to 1 capsule: performed on → 27 Nov 2026`);
+    expect(preview).toContain('K1: 20 Nov 2026');
     expect(preview).toContain('skipped (K2)');
     expect(preview).toContain('Set batch parameters/date');
     expect(preview).toContain('\nFraction info: Apply to 1 capsule: notes → Shared');

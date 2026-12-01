@@ -3,7 +3,7 @@ import { completeRuns, formatRunTime, listboxMove, resolvedRun, runBadge, scopeR
 import { mount, runs, session } from '../../tests/fixtures/review';
 describe('Review header', () => {
   it('formats local timestamps and handles missing times', () => {
-    expect(formatRunTime(new Date(2026, 10, 11, 16, 20).toISOString())).toBe('11 Nov 16:20');
+    expect(formatRunTime(new Date(2026, 10, 11, 16, 20).toISOString())).toBe('11 Nov 2026 16:20');
     expect(formatRunTime(null)).toBe('Unknown time');
   });
   it('uses preferred metadata and tolerates older session replies', () => {

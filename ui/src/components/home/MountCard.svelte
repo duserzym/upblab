@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Facts from '../ui/Facts.svelte';
+  import { displayDate } from '../../lib/display-date';
   import { oversight, READ_ONLY_REASON } from '../../lib/oversight.svelte';
   import { ownerName } from '../../lib/records.svelte';
   import { editInAtlas } from '../../lib/apps.svelte';
   import AtlasGuidance from '../AtlasGuidance.svelte';
   import PinButton from './PinButton.svelte';
   import Thumbnail from './Thumbnail.svelte';
-  import { plural } from '../../lib/plural';
   import { overview, type MountRow } from '../../lib/overview.svelte';
   import { atlasStatus, mountHomeLink } from '../../lib/home';
   import { shell } from '../../lib/shell.svelte';
@@ -26,7 +27,7 @@
       <p class="muted small ellipsis atlas-name" title={atlasName || undefined}>{atlasName || (dense ? atlas ? 'Published images' : row.detailsPending ? 'Checking images…' : row.atlas === 'error' ? 'Published images unknown' : 'No published images' : '')}</p>
       {#if !dense}<p class="muted small ellipsis" title={row.mount.mount_type}>{row.mount.mount_type || 'Mount'}</p>{/if}
       {#if ownerName(row.mount)}<p class="muted small ellipsis">Owner: {ownerName(row.mount)}</p>{/if}
-      <p class="small counts">{plural(row.mount.grain_count, 'grain')}; {plural(row.mount.spot_count, 'spot')}</p>
+      <p class="small counts"><Facts values={{Grains: row.mount.grain_count, Spots: row.mount.spot_count}} /></p>
     </div>
     {#if togglePin}<PinButton {label} {pinned} toggle={togglePin} />{/if}
   </div>
@@ -38,7 +39,7 @@
         <path d="M17 21H5a2 2 0 0 1-2-2V7" />
         {#if atlas}<circle cx="10" cy="8" r="1" /><path d="m6 15 5-5 3 3 2-2 4 4" />{/if}
       </svg>
-      {status.text}
+      {#if atlas}<Facts values={{Atlas: atlas.version != null ? `v${atlas.version}` : 'Published', Published: atlas.publishedAt ? displayDate(atlas.publishedAt) : null}} />{:else}{status.text}{/if}
     </span>
     <div class="controls">
       {#if atlas}<button class="btn" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={(e) => { e.stopPropagation(); void editInAtlas({ project: atlas!.projectId, mount: row.mount.id }, 'home'); }}>Edit in grainatlas</button>{/if}
@@ -69,5 +70,7 @@
   .dense:hover { background: var(--row-hover); }
   .dense .main { font-size:var(--font-label); }
   .dense .summary :global(.thumbnail) { width: 3rem; }
-  .dense .footer { min-height: 26px; }
+  .dense .footer { display:grid;grid-template-columns:minmax(0,1fr);min-height:26px; }
+  .dense .badge { justify-self:start;max-width:100%;min-height:26px; }
+  .dense .controls { justify-self:end; }
 </style>

@@ -76,11 +76,11 @@ test('required spike records weighing metadata, pinned version, calculation and 
   await expect(calculation).toContainText('Stored server calculation');
   await expect(calculation).toContainText('²³⁵U');
   await expect(calculation).toContainText('2.3 ± 0.01 pmol');
-  await expect(calculation.locator('p[title]').filter({ hasText: '²³⁵U' })).toHaveAttribute('title', '2.3e-12 mol; ± 1e-14 mol (1σ)');
+  await expect(calculation.locator('p[title]').filter({ hasText: '²³⁵U' })).toHaveAttribute('title', '2.3e-12 mol ± 1e-14 mol (1σ)');
   await expect(calculation).toContainText('3.12345 ± not given nmol');
   await calculation.getByLabel('Full precision').check();
   await expect(calculation).toContainText('2.3 ± 0.01 pmol');
-  await expect(card).toContainText('Weighed by Invented account analyst');
+  await expect(card).toContainText('Weighed by: Invented account analyst');
   await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('02');
   await expect(calculation).toContainText("Save the weighing to see the server's tracer calculation.");
   await expect(calculation.locator('p[title]')).toHaveCount(0);
@@ -449,7 +449,7 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
         return [...range.getClientRects()].every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1);
       })).toBe(true);
       const state = inspector(page).locator('.capsule-state');
-      await expect(state).toHaveText('dissolved during CA');
+      await expect(state).toHaveText('Status: dissolved during CA');
       await state.scrollIntoViewIfNeeded();
       await expect(state).toBeInViewport({ ratio: 0.99 });
       for (const name of ['Previous capsule', 'Next capsule', 'Close capsule']) {
