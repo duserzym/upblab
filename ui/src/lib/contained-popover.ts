@@ -3,7 +3,7 @@ import { containRect } from './contain';
 /** Top-layer menus must stay within their owning dock panel, even after resizing. */
 export function containedPopover(node: HTMLElement, options: { anchor: () => HTMLElement | undefined; w: number; h: number }) {
   let observing = false;
-  const panel = node.closest<HTMLElement>('[data-review-panel]');
+  const panel = node.closest<HTMLElement>('[data-review-panel], [data-panel]');
   function place() {
     const anchor = options.anchor();
     if (!anchor || !panel) return;

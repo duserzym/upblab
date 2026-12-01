@@ -24,6 +24,12 @@ the bridge protocol, module hosting and the Rust host's bridge, modules,
 files and local service code, settings/platform/identity carry-over, the
 Playwright fake host and fixtures, and build or test configuration.
 
+Before browser checks in a fresh worktree, prepare the pinned web modules with
+`node scripts/fetch-modules.mjs`. Tests that exercise the real SEM viewer need
+`ui/public/modules/grainatlas/index.html`; a mocked manifest alone does not
+provide that document. Vite returns 404 for a missing module instead of serving
+the shell inside its iframe.
+
 ## Full check, before a build or install: `make check` (same as `make test`)
 
 Everything: bridge build and tests, the 582 UI unit tests and svelte-check,
@@ -208,3 +214,30 @@ The thumbnail fixture uses the pyramid URL returned by the list contract.
 `openers.spec.ts:177` keeps its version assertion and exercises the app fix that
 retains the submitted version when Home loads. Size, refresh-speed and oversight
 expectations are unchanged. The supervisor verifies these with Playwright.
+
+### Review 5b visual captures
+
+The invented Review 5b fixtures contain ten TIMS fractions (eight clustered,
+one inheritance and one Pb-loss outlier) and three LA sessions with 30, 28 and
+32 accepted spots. The LA sessions are scattered clouds around 550 Ma, with
+six invented discordant spots. The third LA session has a different primary reference
+material and a 1% offset. Compile shows the TIMS set as one card/legend and
+resolves it as ten pinned date revisions, following the reduction API’s
+reference granularity.
+
+The supervisor can refresh five Chromium captures without real lab data:
+
+```sh
+DOCS_SCREENSHOTS=1 pnpm --filter upbstudio-ui exec playwright test docs-review5b-shots --project=chromium --workers=1
+```
+
+`REVIEW5B_SHOT_DIR` overrides the default
+`/private/tmp/claude-501/review5b-ref/shots/`. The files are `review-tims.png`,
+`review-tims-band.png` (cluster zoom), `review-tims-maximized.png`,
+`compile.png` (all sources checked) and `compile-band.png` (TIMS cluster with
+the decay band enabled). These specs are skipped in normal runs.
+Use `UPBLAB_E2E_PORT` as usual when the default test port is occupied.
+
+The workspace and Compile specs also observe canvas text draws, checking at
+least three numeric labels on each axis at 11 CSS px or larger at 1440 × 900
+and 1024 × 640. TIMS and LA Review use the same axis implementation.

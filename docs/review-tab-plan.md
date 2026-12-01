@@ -280,3 +280,51 @@ viewer’s atlas spot ids; a sample with no matching ids falls back to its
 stored sample name and says so. UPbDB’s additive `session_started_at`,
 `sample_id` and `sample_name` fields are optional. Session dates fall back to
 the loaded session list, and unavailable dates and TIMS endpoints are stated.
+
+## Review workspace update (2026-11-30)
+
+Review now has **LA-ICP-MS | TIMS** method controls. The LA route retains its
+scope, sample/grain layers, geochemistry, depth profile, SEM linking, spot details
+and fraction index. Its established dock lives under the shared workspace folder;
+its arrangement is now viewer/server scoped, with the old preference migrated on
+first use. Plot navigation adds double-click reset, touch pinch and adaptive
+1–2–5 ticks; it retains wheel/ctrl-wheel, pan and box selection/zoom.
+
+TIMS uses the approved 5b bench: concordia and ranked stored 206Pb/238U dates,
+a shallow fraction table, capsule/chemistry rail and tabbed inspector. Select
+from a mark, table or occupied puck to link the fraction everywhere. Table arrows,
+Home/End and Next fraction navigate. Ratios/dates retain stored 2σ errors. A mean
+line and uncertainty strip appear only if the stored canonical result explicitly
+contains a mean. The shell never computes a mean or fit.
+
+The run picker groups loaded acquisition records by analysis date and instrument,
+newest loaded date first. It searches loaded runs and offers another page on
+demand. The server orders acquisition pages by UUID ascending, so the first
+page cannot promise the newest run in the entire database. A descending or
+analysis-date catalog would remove this limitation without fetching everything.
+Batched fraction overviews hydrate current (or latest draft) dates; bounded detail
+reads fill canonical settings/results, without per-fraction reads. The first 500
+linked fractions of a loaded analysis-day group can be selected together; this
+server selector bound is named in the status line when exceeded.
+
+A selected batch supplies the existing PuckSet look, capsule status, steps,
+fraction step records, spike additions and pinned spike versions. Chemistry
+shows recorded loading, CA temperature, mineral dissolution, chloride conversion
+and cleaning dates. Spike moles come from stored batch tracer outputs. Grain &
+spots uses the existing GrainAtlas thumbnail/outline component and a paged source
+mount-result read, filtered to that grain or linked spot. History reads the
+fraction audit list and immutable date-revision history on demand. Metadata never
+infers people from unrelated record creators.
+
+The supplied API has no capsule-use blank-history series. The Blanks panel says
+**No blank history recorded**, and separately reports stored current Pbc in pg.
+Pbc is not presented as a capsule blank estimate. Missing basis/operator fields
+say **not recorded**. A reduction 404/405 disables the picker and says **This
+server does not have TIMS results yet**, while LA Review stays available.
+
+The decay-band option is shared with Compile. See [Compile](compile.md) for its
+fixed-x first-order 2σ definition, constants provenance, uncertainty-level rules
+and saved-reference behavior. Existing Review Playwright assertions were not
+changed. New synthetic specs cover TIMS, common plot/workspace interactions,
+layout stability, three sizes and two themes; browser execution remains for the
+supervisor.

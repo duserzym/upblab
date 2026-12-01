@@ -1,12 +1,14 @@
 <script lang="ts">
   import IconButton from '../ui/IconButton.svelte';
   import Plot from './Plot.svelte';
+  import type { Bounds } from './plot-viewport';
   import { axisLabel, normalized, REE, quantityValue, resolveQuantity, type AvailableQuantity } from '../../lib/geochem';
   import { CI_LEGEND, type Point } from '../../lib/concordia';
   import type { Panel } from '../../lib/geochem-board';
   import type { ReviewSpot } from '../../lib/review-data';
   import type { Mark } from './plot-data';
-  let { panel, rows, quantities, selected, maximized, onchange, onmaximize, onremove, onselect, onchoose, pickerAxis }: {
+  let { panel, rows, quantities, selected, maximized, onchange, onmaximize, onremove, onselect, onchoose, pickerAxis, viewport=$bindable(null) }: {
+    viewport?: Bounds|null;
     onchoose: (axis: 'x' | 'y', anchor: HTMLElement) => void; pickerAxis?: 'x' | 'y';
     panel: Panel; rows: ReviewSpot[]; quantities: AvailableQuantity[]; selected: string | null; maximized: boolean;
     onchange: (panel: Panel) => void; onmaximize: () => void; onremove: () => void; onselect: (s: ReviewSpot) => void;
@@ -32,7 +34,7 @@
     {/each}
   </div>
   {#if missing.length}<div class="empty muted" role="status">{#each missing as q}<p>{q.label} is not stored for this run</p>{/each}</div>
-  {:else}<Plot {marks} {selected} {onselect} xLabel={panel.type==='ree'?'Element':axisLabel(x)} yLabel={panel.type==='ree'?'Stored ppm / CI':axisLabel(y)} logX={panel.type!=='ree'&&panel.logX} logY={panel.type==='ree'||panel.logY} xTicks={panel.type==='ree'?REE:[]} />{/if}
+  {:else}<Plot bind:viewport {marks} {selected} {onselect} xLabel={panel.type==='ree'?'Element':axisLabel(x)} yLabel={panel.type==='ree'?'Stored ppm / CI':axisLabel(y)} logX={panel.type!=='ree'&&panel.logX} logY={panel.type==='ree'||panel.logY} xTicks={panel.type==='ree'?REE:[]} />{/if}
   {#if panel.type==='ree'}<p class="small muted citation">{CI_LEGEND}</p>{/if}
 </article>
 <style>

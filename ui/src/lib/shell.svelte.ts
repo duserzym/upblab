@@ -100,6 +100,7 @@ export interface ModuleTarget {
 
 class Shell {
   view = $state<View>('home');
+  compileId = $state<string | null>(null);
   timsBatch = $state<string | null>(null);
   timsRequest = $state(0);
   timsStep = $state<string | null>(null);
@@ -286,6 +287,8 @@ class Shell {
       }
       case 'tims-batch':
         await this.openTimsBatch(r.id); this.record(url, from, `TIMS batch ${r.id}`); return true;
+      case 'compilation':
+        this.compileId = r.id; await this.show('compile'); this.record(url,from,`Compilation ${r.id}`); return true;
       case 'review-run': {
         try {
           const reply = await identity.get<{ session_id: string }>(`/v1/runs/${encodeURIComponent(r.id)}`);

@@ -806,6 +806,26 @@ impl Identity {
 
     /// GET a read endpoint as the signed-in account (anonymous when signed out).
     pub async fn get(&self, target: &Target, path_and_query: &str) -> Result<ApiReply, String> {
+        self.read_request(target, path_and_query, None).await
+    }
+
+    /// Bounded read-only selection, using the same account/epoch/ETag cache as GET.
+    pub async fn read_post(&self, target: &Target, path: &str, body: Value) -> Result<ApiReply, String> {
+        let base = path.split('?').next().unwrap_or(path);
+        let ids = body.get("ids").and_then(Value::as_array);
+        if base != "/v1/tims/reduction/date-revisions/details"
+            || body.as_object().map(|o| o.len()) != Some(1)
+            || !ids.is_some_and(|a| !a.is_empty() && a.len() <= 200
+                && a.iter().all(|v| v.as_str().is_some_and(|id| id.len() == 36 && id.bytes().enumerate().all(|(i, c)|
+                    if [8, 13, 18, 23].contains(&i) { c == b'-' }
+                    else { c.is_ascii_hexdigit() && !c.is_ascii_uppercase() }))))
+        {
+            return Err("Refused read-only POST selection".into());
+        }
+        self.read_request(target, path, Some(body)).await
+    }
+
+    async fn read_request(&self, target: &Target, path_and_query: &str, body: Option<Value>) -> Result<ApiReply, String> {
         let (path, query) = path_and_query
             .split_once('?')
             .unwrap_or((path_and_query, ""));
@@ -816,14 +836,24 @@ impl Identity {
         if !query.is_empty() {
             url.set_query(Some(query));
         }
+        let cache_key;
+        let cache_path = if let Some(value) = &body {
+            use sha2::{Digest, Sha256};
+            cache_key = format!("{}{}__read_body={:x}", path_and_query,
+                if query.is_empty() { "?" } else { "&" }, Sha256::digest(value.to_string().as_bytes()));
+            cache_key.as_str()
+        } else { path_and_query };
         let epoch = self.cache.epoch();
         let token = self.vault.get(&target.key)?;
         let saved = if token.is_some() {
-            self.cache.load(target, path_and_query)
+            self.cache.load(target, cache_path)
         } else {
             None
         };
-        let mut req = self.http.get(url).header("Accept", "application/json");
+        let mut req = match body {
+            Some(value) => self.http.post(url).json(&value),
+            None => self.http.get(url),
+        }.header("Accept", "application/json");
         if let Some(token) = &token {
             req = req.bearer_auth(token);
         }
@@ -900,7 +930,7 @@ impl Identity {
                         target,
                         &crate::read_cache::Entry {
                             offline_copy: reply.offline_copy.clone(),
-                            path: path_and_query.into(),
+                            path: cache_path.into(),
                             etag: reply.etag.clone(),
                             stored_at: crate::read_cache::now(),
                             checked_at: None,
@@ -1028,6 +1058,16 @@ pub async fn api_get(
 }
 
 #[tauri::command]
+pub async fn api_read_post(
+    identity: State<'_, Identity>,
+    target: Target,
+    path: String,
+    body: Value,
+) -> Result<ApiReply, String> {
+    identity.read_post(&target, &path, body).await
+}
+
+#[tauri::command]
 #[allow(clippy::too_many_arguments)] // Backward-compatible named IPC arguments, including optional key.
 pub async fn api_write(
     identity: State<'_, Identity>,
@@ -1071,6 +1111,20 @@ pub(crate) mod tests {
 
     fn identity() -> Identity {
         Identity::with_vault(Box::new(MemoryVault::default()))
+    }
+
+    #[tokio::test]
+    async fn bulk_read_refuses_mutations_and_unbounded_or_malformed_selections() {
+        let reader = identity();
+        let server = target("http://localhost:8000");
+        for (path, body) in [
+            ("/v1/fractions", serde_json::json!({"ids":["019b0000-0000-7000-8000-000000000001"]})),
+            ("/v1/tims/reduction/date-revisions/details", serde_json::json!({"ids":[]})),
+            ("/v1/tims/reduction/date-revisions/details", serde_json::json!({"ids":["not-a-uuid"]})),
+            ("/v1/tims/reduction/date-revisions/details", serde_json::json!({"ids":["019b0000-0000-7000-8000-000000000001"], "write":true})),
+        ] {
+            assert!(reader.read_post(&server, path, body).await.unwrap_err().contains("Refused"));
+        }
     }
 
     /// A one-route-per-request fake UPbDB: answers `n` requests from `routes`.

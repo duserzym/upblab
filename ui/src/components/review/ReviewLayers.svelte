@@ -5,7 +5,8 @@
   import { dateLabel, type ReviewSpot, type SpotGroup } from '../../lib/review-data';
   import { fractionBadges, layerIndex, reuseLayers, layerVisibility, moveLayer, orderedLayers, resultLayers, type Layer, type LayerOrder } from '../../lib/review-layers';
 
-  let { scope, groups, allGroups, hidden, searching, active, onvisibility, ongrain, onall, onclear, ongroup, onorder }: {
+  let { scope, groups, allGroups, hidden, searching, active, onvisibility, ongrain, onall, onclear, ongroup, onorder, expanded=$bindable({}) }: {
+    expanded?: Record<string,boolean>;
     scope: string; groups: SpotGroup[]; allGroups: SpotGroup[]; hidden: Set<string>; searching: boolean; active: boolean;
     onvisibility: (keys: string[], show: boolean) => void;
     ongrain: (key: string, rows: ReviewSpot[], event: MouseEvent, order: string[]) => void;
@@ -25,7 +26,6 @@
     } catch { return {}; }
   }
   let order = $state<LayerOrder>(readOrder());
-  let expanded = $state<Record<string, boolean>>({});
   const rememberedOpen = new Set<string>();
   let drag = $state<{ parent: string; key: string }>();
   let drop = $state<{ key: string; after: boolean }>();

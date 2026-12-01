@@ -174,3 +174,20 @@ it('conditionally revalidates Review dependencies and accepts a new content revi
   expect(changed[0].body).toBe(first[0].body);
   expect(fetch).toHaveBeenCalledTimes(paths.length * 3);
 });
+it('revalidates bounded read-only POSTs per selection and supports View as without a write', async () => {
+  const { oversight } = await import('./oversight.svelte');
+  vi.stubGlobal('sessionStorage', { getItem: () => 'invented-read-token' });
+  const fetch = vi.fn(async () => new Response(JSON.stringify({username:'reader'}),{status:200}));vi.stubGlobal('fetch',fetch);
+  await identity.restore({server:'https://read-post.invalid',key:'read-post'});
+  const path='/v1/tims/reduction/date-revisions/details';
+  fetch.mockResolvedValueOnce(new Response('{"items":[{"id":"a"}]}',{status:200,headers:{ETag:'"a"'}}));
+  expect((await identity.readPost<{items:unknown[]}>(path,{ids:['a']})).body.items).toHaveLength(1);
+  fetch.mockResolvedValueOnce(new Response(null,{status:304}));
+  expect((await identity.readPost<{items:unknown[]}>(path,{ids:['a']})).body.items).toHaveLength(1);
+  expect(fetch).toHaveBeenLastCalledWith('https://read-post.invalid'+path,expect.objectContaining({method:'POST',headers:expect.objectContaining({'If-None-Match':'"a"'})}));
+  oversight.select({username:'cedar',name:'Cedar'});
+  fetch.mockResolvedValueOnce(new Response('{"items":[]}',{status:200}));await identity.readPost(path,{ids:['b']});
+  expect(fetch).toHaveBeenLastCalledWith('https://read-post.invalid'+path+'?as=cedar',expect.objectContaining({method:'POST',body:'{"ids":["b"]}'}));
+  await expect(identity.readPost('/v1/fractions' as typeof path,{ids:['b']})).rejects.toThrow('Invalid bulk');
+  oversight.select(null);
+});

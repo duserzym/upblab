@@ -70,6 +70,7 @@ interface Backend {
   logout(t: AuthTarget): Promise<AuthState>;
   handoff(t: AuthTarget, onBehalf?: boolean): Promise<string>;
   write<T>(t: AuthTarget, path: string, method: string, body: unknown, onBehalf: boolean, idempotencyKey?: string): Promise<ApiReply<T>>;
+  readPost<T>(t: AuthTarget, path: string, body: unknown): Promise<ApiReply<T>>;
   get<T>(t: AuthTarget, path: string): Promise<ApiReply<T>>;
   /** Web only: the token for module iframes. */
   token(t: AuthTarget): string | null;
@@ -205,6 +206,16 @@ const webBackend: Backend = {
       if (webReads.size >= 1000) webReads.delete(webReads.keys().next().value!);
       webReads.set(key, { etag, reply });
     }
+    return reply;
+  },
+  async readPost<T>(t: AuthTarget, path: string, selection: unknown) {
+    const token = readToken(t), serialized = JSON.stringify(selection);
+    const key = JSON.stringify([t, token, 'POST', path, serialized]), saved = webReads.get(key);
+    const {response:res,body,error} = await apiRequest(t,path,{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{ }),...(saved?{'If-None-Match':saved.etag}:{})},body:serialized});
+    if(res.status===304&&saved)return saved.reply as ApiReply<T>;
+    const reply = {status:res.status,body:body as T,error,offlineCopy:offlineCopy(res)};
+    const etag=res.headers.get('ETag');
+    if(res.ok&&!error&&etag&&token===readToken(t)){if(webReads.size>=1000)webReads.delete(webReads.keys().next().value!);webReads.set(key,{etag,reply});}
     return reply;
   },
   async write<T>(t: AuthTarget, path: string, method: string, body: unknown, onBehalf: boolean, idempotencyKey?: string) {
@@ -467,6 +478,17 @@ class Identity {
     if (revision !== this.revision || target !== this.target) throw new Error('The account or view changed during the request.');
     // A proxy can return HTML even with status 200. All read consumers must
     // see that diagnostic before treating the body as endpoint data.
+    if (reply.error) throw new ApiReadError(reply.status, reply.body, reply.error);
+    return reply;
+  }
+
+  /** Strict allowlist for the server's bounded read-only POST. Never a mutation. */
+  async readPost<T>(path: '/v1/tims/reduction/date-revisions/details', body: {ids: string[]}): Promise<ApiReply<T>> {
+    if (path !== '/v1/tims/reduction/date-revisions/details' || !body.ids.length || body.ids.length > 200) throw new Error('Invalid bulk read.');
+    if (!this.target || !this.signedIn) throw new Error('Sign in to read stored results.');
+    const target = this.target, revision = this.revision;
+    const reply = await this.backend.readPost<T>(target, oversight.readPath(path), {ids:[...body.ids]});
+    if (revision !== this.revision || target !== this.target) throw new Error('The account changed during the bulk read.');
     if (reply.error) throw new ApiReadError(reply.status, reply.body, reply.error);
     return reply;
   }

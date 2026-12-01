@@ -268,3 +268,9 @@ it('removes a legacy beta preference from the desktop store before using stable-
     expect(values).not.toHaveProperty('updateChannel');
   } finally { desktop.dispose(); native.desktop = false; }
 });
+it('retains scoped workspace settings in memory when persistence is denied', async () => {
+  await settings.load();
+  vi.stubGlobal('localStorage',{getItem:()=>null,setItem:()=>{throw new Error('denied');}});
+  await settings.update({viewerWorkspaces:{'["server","viewer","compile"]':'{"left":200}'}});
+  expect(settings.snapshot().viewerWorkspaces).toEqual({'["server","viewer","compile"]':'{"left":200}'});
+});

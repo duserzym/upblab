@@ -1,10 +1,14 @@
 <script lang="ts">
+  import TimsReview from '../components/review/TimsReview.svelte';
+  import { viewerRead } from '../lib/viewer-settings.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
   import { oversight, READ_ONLY_REASON } from '../lib/oversight.svelte';
   import GrainAtlasLocalNotice from '../components/GrainAtlasLocalNotice.svelte';
   import { untrack, setContext, type Snippet } from 'svelte';
   import ScopePicker from '../components/review/ScopePicker.svelte';
-  import ReviewDock from '../components/ReviewDock.svelte';
+  import ReviewDock from '../components/workspace/ReviewDock.svelte';
+  import type { Bounds } from '../components/review/plot-viewport';
+  import type { Mineral, Panel } from '../lib/geochem-board';
   import type { ConcordiaMode } from '../lib/concordia';
   import { grainKey } from '../lib/review-layers';
   import ReviewLayers from '../components/review/ReviewLayers.svelte';
@@ -37,7 +41,8 @@
   let { active, split = false, images }: {
     active: boolean; split?: boolean; images: Snippet<[boolean, string]>;
   } = $props();
-  const dockLayout = $derived(readLayout(split ? settings.reviewDockSplit : settings.reviewDockSolo, split, settings.reviewDataWidth));
+  let method = $state('la');
+  const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth));
   const selectedSpot = $derived(review.selected);
   // Edit opens the selected spot when it is on a published atlas; otherwise the whole mount.
   const imageTarget = $derived.by(() => {
@@ -63,7 +68,7 @@
   let layoutsOpen = $state(false);
   let layoutChoices = $state<HTMLDivElement>();
   function layoutEscape(event: KeyboardEvent) {
-    if (active && shell.view === 'review' && !event.defaultPrevented
+    if (active && method === 'la' && shell.view === 'review' && !event.defaultPrevented
       && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
       && !(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="dialog"],[role="menu"]'))
       && !document.querySelector(':popover-open')) {
@@ -78,13 +83,19 @@
   }
   let dock = $state<ReturnType<typeof ReviewDock>>();
   // Release canvases while hidden, retaining each plot's axis and diagram choices.
-  setContext('upbstudio.review-visible', () => active && review.state === 'ready');
+  setContext('upbstudio.review-visible', () => active && method === 'la' && review.state === 'ready');
   let filter = $state(''), plot = $state('Concordia');
   let samplesShown = $state<string[]>([]);
   let sampleAnchor = $state<string | null>(null), grainAnchor = $state<string | null>(null);
   let groupUnknown = $state(true);
   let layerSampleOrder = $state<string[]>([]);
   let concordiaMode = $state<ConcordiaMode>('wetherill');
+  let concordiaViewport=$state<Bounds|null>(null),concordiaEllipses=$state(true);
+  let depthChosen=$state<string[]|null>(null),depthAxis=$state('signal_relative_time'),depthSearch=$state('');
+  let depthViewport=$state<Bounds|null>(null);
+  let geochemView=$state({mineral:'Zircon' as Mineral,materialSeen:null as string|null,panels:[] as Panel[],maximized:null as string|null,viewports:{} as Record<string,Bounds|null>});
+  let expandedLayers=$state<Record<string,boolean>>({});
+  let dockMaximised=$state<import('../lib/review-layout').Pane|null>(null);
   let hiddenSpots = $state.raw(new Set<string>());
   let atlasFocus = $state<ReviewSpot | null>(null);
   const scopeRows = $derived(groupUnknown ? groupUnregistered(review.rows) : review.rows);
@@ -105,7 +116,7 @@
   const material = $derived(review.sessions.find(s=>s.id===(review.scope?.kind==='session'?review.scope.id:review.rows.find(r=>r.sessionId)?.sessionId))?.material);
   $effect(() => {
     void scopeValue;
-    untrack(() => { clearSelection(); filter = ''; });
+    untrack(() => { clearSelection(); filter = ''; expandedLayers = {}; });
   });
   $effect(() => {
     if (review.state !== 'ready') return;
@@ -119,6 +130,8 @@
   $effect(() => {
     void runContext;
     hiddenSpots = new Set();
+    concordiaViewport = null;
+    concordiaEllipses = true;
   });
   function hideSpots(keys: string[]) {
     setVisibility(keys, false);
@@ -305,6 +318,10 @@
     onchange={name => { dock?.applyPreset(name as typeof presets[number]); layoutsOpen = false; }} />
 {/snippet}
 <section id="review-data-pane" class="view review" class:hidden={!active} aria-label="Review results" data-testid="review-view">
+  {#snippet methods()}<SegmentedControl label="Review method" size="small" options={[{value:'la',label:'LA-ICP-MS'},{value:'tims',label:'TIMS'}]} bind:value={method} />{/snippet}
+  {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} />{:else}<div class="method-bar">{@render methods()}</div>{/if}
+  {#if method === 'la'}
+  <div class="la-review">
   <div class="toolbar glass">
     <ScopePicker {active}>
       {#snippet actions()}
@@ -358,7 +375,7 @@
     {#if review.error}<p class="error small notice" role="status">{review.error}</p>{/if}
   {/if}
   <GrainAtlasLocalNotice {active} view="review" />
-  <ReviewDock {active} {split} ready={review.state==='ready'} {images} bind:this={dock}>
+  <ReviewDock bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
     {#snippet imagesTitle()}
       <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{' · '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{' · '}{imageHeading.samples}{/if}{/if}</span>
     {/snippet}
@@ -395,7 +412,7 @@
         {#if review.fractionError}<p class="error small" data-testid="review-fractions-error">Could not read TIMS fractions: {review.fractionError}</p>{/if}
         <label class="group-option"><input type="checkbox" bind:checked={groupUnknown} onchange={() => review.groupView = true} /> Group unregistered by spot name</label>
         {#key scopeValue}
-          <ReviewLayers scope={scopeValue} {groups} allGroups={scopeGroups} hidden={hiddenSpots} searching={!!filter.trim()} {active}
+          <ReviewLayers bind:expanded={expandedLayers} scope={scopeValue} {groups} allGroups={scopeGroups} hidden={hiddenSpots} searching={!!filter.trim()} {active}
             onorder={keys => layerSampleOrder = keys} ongroup={layerGroup} onvisibility={setVisibility} ongrain={showGrain} onall={showAll} onclear={clearSelection} />
         {/key}
         {#if !plotted.length}<p class="small faint">{samplesShown.length===0?'No samples shown':'No spots match this view.'}</p>{/if}
@@ -404,11 +421,11 @@
     {#snippet plots()}
       <div class="plots stack">
         <SegmentedControl label="Review plots" size="small" wrap options={['Concordia','Geochemistry','Depth profile'].map(value => ({value,label:value}))} bind:value={plot} />
-        {#if plot==='Concordia'}{#if samplesShown.length===0}<p class="muted small">No samples shown</p>{/if}{#key runContext}<ConcordiaPlot bind:mode={concordiaMode} rows={plotRows} selected={review.selectedKey} onselect={selectSpot}
+        {#if plot==='Concordia'}{#if samplesShown.length===0}<p class="muted small">No samples shown</p>{/if}{#key runContext}<ConcordiaPlot bind:mode={concordiaMode} bind:viewport={concordiaViewport} bind:ellipses={concordiaEllipses} rows={plotRows} selected={review.selectedKey} onselect={selectSpot}
           hidden={hiddenSpots} onhide={hideSpots} onrestore={() => hiddenSpots = new Set()} />{/key}
-        {:else if plot==='Geochemistry'}<GeochemistryPlot {material} catalogueRows={scopeRows} rows={plotRows} shownCount={shown.length} selected={review.selectedKey} onselect={selectSpot} />
+        {:else if plot==='Geochemistry'}<GeochemistryPlot bind:mineral={geochemView.mineral} bind:materialSeen={geochemView.materialSeen} bind:panels={geochemView.panels} bind:maximized={geochemView.maximized} bind:viewports={geochemView.viewports} {material} catalogueRows={scopeRows} rows={plotRows} shownCount={shown.length} selected={review.selectedKey} onselect={selectSpot} />
         {:else if samplesShown.length===0}<p class="muted small">No samples shown</p>
-        {:else if review.selected && shownKeys.has(review.selected.key)}<DepthPlot />
+        {:else if review.selected && shownKeys.has(review.selected.key)}<DepthPlot bind:viewport={depthViewport} bind:chosen={depthChosen} bind:x={depthAxis} bind:search={depthSearch} />
         {:else}<p class="muted small">Select a visible spot to view its depth profile.</p>{/if}
       </div>
     {/snippet}
@@ -416,8 +433,12 @@
       <aside class="details stack" aria-label="Spot details" data-testid="review-details">{#if review.region}<RegionSummary />{:else}<SpotDetails />{/if}</aside>
     {/snippet}
   </ReviewDock>
+  </div>
+  {/if}
 </section>
 <style>
+  .method-bar{height:32px;flex:none;padding:2px 12px;border-bottom:1px solid var(--hairline)}
+  .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
   .image-heading {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:0.73rem;}
   .mount-title {display:inline;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
@@ -444,7 +465,6 @@
   .layout-presets {display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
   .layout-toggle,.layout-drawer {display:none;}
   .layout-presets .chip {font-size:0.72rem;padding:3px 7px;}
-  .toolbar[hidden] {display:none;}
   .toolbar {display:flex;flex-direction:column;gap:8px;padding:8px 12px 7px;border-radius:0;flex:none;min-width:0;border:0;border-bottom:1px solid var(--hairline);box-shadow:none;}
   label {display:flex;align-items:center;gap:4px;font-size:0.75rem;min-width:0;}
   .selection-bar {display:flex;align-items:flex-start;gap:5px 12px;flex-wrap:wrap;max-height:86px;overflow:auto;min-width:0;padding:4px;}

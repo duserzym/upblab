@@ -6,15 +6,14 @@
   import QuantityPicker from './QuantityPicker.svelte';
   import { axisLabel, catalogue, resolveQuantity } from '../../lib/geochem';
   import { MINERALS, MAX_PANELS, applyPreset, gridColumns, loadBoards, saveBoards, mineralFor, preset, panel, type Mineral, type Panel } from '../../lib/geochem-board';
+  import type { Bounds } from './plot-viewport';
   import type { ReviewSpot } from '../../lib/review-data';
-  let { rows, catalogueRows = rows, shownCount = rows.length, selected, material, onselect }: {
+  let { rows, catalogueRows = rows, shownCount = rows.length, selected, material, onselect, mineral=$bindable('Zircon'), materialSeen=$bindable(null), panels=$bindable([]), maximized=$bindable(null), viewports=$bindable({}) }: {
+    mineral?: Mineral; materialSeen?: string|null; panels?: Panel[]; maximized?: string|null; viewports?: Record<string,Bounds|null>;
     rows: ReviewSpot[]; catalogueRows?: ReviewSpot[]; shownCount?: number; selected: string | null; material?: string; onselect: (s: ReviewSpot) => void;
   } = $props();
-  let mineral = $state<Mineral>('Zircon');
   let boards = $state(loadBoards());
-  let panels = $state<Panel[]>([]);
   let width = $state(0), host = $state<HTMLDivElement>();
-  let maximized = $state<string | null>(null);
   let picker = $state<{ panel: string; axis: 'x' | 'y'; anchor: HTMLElement } | null>(null);
   let presetAnchor = $state<HTMLButtonElement>();
   let presetPopup = $state<HTMLDivElement>();
@@ -24,7 +23,11 @@
   const columns = $derived(gridColumns(width));
   const measured = $derived(width > 0);
   const shown = $derived(maximized ? panels.filter(p=>p.id===maximized) : panels);
-  $effect(() => { const m = mineralFor(material); untrack(()=>switchMineral(m)); });
+  $effect(() => {
+    const key = material ?? '';
+    untrack(() => { if (materialSeen !== key) { materialSeen = key; switchMineral(mineralFor(material)); } });
+  });
+  const viewportKey = (p: Panel) => JSON.stringify([p.id,p.type,p.x,p.y,p.logX,p.logY]);
   $effect(() => {
     if (!host) return;
     const ro = new ResizeObserver(([e]) => { width=Math.floor(e.contentRect.width); });
@@ -80,7 +83,7 @@
 <div class="board" bind:this={host} data-testid="geochem-board" data-columns={columns} data-mineral={mineral} data-panel-count={panels.length}>
   {#if !shownCount}<p class="muted empty" role="status">No samples shown</p>{/if}
   <div class="grid" class:maximized={!!maximized} style:--columns={columns}>
-    {#each shown as p (p.id)}<GeochemPanel panel={p} pickerAxis={picker?.panel===p.id?picker.axis:undefined} onchoose={(axis,anchor)=>choose(p.id,axis,anchor)} {rows} {quantities} {selected} {onselect} maximized={maximized===p.id} onchange={replace} onmaximize={()=>{picker=null;maximized=maximized===p.id?null:p.id;}} onremove={()=>remove(p.id)} />{/each}
+    {#each shown as p (p.id)}<GeochemPanel bind:viewport={() => viewports[viewportKey(p)] ?? null, value => viewports = {...viewports,[viewportKey(p)]:value}} panel={p} pickerAxis={picker?.panel===p.id?picker.axis:undefined} onchoose={(axis,anchor)=>choose(p.id,axis,anchor)} {rows} {quantities} {selected} {onselect} maximized={maximized===p.id} onchange={replace} onmaximize={()=>{picker=null;maximized=maximized===p.id?null:p.id;}} onremove={()=>remove(p.id)} />{/each}
     {#if !maximized && panels.length<MAX_PANELS}<button class="add" onclick={()=>update([...panels,panel('Th','U')])}><span aria-hidden="true">＋</span> Add panel</button>{/if}
   </div>
 </div>

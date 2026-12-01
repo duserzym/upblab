@@ -251,6 +251,7 @@ export const desktopAuth = {
     }
   },
   write: <T>(target: AuthTarget, path: string, method: string, body: unknown, onBehalf: boolean, idempotencyKey?: string) => invoke<ApiReply<T>>('api_write', { target, path, method, body: body ?? null, onBehalf, idempotencyKey }),
+  readPost: <T>(target: AuthTarget, path: string, body: unknown) => invoke<ApiReply<T>>('api_read_post', { target, path, body }),
   get: <T>(target: AuthTarget, path: string) => invoke<ApiReply<T>>('api_get', { target, path }),
 };
 

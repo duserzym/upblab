@@ -61,8 +61,8 @@ export function curve(range: [
 export function ageTicks([lo, hi]: [
   number,
   number
-]): number[] {
-  const raw = (hi - lo) / 10;
+], minimumStep = 0): number[] {
+  const raw = Math.max((hi - lo) / 10, minimumStep);
   if (raw <= 0 || !Number.isFinite(raw)) return [];
   const p = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 5, 10].find(v => v * p >= raw)! * p;
@@ -74,11 +74,11 @@ export function formatAgeLabel(age: number, step: number): string {
   const ma = age / 1e6, stepMa = step / 1e6;
   return `${stepMa >= 1 ? Math.round(ma) : Number(ma.toFixed(Math.max(0, Math.ceil(-Math.log10(stepMa)))))} Ma`;
 }
-export function concordiaLabels(x: Point, y: Point, mode: ConcordiaMode): { age: number; label: string }[] {
+export function concordiaLabels(x: Point, y: Point, mode: ConcordiaMode, minimumStep = 0): { age: number; label: string }[] {
   const ages = visibleConcordiaAges(x, y, mode);
   if (!ages) return [];
   const inset = visibleConcordiaAges([x[0], x[1] - (x[1] - x[0]) * 0.04], [y[0], y[1] - (y[1] - y[0]) * 0.04], mode);
-  const ticks = inset ? ageTicks(inset).filter(t => t < EARTH_AGE) : [];
+  const ticks = inset ? ageTicks(inset, minimumStep).filter(t => t < EARTH_AGE) : [];
   const step = ticks.length > 1 ? ticks[1] - ticks[0] : (inset ? (inset[1] - inset[0]) / 10 : 1e6);
   const labels = ticks.map(age => ({ age, label: formatAgeLabel(age, step) }));
   // The existing Earth-age label has priority even close to the inset edge.

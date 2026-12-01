@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { puckBoardLayout, puckLayout, puckLabel, puckWellLimits, type Box } from './tims-puck-layout';
+import { miniaturePuckBoard, puckBoardLayout, puckLayout, puckLabel, puckWellLimits, type Box } from './tims-puck-layout';
 import { puckSlotCoordinates } from './tims-geometry';
 
 const intersects = (a: Box, b: Box) => a.x < b.x + b.width - 1e-6 && b.x < a.x + a.width - 1e-6
@@ -128,4 +128,16 @@ it('keeps the six-hole minimum footprint inside the narrow board width', () => {
   expect(width).toBe(143);
   expect(puck.width).toBeLessThanOrEqual(143);
   for (const slot of puck.slots) expect(slot.label.width).toBeGreaterThan(40.42);
+});
+
+it.each([150,162,176,192,220])('fits the Review triangle, external labels and captions in a %i px rail',width=>{
+  const board=miniaturePuckBoard({pucks:3,perPuck:5,width,height:225});
+  expect(board.fits).toBe(true);expect(board.width).toBe(width);expect(board.height).toBe(225);
+  expect(board.offsets[0].y).toBeLessThan(board.offsets[1].y);
+  expect(board.offsets[0].x+board.puck.width/2).toBeCloseTo(width/2);
+  const boxes=board.offsets.map(o=>({...o,width:board.puck.width,height:board.puck.height}));
+  boxes.forEach((box,i)=>{inside(box,width,225);boxes.slice(i+1).forEach(other=>expect(intersects(box,other)).toBe(false));});
+  const p=board.puck;
+  for(const slot of p.slots){inside(slot.well,p.width,p.height);inside(slot.label,p.width,p.height);for(const other of p.slots)expect(intersects(slot.label,other.well)).toBe(false);}
+  p.slots.forEach((slot,i)=>p.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
 });

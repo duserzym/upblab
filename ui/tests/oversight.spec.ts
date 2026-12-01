@@ -73,7 +73,7 @@ async function setup(page: Page, desktop: boolean, theme: string, options: { can
 /** Every header control stays in the 48 px row; scope controls consume no content height. */
 async function expectHeaderLayout(page: Page, viewing = false) {
   const header = page.locator('header.bar');
-  await expect(header.getByRole('tab')).toHaveCount(6);
+  await expect(header.getByRole('tab')).toHaveCount(7);
   await expect(header.getByTestId('check-updates')).toBeVisible();
   if (page.viewportSize()!.width > 1100) await expect(header.getByTestId('app-version')).toBeVisible();
   await expect(header.locator('.account-name')).toHaveText(accountName);

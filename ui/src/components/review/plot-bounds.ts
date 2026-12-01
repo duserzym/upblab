@@ -4,7 +4,7 @@ import type { Mark, Band } from './plot-data';
 import type { Bounds } from './plot-viewport';
 
 /** Preserve Fit all's outlier rule without materialising ellipse polygons. */
-export function markBounds(marks: Mark[], bands: Band[], logX: boolean, logY: boolean, empty?: Bounds): Bounds {
+export function markBounds(marks: Mark[], bands: Band[], logX: boolean, logY: boolean, empty?: Bounds, fullEllipses = false): Bounds {
   const valid = (p: Point | null | undefined): p is Point => !!p && p.every(Number.isFinite) && (!logX || p[0] > 0) && (!logY || p[1] > 0);
   const core: Point[] = [];
   for (const m of marks) { if (valid(m.point)) core.push(m.point); for (const p of m.path ?? []) if (valid(p)) core.push(p); }
@@ -25,7 +25,7 @@ export function markBounds(marks: Mark[], bands: Band[], logX: boolean, logY: bo
     const poly = analytic?.every(valid) ? analytic : (m.polygon ?? []).filter(valid);
     if (!poly.length) continue;
     const box = extent(poly);
-    if (core.length > 1 && (box.x[1] - box.x[0] > Math.max(spread.x[1] - spread.x[0], 1e-12) || box.y[1] - box.y[0] > Math.max(spread.y[1] - spread.y[0], 1e-12))) continue;
+    if (!fullEllipses && core.length > 1 && (box.x[1] - box.x[0] > Math.max(spread.x[1] - spread.x[0], 1e-12) || box.y[1] - box.y[0] > Math.max(spread.y[1] - spread.y[0], 1e-12))) continue;
     for (const p of poly) points.push(p);
   }
   const box = extent(points);

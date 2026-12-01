@@ -1,6 +1,6 @@
 <!-- Usage: <Icon kind="refresh" />; decorative, inherits the control's colour. -->
 <script module lang="ts">
-  export type IconName = 'refresh' | 'edit' | 'history' | 'person' | 'flask' | 'building' | 'info' | 'check' | 'chevron-left' | 'calendar' | 'rows' | 'lanes' | 'chevron-right' | 'close' | 'more' | 'maximize' | 'restore' | 'zoom-in' | 'zoom-out' | 'fit' | 'hide' | 'show' | 'pin' | 'settings';
+  export type IconName = 'box-zoom' | 'refresh' | 'edit' | 'history' | 'person' | 'flask' | 'building' | 'info' | 'check' | 'chevron-left' | 'calendar' | 'rows' | 'lanes' | 'chevron-right' | 'close' | 'more' | 'maximize' | 'restore' | 'zoom-in' | 'zoom-out' | 'fit' | 'hide' | 'show' | 'pin' | 'settings';
 </script>
 <script lang="ts">
   let { kind }: { kind: IconName } = $props();
@@ -21,6 +21,7 @@
   {:else if kind === 'maximize'}<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5" />
   {:else if kind === 'restore'}<path d="M9 4v5H4m16 6h-5v5M9 9 4 4m11 11 5 5" />
   {:else if kind === 'zoom-in' || kind === 'zoom-out'}<circle cx="10" cy="10" r="6" /><path d="m15 15 6 6M7 10h6" />{#if kind === 'zoom-in'}<path d="M10 7v6" />{/if}
+  {:else if kind === 'box-zoom'}<path stroke-dasharray="2 3" d="M3 3h18v18H3Z" /><path d="M8 12h8m-4-4v8" />
   {:else if kind === 'fit'}<path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 12h8m-4-4v8" />
   {:else if kind === 'show' || kind === 'hide'}<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{#if kind === 'hide'}<path d="m3 3 18 18" />{/if}
   {:else if kind === 'pin'}<path d="M8 3h8l-1 6 3 4v2h-5v6l-1 1-1-7H6v-2l3-4Z" />

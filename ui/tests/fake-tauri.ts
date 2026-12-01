@@ -327,15 +327,16 @@ export function installFakeTauri(opts: FakeOptions) {
           opts.cacheStatus = { entries: 0, bytes: 0, newest: null, oldest: null };
           return null;
         case 'cache_prefetch': return { fetched: opts.offline ? 0 : (args!.paths as string[]).length, unchanged: 0, failed: opts.offline ? 1 : 0 };
+        case 'api_read_post':
         case 'api_write':
         case 'api_get': {
           if (cmd === 'api_write') writes.push({ method: String(args!.method), path: String(args!.path), body: args!.body, idempotencyKey: args!.idempotencyKey as string | undefined });
           if (opts.apiPassthrough) {
-            const res = await fetch(String((args!.target as { server: string }).server) + String(args!.path), { method: cmd === 'api_get' ? 'GET' : String(args!.method), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer DEMO-SCREENSHOTS-TOKEN', ...(args!.onBehalf ? { 'X-UPbDB-Oversight': 'on-behalf' } : {}), ...(args!.idempotencyKey ? { 'Idempotency-Key': String(args!.idempotencyKey) } : {}) }, ...(cmd === 'api_write' ? { body: JSON.stringify(args!.body) } : {}) });
+            const res = await fetch(String((args!.target as { server: string }).server) + String(args!.path), { method: cmd === 'api_get' ? 'GET' : cmd === 'api_read_post' ? 'POST' : String(args!.method), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer DEMO-SCREENSHOTS-TOKEN', ...(args!.onBehalf ? { 'X-UPbDB-Oversight': 'on-behalf' } : {}), ...(args!.idempotencyKey ? { 'Idempotency-Key': String(args!.idempotencyKey) } : {}) }, ...(cmd !== 'api_get' ? { body: JSON.stringify(args!.body) } : {}) });
             return { status: res.status, body: await res.json(), nextCursor: res.headers.get('X-Next-Cursor') ?? undefined, retryAfter: res.headers.get('Retry-After') ?? undefined };
           }
           const path = args!.path as string;
-          const requestKey = `${cmd === 'api_get' ? 'GET' : args!.method} ${path}`;
+          const requestKey = `${cmd === 'api_get' ? 'GET' : cmd === 'api_read_post' ? 'POST' : args!.method} ${path}`;
           const reply = apiReplies[requestKey] ?? apiReplies[path];
           await apiGates.get(requestKey)?.wait;
           if (reply) return { offlineCopy: opts.offlineCopy, ...reply };

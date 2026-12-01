@@ -1,0 +1,1 @@
+- Review adds a TIMS capsule bench and concordia decay-constant uncertainty display; Compile overlays referenced laser sessions and TIMS date revisions, with basis warnings and private or lab-shared saved views.

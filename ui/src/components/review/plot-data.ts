@@ -2,6 +2,13 @@ import { number, type ReviewSpot } from '../../lib/review-data';
 import { ellipse, type Point } from '../../lib/concordia';
 import { ellipseParams, type Ellipse } from '../../lib/concordia-geometry';
 export interface Mark {
+  ink?: string;
+  opacity?: number;
+  ellipseFillOpacity?: number;
+  layer?: number;
+  strokeWidth?: number;
+  dash?: number[];
+  marker?: string;
   spot: ReviewSpot;
   seriesKey?: string;
   point?: Point;
