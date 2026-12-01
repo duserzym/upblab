@@ -25,3 +25,6 @@
   single-capsule and group editing through the offline outbox, expected-revision
   bulk checks, and read-only display in reduction/Review detail. Missing weights
   have no default; changing Estimated never changes a value.
+
+- Batch views now follow Capsules, Steps, Matrix, Reduction, with Capsules as
+  the default and keyboard navigation wrapping through all four views.

@@ -10,6 +10,7 @@ async function openHeader(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript(installFakeTauri, { signedIn: true,
     store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims', theme, themeChosen: true },
     fixtures: { ...fixtures, [`/v1/tims/column-protocols?limit=2&lab=${lab}`]: [],
+      [`/v1/tims/reduction/fractions?limit=500&batch_id=${batch.id}`]: [],
       [`/v1/tims/batches/${batch.id}`]: { ...batch, recipe_name: null, recipe_id: recipe.id } } });
   await page.goto('./');
   await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
@@ -23,20 +24,30 @@ for (const theme of ['light', 'dark'] as const) test(`batch controls support key
   const capsules = radios.getByRole('radio', { name: 'Capsules', exact: true });
   const steps = radios.getByRole('radio', { name: 'Batch steps', exact: true });
   const matrix = radios.getByRole('radio', { name: 'Step × capsule matrix', exact: true });
+  const reduction = radios.getByRole('radio', { name: 'Reduction', exact: true });
+  await expect(radios.getByRole('radio')).toHaveText(['Capsules', 'Steps', 'Matrix', 'Reduction']);
+  await expect(capsules).toHaveAttribute('aria-checked', 'true');
   await expect(radios.getByRole('radio', { checked: true })).toHaveCount(1);
   await expect(capsules).toHaveAttribute('tabindex', '0');
-  await expect(steps).toHaveAttribute('tabindex', '-1');
+  for (const inactive of [steps, matrix, reduction]) await expect(inactive).toHaveAttribute('tabindex', '-1');
   await expect(matrix).toHaveAttribute('title', 'Step × capsule matrix');
   const wells = await timsWellBoxes(page);
   await capsules.focus(); await capsules.press('ArrowRight');
   await expect(steps).toBeFocused(); await expect(steps).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByLabel('Step timeline', { exact: true })).toBeVisible();
-  await steps.press('End'); await expect(matrix).toBeFocused();
+  await steps.press('ArrowRight'); await expect(matrix).toBeFocused();
   await expect(matrix).toHaveAttribute('tabindex', '0');
   await expect(page.getByLabel('Capsule record matrix', { exact: true })).toBeVisible();
-  await matrix.press('ArrowRight'); await expect(capsules).toBeFocused();
-  await capsules.press('ArrowLeft'); await expect(matrix).toBeFocused();
-  await matrix.press('Home'); await expect(capsules).toBeFocused();
+  await matrix.press('ArrowRight'); await expect(reduction).toBeFocused();
+  await expect(reduction).toHaveAttribute('aria-checked', 'true');
+  await expect(reduction).toHaveAttribute('tabindex', '0');
+  for (const inactive of [capsules, steps, matrix]) await expect(inactive).toHaveAttribute('tabindex', '-1');
+  await reduction.press('ArrowRight'); await expect(capsules).toBeFocused();
+  await capsules.press('ArrowLeft'); await expect(reduction).toBeFocused();
+  await reduction.press('Home'); await expect(capsules).toBeFocused();
+  await capsules.press('End'); await expect(reduction).toBeFocused();
+  await expect(reduction).toHaveAttribute('aria-checked', 'true');
+  await reduction.press('Home'); await expect(capsules).toBeFocused();
   await expect(capsules).toHaveAttribute('aria-checked', 'true');
   await expectTimsWellsStable(page, wells);
 

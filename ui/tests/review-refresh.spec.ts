@@ -83,6 +83,11 @@ for (const delivery of ['desktop', 'web'] as const) test(`${delivery} mount refr
     const event = JSON.parse(raw.slice('[bridge] grainatlas: '.length));
     if (event.type === 'lab.atlas.status' && event.atlasVersion === 1 && event.revision !== null) reported.push(event.revision);
   });
+  // Observe the real module document before navigation can start its iframe.
+  // A mocked manifest does not install the pinned viewer in a fresh worktree.
+  const viewerDocument = page.waitForResponse(response => new URL(response.url()).pathname === '/modules/grainatlas/index.html', { timeout: 5000 });
+  const isElements = (response: import('@playwright/test').Response) => response.request().method() === 'GET' && new URL(response.url()).pathname === '/v1/atlas/projects/project-demo/elements';
+  const initialElements = page.waitForResponse(isElements, { timeout: 5000 }).catch(() => null);
   if (delivery === 'desktop') await openReview(page, { store, fixtures, renderModules: true });
   else {
     await page.addInitScript(settings => {
@@ -97,13 +102,17 @@ for (const delivery of ['desktop', 'web'] as const) test(`${delivery} mount refr
   }
   await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click({ modifiers: ['Alt'] });
   await page.getByRole('treeitem', { name: /Zircon_2/ }).click();
+  expect((await viewerDocument).status(), 'Prepare the pinned grainatlas module (docs/testing.md) before the SEM integration test').toBe(200);
   await expect.poll(() => reported).toContain(1);
+  expect((await initialElements)?.status(), 'The opened viewer fetched current database elements').toBe(200);
   expect(elementRevisions).toContain(1);
   const before = delivery === 'web' ? await page.locator('iframe[title="grainatlas"]').elementHandle() : null;
   revision = 2;
+  const refreshedElements = page.waitForResponse(isElements, { timeout: 5000 }).catch(() => null);
   await page.getByRole('button', { name: 'Refresh database', exact: true }).click();
   await expect(page.locator('#review-refresh-status')).toHaveText('Database refreshed.');
   await expect.poll(() => reported).toContain(2);
+  expect((await refreshedElements)?.status(), 'The reopened viewer fetched refreshed database elements').toBe(200);
   expect(elementRevisions).toContain(2);
   if (delivery === 'desktop') {
     const recorded = await calls(page);

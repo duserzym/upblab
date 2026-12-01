@@ -1,10 +1,10 @@
 import {test,expect} from '@playwright/test';
-import {openWorkbench,panelBoxes,stableBoxes,writes} from './workbench-helpers';
+import {openWorkbench,panelBoxes,stableBoxes,writes,readyPlots} from './workbench-helpers';
 import {problems} from './problems';
 import {observeAxisText,expectNumericAxes} from './plot-axes';
 for(const [width,height] of [[1440,900],[1280,800],[1024,640]])for(const theme of ['light','dark'])test(`TIMS workspace ${width}x${height} ${theme}`,async({page})=>{
   await page.setViewportSize({width,height});await openWorkbench(page,{store:{theme,themeChosen:true}});await expect.poll(()=>problems(page,'TIMS Review')).toEqual([]);
-  await page.getByRole('button',{name:'Maximize Concordia',exact:true}).click();const plot=page.locator('[data-panel=concordia]');const before=await panelBoxes(page);
+  await page.getByRole('button',{name:'Maximize Concordia',exact:true}).click();await readyPlots(page,1);const plot=page.locator('[data-panel=concordia]');const before=await panelBoxes(page);
   for(const mode of ['Wetherill','Tera-Wasserburg']){await plot.getByRole('radio',{name:mode,exact:true}).click();await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).check();await expect(plot.getByTestId('decay-basis')).toContainText('λ238');await expect(plot.getByTestId('review-plot')).toHaveAttribute('data-decay-band','true');stableBoxes(before,await panelBoxes(page));await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).uncheck();}
   const chart=plot.getByTestId('review-plot');const original=await chart.getAttribute('data-viewport');await chart.hover();await page.mouse.wheel(0,-100);await expect(chart).not.toHaveAttribute('data-viewport',original!);await chart.dblclick();await expect(chart).toHaveAttribute('data-viewport',original!);
   await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Maximize Concordia',exact:true})).toBeVisible();
@@ -75,4 +75,21 @@ for(const [width,height] of [[1440,900],[1280,800]])test(`TIMS header and puck t
     const outer=node.getBoundingClientRect();return [...node.querySelectorAll('.puck,.capsule-label,.caption')].every(e=>{const b=e.getBoundingClientRect();return b.left>=outer.left-1&&b.right<=outer.right+1&&b.top>=outer.top-1&&b.bottom<=outer.bottom+1;});
   })).toBe(true);
   await expect(page.locator('[data-panel=left]')).not.toContainText('Date not recorded');
+});
+
+test('TIMS workspace waits for the requested overview and stored details before layout assertions',async({page})=>{
+  const {openReview}=await import('./review-helpers');
+  const {workbenchFixtures,reviewBatch}=await import('./fixtures/review5b');
+  const path=Object.keys(workbenchFixtures).find(path=>path.startsWith('/v1/tims/reduction/fractions?')&&path.includes('fraction_ids='))!;
+  await openReview(page,{fixtures:workbenchFixtures});
+  await page.evaluate(path=>(window as unknown as {__fake:{holdApi(key:string):void}}).__fake.holdApi(`GET ${path}`),path);
+  const requested=page.waitForFunction(path=>(window as unknown as {__fake:{calls:[string,{path?:string}|undefined][]}}).__fake.calls.some(([command,args])=>command==='api_get'&&args?.path===path),path,{timeout:5000});
+  await page.getByRole('radio',{name:'TIMS',exact:true}).click();await requested;
+  await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeDisabled();
+  const table=page.getByRole('table',{name:'Individual results'});await expect(table.locator('tbody tr')).toHaveCount(0);
+  await page.evaluate(path=>(window as unknown as {__fake:{releaseApi(key:string):void}}).__fake.releaseApi(`GET ${path}`),path);
+  await expect(table.locator('tbody tr')).toHaveCount(reviewBatch.fractions.length);
+  await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeEnabled();
+  await expect(page.getByTestId('tims-capsule')).toHaveCount(reviewBatch.capsule_set.positions);
+  await readyPlots(page);expect(await writes(page)).toEqual([]);
 });

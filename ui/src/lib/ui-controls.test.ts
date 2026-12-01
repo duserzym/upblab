@@ -20,3 +20,12 @@ it('formats progress including unknown, empty and out-of-range values', () => {
   expect(progressState(8, 5, 'capsules')).toMatchObject({ now: 5, percent: 100 });
   expect(progressState(-1, 5, 'capsules').now).toBe(0);
 });
+
+it('moves through all four batch views with Capsules as the first stop', () => {
+  const views = ['Capsules', 'Steps', 'Matrix', 'Reduction'];
+  expect(views[segmentedIndex('ArrowRight', 2, views.length)!]).toBe('Reduction');
+  expect(views[segmentedIndex('ArrowRight', 3, views.length)!]).toBe('Capsules');
+  expect(views[segmentedIndex('ArrowLeft', 0, views.length)!]).toBe('Reduction');
+  expect(views[segmentedIndex('Home', 3, views.length)!]).toBe('Capsules');
+  expect(views[segmentedIndex('End', 0, views.length)!]).toBe('Reduction');
+});

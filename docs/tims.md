@@ -349,10 +349,10 @@ single lab, the lab name. When only the current recipe name is available, its
 provenance appears in **About the recipe name**, an info tooltip reachable by
 hover, focus, click or Enter; Escape closes it. **No recipe** has no info button.
 
-The **Capsules | Steps | Matrix** segmented control is a **Batch views**
-radiogroup. Its radio names and titles are **Capsules**, **Batch steps** and
-**Step × capsule matrix**. Left/Right wrap through the views, Home/End select
-the ends, and Tab reaches the selected radio. Icon buttons keep the names
+The **Capsules | Steps | Matrix | Reduction** segmented control is a **Batch views**
+radiogroup. Its radio names and titles are **Capsules**, **Batch steps**,
+**Step × capsule matrix** and **Reduction**. Capsules is the default. Left/Right
+wrap through the views, Home/End select the ends, and Tab reaches the selected radio. Icon buttons keep the names
 **Refresh batch**, **Edit batch** (or **Cancel edit**) and **History**. History
 opens over the bench without changing its size or its request behaviour.
 
