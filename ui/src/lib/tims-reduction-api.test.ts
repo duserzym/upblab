@@ -86,3 +86,15 @@ it('validates metadata on later pages, retaining the opaque cursor and bounded r
   await expect(page.more()).rejects.toThrow('needs an online refresh');
   expect(identity.get).toHaveBeenCalledTimes(2);
 });
+
+
+it('offers GET date details with canonical bounded deduplicated ids while desktop details stay POST',async()=>{
+  const id='abcdefab-0000-4000-8000-000000000001';
+  vi.mocked(identity.get).mockResolvedValueOnce({status:200,body:{items:[ratioRevision],missing_ids:[],remaining_ids:[],too_large_ids:[],partial:false,max_response_bytes:16777216}} as never);
+  await reduction.dateDetailsGet([id,id]);
+  expect(vi.mocked(identity.get).mock.calls[0][0]).toBe(`/v1/tims/reduction/date-revisions/details?ids=${id}`);
+  await expect(reduction.dateDetailsGet([])).rejects.toThrow('1–200');
+  await expect(reduction.dateDetailsGet([id.toUpperCase()])).rejects.toThrow('canonical');
+  await expect(reduction.dateDetailsGet(Array(201).fill(id))).rejects.toThrow('1–200');
+  expect(identity.get).toHaveBeenCalledTimes(1);expect(outbox.enqueue).not.toHaveBeenCalled();
+});

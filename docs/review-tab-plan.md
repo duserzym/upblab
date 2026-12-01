@@ -297,15 +297,25 @@ Home/End and Next fraction navigate. Ratios/dates retain stored 2σ errors. A me
 line and uncertainty strip appear only if the stored canonical result explicitly
 contains a mean. The shell never computes a mean or fit.
 
-The run picker groups loaded acquisition records by analysis date and instrument,
-newest loaded date first. It searches loaded runs and offers another page on
-demand. The server orders acquisition pages by UUID ascending, so the first
-page cannot promise the newest run in the entire database. A descending or
-analysis-date catalog would remove this limitation without fetching everything.
-Batched fraction overviews hydrate current (or latest draft) dates; bounded detail
-reads fill canonical settings/results, without per-fraction reads. The first 500
-linked fractions of a loaded analysis-day group can be selected together; this
-server selector bound is named in the status line when exceeded.
+The run picker uses `GET /v1/tims/reduction/runs` when available. The server
+orders UTC analysis day/instrument groups newest first, unknown days last, and
+provides a bounded summary page. Search sends `q` (instrument or acquisition run
+name); Load more runs follows the opaque cursor with the same query. A selected
+run pages `GET /v1/tims/reduction/fractions?run_key=…` directly, so even a large
+run does not require collecting every acquisition or fraction id first. Run
+refreshes and search replies are scoped to the current account/server/query.
+
+Only summary HTTP 404/405 enables the older acquisition-grouping reader. That
+fallback sorts and searches loaded days/instruments and pages acquisitions on
+demand; it cannot promise the globally newest run. Its fraction ids are sent in
+chunks of at most 500, with Load more fractions when needed. Authentication,
+permission and server errors stay visible. The shared acquisition reader used
+elsewhere retains its existing contract.
+
+Batched fraction overviews hydrate current (or latest draft) dates; desktop
+canonical detail reads remain bounded, cached POSTs, without per-fraction reads.
+The typed reduction client also exposes GET date-details for GET-only clients,
+with canonical UUID and selection bounds; desktop does not switch methods.
 
 A selected batch supplies the existing PuckSet look, capsule status, steps,
 fraction step records, spike additions and pinned spike versions. Chemistry
@@ -318,7 +328,12 @@ infers people from unrelated record creators.
 
 The supplied API has no capsule-use blank-history series. The Blanks panel says
 **No blank history recorded**, and separately reports stored current Pbc in pg.
-Pbc is not presented as a capsule blank estimate. Missing basis/operator fields
+Pbc is not presented as a capsule blank estimate. Investigation found no defined
+per-capsule blank mass/uncertainty/provenance contract in the stored generic
+settings/results or lab-blank notes. This is case (b); storage approval is needed.
+The inspector states that the data-shape proposal is pending. No speculative
+history endpoint, parsing or trend plot is enabled. Mobile will view any approved
+future history read only. Missing basis/operator fields
 say **not recorded**. A reduction 404/405 disables the picker and says **This
 server does not have TIMS results yet**, while LA Review stays available.
 

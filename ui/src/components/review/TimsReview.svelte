@@ -19,6 +19,8 @@
   import { tims, type BatchDetail, type FractionOut, type HistoryRow } from '../../lib/tims-api';
   import { ReplyScope } from '../../lib/tims-requests';
   import { resultPage, resultRead } from '../../lib/review-results-api';
+  import { runPage } from '../../lib/tims-run-picker';
+  import type { RunSummary } from '../../lib/tims-reduction-api';
   import { reduction, dateDetails } from '../../lib/tims-reduction-api';
   import { reductionUnavailable, timsSpot, timsTwPolygon, runGroups, resultObject, finiteCell, type Acquisition, type FractionReview, type DateRevision } from '../../lib/tims-review';
   import { normalise, type ReviewSpot } from '../../lib/review-data';
@@ -29,6 +31,7 @@
   let {active,methods}:{active:boolean;methods:Snippet}=$props();
   setContext('upbstudio.review-visible',()=>active);
   setContext(PLOT_VISIBILITY,{hidden:()=>new Set(),samples:()=>undefined});
+  let summaries=$state<RunSummary[]>([]),legacy=$state(false),runGeneration=0,searchTimer:ReturnType<typeof setTimeout>;
   let acquisitions=$state<Acquisition[]>([]),cursor=$state<string|null>(null),run=$state(''),search=$state('');
   let overview=$state<FractionReview[]>([]),details=$state<Record<string,DateRevision>>({}),fractionCursor=$state<string|null>(null),fractionChunk=$state(0);
   let selected=$state<string|null>(null),batch=$state<BatchDetail|null>(null),busy=$state(false),error=$state(''),unavailable=$state(false),notice=$state('');
@@ -40,7 +43,7 @@
   let linkedSpots=$state<ReviewSpot[]>([]),linkedCursor=$state<string|null>(null),linkedError=$state(''),batchError=$state('');
   const replies=new ReplyScope(()=>run),records=new ReplyScope(()=>[run,selected,tab]);
   const source=$derived(JSON.stringify([identity.target?.server,identity.account?.id,identity.revision]));
-  const runs=$derived(runGroups(acquisitions)),selectedRun=$derived(runs.find(r=>r.id===run));
+  const runs=$derived(legacy?runGroups(acquisitions).filter(r=>r.label.toLowerCase().includes(search.toLowerCase())):summaries.map(r=>({id:r.id,date:r.analysis_date??'Unknown analysis date',instrument:r.instrument,label:`${r.analysis_date??'Unknown analysis date'} · ${r.instrument||'Instrument not recorded'} · ${r.fraction_count} fractions`,fractionIds:[] as string[]}))),selectedRun=$derived(runs.find(r=>r.id===run));
   const fractions=$derived(new Map(batch?.fractions.map(f=>[f.id,f])??[]));
   const rows=$derived(overview.filter(o=>o.current_date||o.latest_date).map(o=>timsSpot(details[(o.current_date??o.latest_date)!.id]??(o.current_date??o.latest_date)!,fractions.get(o.fraction_id),o)));
   const displayedRevisions=$derived(Object.fromEntries(overview.flatMap(o=>{const d=o.current_date??o.latest_date;return d?[[o.fraction_id,details[d.id]??d]]:[];})));
@@ -53,12 +56,28 @@
   const version=$derived(spike?batch?.spike_versions[spike.spike_version_id]:undefined);
   const capsules=$derived(Object.fromEntries((batch?.fractions??[]).map(f=>[f.id,f.capsule_label??String(f.capsule_number??'')])));
   const mean=$derived.by(()=>{const result=resultObject(revision?.canonical_results);const m=resultObject(result.mean??result.weighted_mean);const value=finiteCell(m.value??m.date68_ma);return value===null?null:{value,two_sigma:finiteCell(m.two_sigma??m.date68_2s_ma)};});
-  $effect(()=>{void source;if(active&&identity.signedIn)untrack(()=>{acquisitions=[];overview=[];details={};run='';selected=null;batch=null;void loadRuns();});return ()=>{replies.invalidate();records.invalidate();};});
+  $effect(()=>{void source;if(active&&identity.signedIn)untrack(()=>{summaries=[];legacy=false;cursor=null;search='';acquisitions=[];overview=[];details={};run='';selected=null;batch=null;void loadRuns();});return ()=>{runGeneration++;clearTimeout(searchTimer);replies.invalidate();records.invalidate();};});
   async function loadRuns(more=false){
-    const current=replies.capture(),hadRun=!!run;busy=true;error='';
-    try{const p=await reduction.runs(more?cursor??undefined:undefined);if(!current())return;acquisitions=more?[...acquisitions,...p.items]:p.items;cursor=p.next;unavailable=false;if(!runs.length){run='';overview=[];selected=null;}else if(!runs.some(r=>r.id===run))run=runs[0].id;else if(hadRun&&run)await loadFractions();}
-    catch(e){if(current()){unavailable=reductionUnavailable(e);error=unavailable?'This server does not have TIMS results yet':String(e);}}
+    const generation=++runGeneration,owner=source,query=search;busy=true;error='';
+    const current=()=>generation===runGeneration&&owner===source&&query===search;
+    try{
+      const result=await runPage(query,more?cursor??undefined:undefined,legacy);
+      if(!current())return;
+      legacy=result.kind==='legacy';cursor=result.page.next;unavailable=false;
+      if(result.kind==='summary')summaries=more?[...summaries,...result.page.items]:result.page.items;
+      else acquisitions=more?[...acquisitions,...result.page.items]:result.page.items;
+      if(!runs.length){replies.invalidate();run='';overview=[];details={};selected=null;batch=null;}
+      else if(!runs.some(r=>r.id===run))run=runs[0].id;
+      else if(!more||result.kind==='legacy')await loadFractions();
+    }catch(e){if(current()){unavailable=reductionUnavailable(e);error=unavailable?'This server does not have TIMS results yet':String(e);}}
     finally{if(current())busy=false;}
+  }
+  function searchRuns(){
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>{
+      if(legacy){if(!runs.some(r=>r.id===run))run=runs[0]?.id??'';if(!run){replies.invalidate();overview=[];details={};selected=null;batch=null;}return;}
+      void loadRuns();
+    },250);
   }
   $effect(()=>{void run;if(active&&run)untrack(()=>void loadFractions());});
   async function loadFractions(more=false){
@@ -68,12 +87,12 @@
     if(!more){overview=[];details={};selected=null;batch=null;hidden=new Set();fractionChunk=0;fractionCursor=null;}
     const requestedChunk=more&&!fractionCursor?fractionChunk+1:fractionChunk;
     const ids=selectedRun.fractionIds.slice(requestedChunk*500,(requestedChunk+1)*500);
-    if(!ids.length){busy=false;notice='This run has no linked fractions.';return;}
+    if(legacy&&!ids.length){busy=false;notice='This run has no linked fractions.';return;}
     try{
-      const p=await reduction.fractions({fraction_ids:ids.join(',')},more?fractionCursor??undefined:undefined);
+      const p=await reduction.fractions(legacy?{fraction_ids:ids.join(',')}:{run_key:selectedRun.id},more?fractionCursor??undefined:undefined);
       if(!current())return;fractionChunk=requestedChunk;overview=more?[...overview,...p.items]:p.items;fractionCursor=p.next;
       if(!rows.some(row=>row.key===selected))selected=rows[0]?.key??null;
-      if((fractionChunk+1)*500<selectedRun.fractionIds.length)notice='More fraction groups are available. Load more fractions to continue.';
+      if(legacy&&(fractionChunk+1)*500<selectedRun.fractionIds.length)notice='More fraction groups are available. Load more fractions to continue.';
       const notes=await dateDetails(p.items.flatMap(o=>o.current_date?[o.current_date.id]:o.latest_date?[o.latest_date.id]:[]),items=>{if(current())details={...details,...Object.fromEntries(items.map(d=>[d.id,d]))};});
       if(current())notice=[notice,...notes].filter(Boolean).join(' ');
     }catch(e){if(current()){unavailable=reductionUnavailable(e);error=unavailable?'This server does not have TIMS results yet':String(e);}}
@@ -123,14 +142,14 @@
   {#snippet header(layoutActions:Snippet)}
   <div class="run-picker">
     {@render methods()}
-    <label class="run-label"><span class="run-caption">TIMS run</span><select aria-label="TIMS run" bind:value={run} disabled={unavailable||!runs.length}>{#each runs.filter(r=>r.label.toLowerCase().includes(search.toLowerCase())) as r}<option value={r.id}>{r.label}</option>{/each}</select></label>
-    <input type="search" placeholder="Search runs" aria-label="Search TIMS runs" bind:value={search} />
+    <label class="run-label"><span class="run-caption">TIMS run</span><select aria-label="TIMS run" bind:value={run} disabled={unavailable||!runs.length}>{#each runs as r}<option value={r.id}>{r.label}</option>{/each}</select></label>
+    <input type="search" placeholder="Search runs" aria-label="Search TIMS runs" bind:value={search} oninput={searchRuns} />
     <button class="btn" disabled={busy} onclick={()=>loadRuns()}>Refresh runs</button>
     {#if cursor}<button class="btn" disabled={busy} onclick={()=>loadRuns(true)}>Load more runs</button>{/if}
     <span class="run-count muted" title={`${rows.length} fractions in loaded run`}>{rows.length} fractions</span>
     <div class="layout-actions">{@render layoutActions()}</div>
   </div>
-  {#if error||notice||busy||fractionCursor||(selectedRun&&(fractionChunk+1)*500<selectedRun.fractionIds.length)}<div class="status" role="status">{error||notice||(busy?'Loading stored TIMS results…':'')}{#if fractionCursor||(selectedRun&&(fractionChunk+1)*500<selectedRun.fractionIds.length)}<button class="btn" disabled={busy} onclick={()=>loadFractions(true)}>Load more fractions</button>{/if}</div>{/if}
+  <div class="status" role="status">{error||notice||(busy?'Loading stored TIMS results…':'')}{#if fractionCursor||(selectedRun&&(fractionChunk+1)*500<selectedRun.fractionIds.length)}<button class="btn" disabled={busy} onclick={()=>loadFractions(true)}>Load more fractions</button>{/if}</div>
   {/snippet}
   {#snippet concordia()}<ConcordiaPlot compact viewer="review-tims-band" rows={rows} {selected} onselect={select} hidden={hidden} onhide={keys=>hidden=new Set([...hidden,...keys])} onrestore={()=>hidden=new Set()} bind:mode styleMarks={style} />{/snippet}
   {#snippet ranked()}<RankedDates {rows} {selected} onselect={select} {mean} tims />{/snippet}
@@ -156,7 +175,7 @@
     </section>{/if}
     {#if tab==='Capsule'}<dl><dt>Set</dt><dd>{fraction?.capsule_set_name??batch?.capsule_set.name??'not recorded'}</dd><dt>Position</dt><dd>{fraction?.capsule_number??'not recorded'}</dd><dt>Batch</dt><dd>{batch?.started_on??entry?.batch_id??'not recorded'}</dd><dt>Status</dt><dd>{fraction?.status??'not recorded'}</dd><dt>Sample weight</dt><dd>{sampleWeightLabel(fraction)}</dd><dt>Revision</dt><dd>{revision?.id??'not recorded'} {revision?.is_current?'· current':revision?.ever_approved?'· previously approved':'· draft'} {revision?.is_stale?'· stale':''}</dd></dl>
     {:else if tab==='Spike'}<dl><dt>Solution</dt><dd>{version?.solution_name??'not recorded'}</dd><dt>Pinned version</dt><dd>{version?.version??revision?.spike_version_id??'not recorded'}</dd><dt>Weight (g)</dt><dd>{spike?.spike_weight_g??'not recorded'} ± {spike?.weight_uncertainty_g??'not recorded'}</dd></dl>{#each spike?.tracer??[] as amount}<p>{amount.isotope}: {amount.mol} ± {amount.mol_u1s??'not recorded'} mol (1σ)</p>{/each}{#if !spike?.tracer?.length}<p class="muted">Tracer moles not recorded.</p>{/if}
-    {:else if tab==='Blanks'}<p>No blank history recorded</p><p class="muted">Current Pbc: <span title={String(revision?.pbc_pg??'')}>{pbcText}{pbcText!=='–'?' pg':''}</span>. Pbc is a stored result; it is not a capsule-use blank history.</p>
+    {:else if tab==='Blanks'}<p>No blank history recorded</p><p class="muted">Capsule blank history needs a stored mass, uncertainty and measured or assumed source for each use. A data-shape proposal is pending approval.</p><p class="muted">Current Pbc: <span title={String(revision?.pbc_pg??'')}>{pbcText}{pbcText!=='–'?' pg':''}</span>. Pbc is a stored result; it is not a capsule-use blank history.</p>
     {:else if tab==='Grain & spots'}{#if fraction?.sources.length}{#each fraction.sources.filter(s=>!s.retired_at) as source}<GrainImage {source} size={180} loadGeometry enabled={active} /><p>{source.grain_label??source.grain_id??'Grain not recorded'} · {source.mount_label??source.mount_id??'Mount not recorded'}</p>{/each}{/if}{#each linkedSpots as spot}<p>{spot.label}: {spot.date?.value??'—'} ± {spot.date?.two_sigma??'—'} Ma · {spot.sessionKey??spot.sessionId??'Session not recorded'}</p>{/each}{#if !linkedSpots.length}<p class="muted">{linkedError||'No linked laser dates in the loaded results.'}</p>{/if}{#if linkedCursor}<button class="btn" onclick={()=>loadSpots(true)}>Load more linked results</button>{/if}
     {:else if tab==='Metadata'}<dl>{#each [['Sample',fraction?.sample.name??picked?.sampleName],['Mineral',fraction?.mineral],['Mount',fraction?.sources[0]?.mount_label??fraction?.sources[0]?.mount_id],['Picked by',resultObject(revision?.canonical_results).picked_by],['Picked at',resultObject(revision?.canonical_results).picked_at],['Spiked by',spike?.weighed_by_name],['Spiked at',spike?.weighed_at],['Measured by',resultObject(revision?.canonical_results).measured_by],['Analysis date',selectedRun?.date],['Revision author',revision?.created_by_name]] as [label,value]}<dt>{label}</dt><dd>{basisValue(value)}</dd>{/each}</dl>
     {:else}<p class="muted">{historyError}</p>{#each dateHistory as d}<p>{formatRunTime(d.created_at)} · {d.created_by_name??'Unknown person'} · {revisionState(d).text}<small>{d.id}</small></p>{/each}{#each history as h}<p>{basisValue(h)}</p>{/each}{#if historyCursor||datesCursor}<button class="btn" onclick={()=>loadHistory(true)}>Load more history</button>{/if}{#if !dateHistory.length&&!history.length}<p>No history recorded in the loaded pages.</p>{/if}{/if}

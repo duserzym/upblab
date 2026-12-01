@@ -26,6 +26,9 @@ export interface Revision extends ReductionRecord {
   [key: string]: unknown;
 }
 export interface ReductionFraction { sample_weight_mg?: string | null; sample_weight_estimated?: boolean; fraction_id: string; sample_id: string; batch_id: string | null; name: string; runs: Acquisition[]; runs_truncated: boolean; current_ratio: Revision | null; current_date: Revision | null; latest_ratio: Revision | null; latest_date: Revision | null; ratio_revision_count: number; date_revision_count: number; date_stale: boolean }
+export interface RunLabels { count: number; items: {id: string; label: string}[] }
+export interface RunSummary { id: string; analysis_date: string | null; instrument: string; acquisition_count: number; fraction_count: number; samples: RunLabels; batches: RunLabels; capsule_sets: RunLabels; current_revision_count: number; draft_revision_count: number; stale_revision_count: number; last_changed: string }
+export interface DateDetailsReply { items: Revision[]; missing_ids: string[]; remaining_ids: string[]; too_large_ids: string[]; partial: boolean; max_response_bytes: number }
 export interface Approval extends ReductionRecord { reviewer_name: string | null; kind: RevisionKind; previous_id: string | null; revision_id: string; revision_hash: string }
 export type OverviewSelector = { batch_id: string; sample_id?: never; fraction_ids?: never } | { sample_id: string; batch_id?: never; fraction_ids?: never } | { fraction_ids: string[]; batch_id?: never; sample_id?: never };
 const base = '/v1/tims/reduction';
@@ -54,9 +57,16 @@ function queue(lab: string, objectKey: string, path: string, body: unknown) {
 function note(text: string) { if (!text.trim()) throw new Error('Record a note explaining this change.'); return text; }
 export const reduction = {
   /** Review/Compile use bounded 200-record pages through this same reduction client. */
+  runSummaries: (q = '', cursor?: string) => resultPage<RunSummary>(`${base}/runs`, {q}, cursor),
+  dateDetailsGet: async (ids: string[]): Promise<DateDetailsReply> => {
+    const unique = [...new Set(ids)];
+    if (ids.length < 1 || ids.length > 200 || unique.some(value => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value))) throw new Error('Choose 1–200 canonical revision UUIDs.');
+    const reply = await read<DateDetailsReply>(`${base}/date-revisions/details?${new URLSearchParams({ids:unique.join(',')})}`);
+    reply.items.forEach(requireRevision); return reply;
+  },
   runs: (cursor?: string) => resultPage<Acquisition>(`${base}/acquisitions`, {}, cursor),
   fractions: async (selector: Record<string,string>, cursor?: string) => {
-    if (Object.keys(selector).length !== 1 || !['sample_id','batch_id','fraction_ids'].includes(Object.keys(selector)[0])) throw new Error('Choose exactly one reduction overview selector.');
+    if (Object.keys(selector).length !== 1 || !['sample_id','batch_id','fraction_ids','run_key'].includes(Object.keys(selector)[0])) throw new Error('Choose exactly one reduction overview selector.');
     const page = await resultPage<ReductionFraction>(`${base}/fractions`, selector, cursor);
     page.items.forEach(requireOverview); return page;
   },
