@@ -20,8 +20,8 @@
   import { labProtocol, labProtocols, useLabProtocols } from '../../lib/tims-lab-protocols.svelte';
   import ColumnProtocol from './ColumnProtocol.svelte';
 
-  let { batch, fraction, editable, geometry, geometryError = '', activeStep, onstep, onbatchstep, onpick, onreplace, onrefine, createSpikeStep, onspike }: {
-    batch: BatchDetail; fraction: FractionOut; editable: boolean; geometry: Record<string, MountGeometry>; geometryError?: string;
+  let { batch, fraction, editable, weightEditable = editable, geometry, geometryError = '', activeStep, onstep, onbatchstep, onpick, onreplace, onrefine, createSpikeStep, onspike }: {
+    batch: BatchDetail; fraction: FractionOut; editable: boolean; weightEditable?: boolean; geometry: Record<string, MountGeometry>; geometryError?: string;
     activeStep: string; onstep: (id: string) => void; onbatchstep: (id: string) => void; onpick: () => void;
     onreplace: (source: SourceOut) => void; onrefine: (source: SourceOut) => Promise<void>;
     onspike: (row: SpikeAddition) => void;
@@ -164,7 +164,7 @@
     value={sessionStep?.id ?? step?.id ?? ''} onchange={onstep}
     options={[{value:'',label:preparation ? 'Capsule record' : 'Sources'}, ...chemistrySteps.map(s => ({value:s.id,label:`${repeats.has(s.method_code) ? `${s.ordinal}. ` : ''}${s.method_name}${recordSteps.has(s.id) ? ' · recorded' : ''}`}))]} />
   {#if !step}
-    <SampleWeight fractions={[fraction]} {editable} />
+    <SampleWeight fractions={[fraction]} editable={weightEditable} />
     <section class="stack" aria-label="Capsule sources">
       {#if preparation && !sourceGroups.length}
         {#if isBlank}

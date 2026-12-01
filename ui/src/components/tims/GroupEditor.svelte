@@ -8,8 +8,8 @@
   import { timsError } from '../../lib/tims-readiness';
   import { WriteError } from '../../lib/oversight.svelte';
   import GroupSection from './GroupSection.svelte';
-  let { batch, fractions, editable, undo, onbegin, onresult, onundo, onweight }: {
-    batch: BatchDetail; fractions: FractionOut[]; editable: boolean; undo: UndoEdit | null;
+  let { batch, fractions, editable, weightEditable = editable, undo, onbegin, onresult, onundo, onweight }: {
+    batch: BatchDetail; fractions: FractionOut[]; editable: boolean; weightEditable?: boolean; undo: UndoEdit | null;
     onbegin: () => () => boolean;
     onresult: (input: BulkInput, result: BulkResult) => void; onundo: (result: BulkResult) => void;
     onweight: (row: import('../../lib/tims-api').SpikeAddition) => void;
@@ -88,8 +88,8 @@
 <section class="stack group-editor" aria-label="Group editor">
   <div class="group-heading stack"><h3>Group editor</h3><p class="small">{fractions.length} assigned capsules · {active.length} remaining</p><p class="small muted">Only edited fields apply. Mixed fields stay unchanged.</p></div>
   <div class="group-content stack">
-    <SampleWeight {batch} fractions={active} editable={editable && !batch.completed_at} group />
-    {#if batch.completed_at}<p class="small">Completed batch · read only. Reopen it before editing.</p>{/if}
+    <SampleWeight {batch} fractions={active} editable={weightEditable} group />
+    {#if batch.completed_at}<p class="small">Completed batch · sample weight only. Reopen it for chemistry or other edits.</p>{/if}
     {#if weightFraction}
       <section class="panel stack" aria-label="Selected capsule weight entry">
         <h4>{weightFraction.capsule_label} · {weightFraction.name} · {weightIndex! + 1} of {active.length}</h4>

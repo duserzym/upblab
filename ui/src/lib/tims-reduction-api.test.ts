@@ -13,7 +13,7 @@ it('uses exactly one selector and one bounded overview per visible page', async 
   const cursor = 'opaque&other=server';
   vi.mocked(identity.get).mockResolvedValueOnce({ status: 200, body: reductionRows, nextCursor: cursor });
   const page = await reduction.overview({ fraction_ids: [fractionId] });
-  expect(page.items).toHaveLength(2); expect(page.items[0].latest_ratio?.created_by_name).toBe('Avery Example'); expect(page.items[0].ratio_revision_count).toBe(3); expect(identity.get).toHaveBeenCalledTimes(1);
+  expect(page.items).toHaveLength(2); expect(page.items[0].sample_weight_mg).toBe('0.01'); expect(page.items[0].sample_weight_estimated).toBe(true); expect(page.items[1].sample_weight_mg).toBeNull(); expect(page.items[0].latest_ratio?.created_by_name).toBe('Avery Example'); expect(page.items[0].ratio_revision_count).toBe(3); expect(identity.get).toHaveBeenCalledTimes(1);
   expect(vi.mocked(identity.get).mock.calls[0][0]).toContain(`fraction_ids=${fractionId}`);
   await page.more(); const url = new URL(vi.mocked(identity.get).mock.calls[1][0], 'https://invented.example');
   expect(url.searchParams.get('after')).toBe(cursor); expect(url.searchParams.get('fraction_ids')).toBe(fractionId);

@@ -114,3 +114,8 @@ it.each([
   expect(state.options.find(option => option.value === 'spiked')?.disabled).toBe(true);
   expect(batchReadiness(copy).capsules[1].spike).toBe(false);
 });
+
+it('explains atomic completed-batch refusals, keeping weight-only changes distinct from chemistry',()=>{
+  const message=timsError({code:'batch_completed',status:409});
+  for(const text of ['Only sample weight and Estimated','mixing weight with chemistry','no changes were saved','Reopen','409'])expect(message).toContain(text);
+});

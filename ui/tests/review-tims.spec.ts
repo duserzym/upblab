@@ -62,7 +62,7 @@ test('one TIMS workspace retains current and newer draft states with detail navi
   await expect(states.getByText('Draft',{exact:true})).toBeVisible();
   await expect(states.getByText('Stale',{exact:true})).toBeVisible();
   await expect(page.getByTestId('review-tims-reduction')).toHaveCount(0);
-  await expect(page.getByRole('tabpanel',{name:'Capsule'})).toContainText('0.010000 mg · estimated');
+  await expect(page.getByRole('tabpanel',{name:'Capsule'})).toContainText('0.01 mg · estimated');
   await states.getByRole('button',{name:`Review fraction ${reviewBatch.fractions[0].name}`,exact:true}).click();
   await expect(page.getByTestId('reduction-detail')).toBeVisible();
   expect(await writes(page)).toEqual([]);

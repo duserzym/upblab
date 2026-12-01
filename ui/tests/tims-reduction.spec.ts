@@ -62,7 +62,7 @@ test('Fraction detail compares immutable documents and queues hash-pinned approv
   await start(page,{apiReplies:{[`POST /v1/tims/reduction/fractions/${fractionId}/current`]:{status:409,body:{code:'current_conflict',detail:'Current ratio changed; review the latest pointer.',current_id:draftRatio.id,parent_id:null}}}});
   await page.getByTestId('reduction-row').first().getByRole('button',{name:'Open fraction z1',exact:true}).click();
   const detail=page.getByTestId('reduction-detail');
-  await expect(detail.getByText('Sample weight: 0.010000 mg · estimated')).toBeVisible();
+  await expect(detail.getByRole('region',{name:'Fraction sample weight',exact:true}).getByText('0.01 mg · estimated',{exact:true})).toBeVisible();
   await expect(detail.getByText('invented-run.xls',{exact:false})).toBeVisible();
   await expect(detail.getByText(`SHA-256 ${'a'.repeat(64)}`)).toBeVisible();
   await detail.getByLabel('Inspect revision',{exact:true}).selectOption(unapprovedRatio.id);
@@ -141,4 +141,48 @@ test('Table header remains visible when a large loaded page scrolls',async({page
   expect(header!.y).toBeGreaterThanOrEqual(box!.y-1); expect(header!.y).toBeLessThan(box!.y+40);
   expect(await view.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await capture(page,info,'reduction-sticky-header');
+});
+
+
+test('completed batch Reduction loads the weight editor progressively and refreshes delivered exact edits',async({page},info)=>{
+  const completed={...reductionBatch,completed_at:'2026-11-30T12:00:00Z'};
+  await start(page,{fixtures:{[`/v1/tims/batches/${batch.id}`]:completed}});
+  const path=`/v1/fractions/${fractionId}`;
+  await page.evaluate(path=>(window as unknown as {__fake:{holdApi:(key:string)=>void}}).__fake.holdApi(`GET ${path}`),path);
+  await page.getByTestId('reduction-row').first().getByRole('button',{name:'Open fraction z1',exact:true}).click();
+  const detail=page.getByTestId('reduction-detail');
+  await expect(detail.getByRole('region',{name:'Fraction sample weight',exact:true})).toHaveCount(0);
+  await expect(detail.getByText('invented-run.xls',{exact:false})).toBeVisible();
+  await page.evaluate(path=>(window as unknown as {__fake:{releaseApi:(key:string)=>void}}).__fake.releaseApi(`GET ${path}`),path);
+  const weights=detail.getByRole('region',{name:'Fraction sample weight',exact:true});
+  const input=weights.getByLabel('Sample weight (mg)',{exact:true});
+  await expect(input).toHaveValue('0.01');
+  await input.fill('0.010000');
+  await expect(weights.getByRole('button',{name:'Save sample weight',exact:true})).toBeDisabled();
+  await input.fill('0.000001');
+  await weights.getByRole('checkbox',{name:'Estimated',exact:true}).uncheck();
+  const updated={...fractions[0],sample_weight_mg:'0.000001',sample_weight_estimated:false};
+  await page.evaluate(({path,updated})=>{(window as unknown as {__fake:{fixtures:Record<string,unknown>}}).__fake.fixtures[path]=updated;},{path,updated});
+  const before=(await calls(page)).filter(([cmd,args])=>cmd==='api_get'&&args?.path===path).length;
+  await weights.getByRole('button',{name:'Save sample weight',exact:true}).click();
+  const writes=()=>page.evaluate(()=>(window as unknown as {__fake:{writes:{path:string;method:string;body:unknown}[]}}).__fake.writes);
+  await expect.poll(async()=>(await writes()).filter(w=>w.path===path).length).toBe(1);
+  expect((await writes()).find(w=>w.path===path)).toMatchObject({method:'PATCH',body:{sample_weight_mg:'0.000001',sample_weight_estimated:false}});
+  expect(Object.keys(((await writes()).find(w=>w.path===path)!).body as object).sort()).toEqual(['sample_weight_estimated','sample_weight_mg']);
+  await expect(weights.getByText('0.000001 mg · measured',{exact:true})).toBeVisible();
+  await expect.poll(async()=>(await calls(page)).filter(([cmd,args])=>cmd==='api_get'&&args?.path===path).length).toBe(before+1);
+  await expect(input).toHaveValue('0.000001');
+  await expect(weights.getByRole('checkbox',{name:'Estimated',exact:true})).not.toBeChecked();
+  await expect(weights.getByRole('button',{name:'Save sample weight',exact:true})).toBeDisabled();
+  // Revalidating the same identity updates pristine fields without remounting the detail.
+  const canonical={...updated,sample_weight_mg:'0.02',sample_weight_estimated:true};
+  await page.evaluate(({path,canonical})=>{(window as unknown as {__fake:{fixtures:Record<string,unknown>}}).__fake.fixtures[path]=canonical;},{path,canonical});
+  await detail.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(input).toHaveValue('0.02');
+  await expect(weights.getByRole('checkbox',{name:'Estimated',exact:true})).toBeChecked();
+  await input.fill('0.03');
+  await detail.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(weights.getByText('0.02 mg · estimated',{exact:true})).toBeVisible();
+  await expect(input).toHaveValue('0.03');
+  await capture(page,info,'completed-reduction-sample-weight');
 });

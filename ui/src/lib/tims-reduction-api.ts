@@ -25,7 +25,7 @@ export interface Revision extends ReductionRecord {
   constants_version?: string; constants_hash?: string; spike_version_id?: string;
   [key: string]: unknown;
 }
-export interface ReductionFraction { fraction_id: string; sample_id: string; batch_id: string | null; name: string; runs: Acquisition[]; runs_truncated: boolean; current_ratio: Revision | null; current_date: Revision | null; latest_ratio: Revision | null; latest_date: Revision | null; ratio_revision_count: number; date_revision_count: number; date_stale: boolean }
+export interface ReductionFraction { sample_weight_mg?: string | null; sample_weight_estimated?: boolean; fraction_id: string; sample_id: string; batch_id: string | null; name: string; runs: Acquisition[]; runs_truncated: boolean; current_ratio: Revision | null; current_date: Revision | null; latest_ratio: Revision | null; latest_date: Revision | null; ratio_revision_count: number; date_revision_count: number; date_stale: boolean }
 export interface Approval extends ReductionRecord { reviewer_name: string | null; kind: RevisionKind; previous_id: string | null; revision_id: string; revision_hash: string }
 export type OverviewSelector = { batch_id: string; sample_id?: never; fraction_ids?: never } | { sample_id: string; batch_id?: never; fraction_ids?: never } | { fraction_ids: string[]; batch_id?: never; sample_id?: never };
 const base = '/v1/tims/reduction';

@@ -653,16 +653,18 @@ including bounded 200-ID detail reads, partial replies and size-limit recovery.
 The same TIMS formatter applies to their stored TIMS table cells; LA formatting
 and all plotting geometry are retained.
 
-### Fraction sample weight (unreleased)
+### Fraction sample weight
 
 The capsule's Sources/Capsule record shows **Sample weight (mg)** and **Estimated**.
 A missing weight stays empty and says Not recorded; no nominal mass is invented.
 Estimated defaults to true. Enter plain positive decimal text up to 1000 mg with
 at most six fractional digits, including 0.000001 mg. The API stores the exact
 decimal string; input is never rounded or passed through a JavaScript Number.
-For example, 0.010000 is sent unchanged. The server may normalize trailing zeros
-when returning the same exact decimal value. Zero, negative, nonfinite, exponent
-notation, excessive precision and out-of-range values are rejected.
+For example, 0.010000 is sent and displayed as 0.01: fractional padding is removed
+without changing the exact value. Padded historical and canonical values compare
+equally, so an unchanged weight neither appears mixed nor queues a write. Zero,
+negative, nonfinite, exponent notation, signs, whitespace, leading integer zeros,
+excessive precision and out-of-range values are rejected.
 
 Changing Estimated only records whether the weight is estimated or measured; it
 does not scale or change the weight. Clearing an edited weight sends null. Select
@@ -673,9 +675,21 @@ expected revisions; single changes queue a fraction PATCH. Both use the existing
 account/server outbox offline, with pending/conflict status and the existing
 Saved edits reconciliation controls. Pending weights overlay the local capsule
 record without replacing the cached server record. Delivered edits refresh the
-batch. Reduction detail and Review's fraction inspector show the weight and its
-estimated/measured provenance. filament pins Sample Weight (mg) when publishing;
+batch. Reduction detail uses the same editor, loads it progressively from the
+fraction record and refreshes that record after delivery. Revalidation updates
+pristine fields while keeping unsaved input. Review's fraction inspector shows
+the weight and its estimated/measured provenance. filament pins Sample Weight (mg)
+when publishing;
 UPb Lab neither revises published evidence nor recalculates an output.
+
+Completed batches keep chemistry, notes, status and all other fields locked.
+With the usual lab editing permission, sample weight and Estimated remain editable
+on a single capsule, selected capsules, or Reduction detail. These requests contain
+only changed weight fields; group requests retain the fractions' expected revisions.
+UPbDB refuses any completed-batch request mixing these fields with chemistry or
+other edits in full (409 batch_completed): no server changes are saved. A stopped
+outbox entry explains the refusal and offers explicit discard. Reopen the batch
+for other edits. An empty mass remains explicit; Estimated is metadata only.
 
 The server now supplies latest/count summaries, exact live approval flags,
 friendly author/reviewer names, bounded bulk revision details and sample-weight

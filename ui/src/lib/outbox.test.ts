@@ -153,3 +153,14 @@ it('resumes a waiting 401 after token renewal without requiring a sign-out', asy
   await s.box.activate(A); await vi.waitFor(() => expect(s.box.entries).toEqual([]));
   expect(s.send.mock.calls.map(([e]) => e.idempotencyKey)).toEqual([entry.idempotencyKey, entry.idempotencyKey]);
 });
+it('stops a completed-batch weight refusal without replaying or rewriting its expected revision',async()=>{
+  const s=setup();await s.box.activate(A);
+  const body={target:'fraction',fraction_ids:['invented-fraction'],set:{sample_weight_mg:'0.01',sample_weight_estimated:false},expected:{'invented-fraction':'2026-11-30T12:00:00Z'}};
+  const entry=await s.box.enqueue({objectKey:'batch:invented',method:'POST',path:'/v1/tims/batches/invented/bulk',body});
+  const delivered=vi.fn();s.box.subscribe(delivered);
+  s.send.mockRejectedValue(new WriteError(409,{code:'batch_completed'},'Server returned 409: batch_completed'));
+  s.online();await s.box.flush();await s.box.flush();
+  expect(s.send).toHaveBeenCalledTimes(1);expect(delivered).not.toHaveBeenCalled();
+  expect(s.box.attention[0]).toMatchObject({stopped:true,errorCode:'batch_completed',lastStatus:409,body,idempotencyKey:entry.idempotencyKey});
+  await s.box.discard(entry.id);expect(s.box.entries).toEqual([]);
+});

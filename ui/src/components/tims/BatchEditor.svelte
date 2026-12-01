@@ -80,6 +80,8 @@
   const preparation = $derived(fraction ? readCapsulePreparation(fraction.notes).preparation : null);
   const defaultMineral = $derived(recipes.find(recipe => recipe.id === batch?.recipe_id)?.mineral ?? 'zircon');
   const label = $derived(selected === null || !batch ? '' : batch.capsule_set.capsule_labels[selected - 1] ?? batch.capsule_set.code + selected);
+  const weightEditable = $derived(!!batch && timsRights.canEdit(batch.lab_id, `batch:${batch.id}`));
+  const fractionWeightEditable = $derived(weightEditable && !!fraction && timsRights.canEdit(fraction.lab_id, `fraction:${fraction.id}`));
   const fractionEditable = $derived(editable && (!fraction || timsRights.canEdit(fraction.lab_id, `fraction:${fraction.id}`)));
   const visibleSteps = $derived(batch?.steps.filter(s => spikingSessionId(s) === s.id || !batch?.steps.some(root => root.id === spikingSessionId(s))) ?? []);
   const currentStep = $derived(visibleSteps.find(s => s.id === batchStep) ?? visibleSteps[0]);
@@ -373,7 +375,7 @@
 
       {#if batch.notes && !editing}<p class="small">{batch.notes}</p>{/if}
       {#if outbox.entries.some(e => batch && batchAffected(batch, e.objectKey))}<p class="small" role="status">Saved here, not sent yet</p>{/if}
-      {#if !editable}<p class="small muted">{oversight.viewAs ? READ_ONLY_REASON : timsRights.recordReason(`batch:${id}`) || (batch.completed_at ? 'Reopen this completed batch to edit it.' : 'Lab membership is required to edit this batch.')}</p>{/if}
+      {#if !editable}<p class="small muted">{oversight.viewAs ? READ_ONLY_REASON : timsRights.recordReason(`batch:${id}`) || (batch.completed_at ? 'Reopen this completed batch for chemistry or other edits. Sample weight remains editable with lab permission.' : 'Lab membership is required to edit this batch.')}</p>{/if}
       {#if editing}
         <form class="stack" onsubmit={e => {
           e.preventDefault();
@@ -425,7 +427,7 @@
           <section class="panel stack inspector" aria-label="Capsule details">
             {#if selection.positions.length > 1}
               {#key `${selection.positions.join(',')}:${groupRefresh}`}
-                <GroupEditor {batch} fractions={selectedFractions} {editable} {undo} onbegin={beginGroup} onresult={groupResult}
+                <GroupEditor {batch} fractions={selectedFractions} {editable} weightEditable={weightEditable && selectedFractions.every(f => timsRights.canEdit(f.lab_id, `fraction:${f.id}`))} {undo} onbegin={beginGroup} onresult={groupResult}
                   onundo={result => { if (result.batch.id !== id) return; generation++; base = result.batch; delivered = []; undo = null; busy = false; }}
                   onweight={row => { if (base?.fractions.some(f => f.id === row.fraction_id)) { generation++; busy = false; base = { ...base, readiness: undefined, spikes: [...base.spikes.filter(s => s.id !== row.id && !(s.fraction_id === row.fraction_id && s.step_id === row.step_id)), row] }; } }} />
               {/key}
@@ -457,7 +459,7 @@
               {/key}
             {:else if fraction}
                 {#if guided === 2 && !batch.steps.some(s => s.method_code === 'SP-TIMS-SPIKE')}<button type="button" class="btn primary" disabled={!editable || !!onlineOnlyReason()} onclick={() => void ensureSpikeStep()}>Add required spiking step</button>{/if}
-                <FractionEditor {batch} {fraction} editable={fractionEditable} {geometry} {geometryError}
+                <FractionEditor {batch} {fraction} editable={fractionEditable} weightEditable={fractionWeightEditable} {geometry} {geometryError}
                   activeStep={selectedStep} onstep={step => { selectedStep = step; if (step) picking = false; }}
                   onbatchstep={step => { batchStep = step; view = 'Batch steps'; }} {createSpikeStep}
                   onreplace={startReplacement} onrefine={refine} onspike={acceptSpike}

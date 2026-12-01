@@ -49,7 +49,7 @@ export function timsError(error: unknown): string {
   const { code, status } = (error ?? {}) as { code?: string; status?: number };
   const messages: Record<string, string> = {
     spike_required: 'Record a spike version and positive weight for this capsule before marking it spiked or later.',
-    batch_completed: 'This batch is complete. Reopen it before making changes.',
+    batch_completed: 'This batch is complete. Only sample weight and Estimated can be edited without reopening. Requests mixing weight with chemistry, notes, status or other fields are refused in full; no changes were saved. Reopen the batch to edit other fields.',
     batch_incomplete: 'The batch is incomplete. Check the missing items for each capsule below.',
   };
   return code && messages[code] ? messages[code] + (status ? ` (Server returned ${status}.)` : '') : String(error);
