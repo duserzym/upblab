@@ -4,9 +4,9 @@
   "modules": [
     {
       "name": "grainatlas",
-      "version": "0.1.19",
-      "url": "https://github.com/duserzym/grainatlas/releases/download/v0.1.19/grainatlas-web-0.1.19.tar.gz",
-      "sha256": "36432747890c34243d54573684d57fe928c2336284042f3661a0173c0e3a7526",
+      "version": "0.1.20",
+      "url": "https://github.com/duserzym/grainatlas/releases/download/v0.1.20/grainatlas-web-0.1.20.tar.gz",
+      "sha256": "1ae53003f67c7f7f5690ec2d4b9084c5e87f4ca07bce2aa38c7a34ca5a2182bd",
       "local": "../grainatlas/ui/dist",
       "entry": "index.html"
     },
