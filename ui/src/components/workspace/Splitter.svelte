@@ -26,5 +26,5 @@
   class="splitter" class:horizontal class:inactive onpointerdown={down} onpointermove={move} onpointerup={end} onpointercancel={end} onlostpointercapture={end} ondblclick={onreset} onkeydown={key}></div>
 <style>
   .inactive{visibility:hidden;pointer-events:none;min-width:0!important;min-height:0!important}
-  .splitter{touch-action:none;cursor:col-resize;min-width:8px;min-height:8px;border-radius:3px;background:transparent}.horizontal{cursor:row-resize}.splitter:hover,.splitter:focus-visible{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .splitter{touch-action:none;cursor:col-resize;min-width:8px;min-height:8px;border-radius:3px;background:transparent}.horizontal{cursor:row-resize}.splitter:hover,.splitter:focus-visible{background:var(--accent-soft);outline:2px solid var(--focus)}
 </style>

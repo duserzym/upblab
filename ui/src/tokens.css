@@ -9,6 +9,26 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
+  /* Shell scale: readable labels and one control rhythm in every theme. */
+  --font-label: 13px;
+  --font-body: 15px;
+  --font-heading: 17px;
+  --font-title: 22px;
+  --control-height: 34px;
+  --control-compact: 28px;
+  --stepper-height: 54px;
+  --content-max: 1800px;
+  --workspace-max: 2200px;
+  --font-print: 10.5pt;
+  --print-ink: #000000;
+  --print-paper: #ffffff;
+  /* Fixed preview plates show both palette modes regardless of app theme. */
+  --preview-light-bg: #ffffff;
+  --preview-light-ink: #192333;
+  --preview-dark-bg: #121926;
+  --preview-dark-ink: #e4eafa;
+  --chart-default: #4477aa;
+
   --radius-sm: 8px;
   --radius: 16px;
   --radius-lg: 22px;
@@ -31,6 +51,7 @@
   --text-muted: #556172;
   --text-faint: #7d8899;
   --accent: #2f6fde;
+  --focus: #245fc9;
   --accent-contrast: #ffffff;
   --accent-soft: rgba(47, 111, 222, 0.12);
   --danger: #c2413b;
@@ -86,6 +107,7 @@
     --text-muted: #a3aec0;
     --text-faint: #7a879b;
     --accent: #7aa7ff;
+    --focus: #a5c3ff;
     --accent-contrast: #0c111b;
     --accent-soft: rgba(122, 167, 255, 0.16);
     --danger: #ff7b72;
@@ -125,6 +147,7 @@
   --text-muted: #a3aec0;
   --text-faint: #7a879b;
   --accent: #7aa7ff;
+  --focus: #a5c3ff;
   --accent-contrast: #0c111b;
   --accent-soft: rgba(122, 167, 255, 0.16);
   --danger: #ff7b72;
@@ -158,17 +181,19 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { font-size: 15px; }
+html { font-size:var(--font-body); overflow-x: clip; }
 
 body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font-sans);
+  font-size: var(--font-body);
   color: var(--text);
   background: var(--wallpaper);
   background-color: var(--bg);
   background-attachment: fixed;
   line-height: 1.45;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -176,11 +201,11 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 h1, h2, h3 { margin: 0; line-height: 1.2; letter-spacing: -0.01em; }
-h1 { font-size: 1.6rem; font-weight: 650; }
-h2 { font-size: 1.15rem; font-weight: 620; }
-h3 { font-size: 0.95rem; font-weight: 600; }
+h1 { font-size:var(--font-title); font-weight: 650; }
+h2 { font-size:var(--font-heading); font-weight: 620; }
+h3 { font-size:var(--font-body); font-weight: 600; }
 
-code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+code, .mono { font-family: var(--font-mono); font-size: var(--font-label); }
 
 /* ---- glass primitives ---------------------------------------------------- */
 .glass {
@@ -206,7 +231,7 @@ code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
 
 .muted { color: var(--text-muted); }
 .faint { color: var(--text-faint); }
-.small { font-size: 0.85rem; }
+.small { font-size:var(--font-label); }
 
 button, .btn, select, input {
   font: inherit;
@@ -216,8 +241,9 @@ button, .btn, select, input {
 .btn {
   display: inline-flex;
   align-items: center;
+  min-height: var(--control-height);
   gap: var(--space-2);
-  padding: 0.4rem 0.85rem;
+  padding: 0.3rem 0.75rem;
   border-radius: 999px;
   border: 1px solid var(--hairline);
   background: var(--glass-strong);
@@ -239,33 +265,40 @@ button, .btn, select, input {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  font-size: 0.85rem;
+  font-size:var(--font-label);
   color: var(--text-muted);
 }
-input[type='text'], input[type='password'], input[type='search'], input[type='url'],
+input:not([type]), input[type='text'], input[type='password'], input[type='search'], input[type='url'],
 input[type='email'], input[type='number'],
 input[type='date'], select {
-  padding: 0.45rem 0.7rem;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0.3rem 0.6rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
   background: var(--glass-strong);
   color: var(--text);
   min-width: 0;
 }
-input:focus-visible, select:focus-visible, .btn:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
+/* Include links, disclosures, editable surfaces, canvas and table navigation.
+   Inset rings survive scroll panes and tightly packed scientific controls. */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: -3px; }
+.primary:focus-visible, .btn.edit-action:focus-visible {
   outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px var(--accent-contrast);
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  min-height: var(--control-height);
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--hairline);
   background: var(--glass-strong);
-  font-size: 0.82rem;
+  font-size:var(--font-label);
   cursor: pointer;
   user-select: none;
 }
@@ -275,15 +308,15 @@ input:focus-visible, select:focus-visible, .btn:focus-visible, button:focus-visi
 table.data {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size:var(--font-label);
 }
 table.data th {
   text-align: left;
   font-weight: 600;
   color: var(--text-muted);
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size:var(--font-label);
+  text-transform: none;
+  letter-spacing: normal;
   padding: 0.45rem 0.6rem;
   border-bottom: 1px solid var(--hairline);
   position: sticky;
@@ -299,7 +332,7 @@ table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 0.3rem 1rem;
-  font-size: 0.9rem;
+  font-size:var(--font-label);
 }
 .grid-kv dt { color: var(--text-muted); }
 .grid-kv dd { margin: 0; }
@@ -308,7 +341,7 @@ table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
   display: inline-block;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size:var(--font-label);
   font-weight: 600;
   border: 1px solid currentColor;
   white-space: nowrap;
@@ -329,5 +362,21 @@ table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 720px) {
   .panel { padding: var(--space-3) var(--space-4); }
-  html { font-size: 14px; }
+  html { font-size:var(--font-body); }
+}
+
+/* Plain compact actions keep a usable target too. Exclude measured spatial
+   controls and splitters: they own their geometry. */
+:where(button:not(.well):not(.capsule):not(.splitter):not(.day):not(.point-target):not([role='separator'])) {
+  min-height: var(--control-compact);
+}
+textarea { font: inherit; color: var(--text); }
+small { font-size: var(--font-label); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

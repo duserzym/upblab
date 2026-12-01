@@ -1,12 +1,18 @@
 <!-- Usage: <Icon kind="refresh" />; decorative, inherits the control's colour. -->
 <script module lang="ts">
-  export type IconName = 'box-zoom' | 'refresh' | 'edit' | 'history' | 'person' | 'flask' | 'building' | 'info' | 'check' | 'chevron-left' | 'calendar' | 'rows' | 'lanes' | 'chevron-right' | 'close' | 'more' | 'maximize' | 'restore' | 'zoom-in' | 'zoom-out' | 'fit' | 'hide' | 'show' | 'pin' | 'settings';
+  export type IconName = 'home' | 'sessions' | 'review' | 'compile' | 'reduce' | 'tims' | 'box-zoom' | 'refresh' | 'edit' | 'history' | 'person' | 'flask' | 'building' | 'info' | 'check' | 'chevron-left' | 'calendar' | 'rows' | 'lanes' | 'chevron-right' | 'close' | 'more' | 'maximize' | 'restore' | 'zoom-in' | 'zoom-out' | 'fit' | 'hide' | 'show' | 'pin' | 'settings';
 </script>
 <script lang="ts">
   let { kind }: { kind: IconName } = $props();
 </script>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  {#if kind === 'refresh'}<path d="M20 7v5h-5M4 17v-5h5M5.5 7a7 7 0 0 1 12-2L20 8M4 16l2.5 3a7 7 0 0 0 12-2" />
+  {#if kind === 'home'}<path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" />
+  {:else if kind === 'sessions'}<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h8M8 17h5"/>
+  {:else if kind === 'review'}<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6 10l3 3 5-6"/>
+  {:else if kind === 'compile'}<path d="m3 7 9-4 9 4-9 4ZM3 12l9 4 9-4M3 17l9 4 9-4"/>
+  {:else if kind === 'reduce'}<path d="M3 5h18M6 12h12M9 19h6M7 3v4M16 10v4M11 17v4"/>
+  {:else if kind === 'tims'}<path d="M3 20h18M6 16V8l3-4h6l3 4v8M9 8h6M10 12v5m4-5v5"/>
+  {:else if kind === 'refresh'}<path d="M20 7v5h-5M4 17v-5h5M5.5 7a7 7 0 0 1 12-2L20 8M4 16l2.5 3a7 7 0 0 0 12-2" />
   {:else if kind === 'edit'}<path d="m4 16 12-12 4 4L8 20H4ZM14 6l4 4" />
   {:else if kind === 'history'}<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
   {:else if kind === 'person'}<circle cx="12" cy="7" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" />

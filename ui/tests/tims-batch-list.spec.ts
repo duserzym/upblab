@@ -77,8 +77,8 @@ for (const theme of ['light', 'dark']) test(`lanes show step kinds and dates at 
   const rows = batches.map((row, i) => ({ ...row, schedule: row.schedule!.map(item => i === 0 ? { ...item, method_code: 'SP-TIMS-CA', step_name: 'Chemical abrasion', temperature_c: 210 } : item) }));
   await start(page, rows, { store: { theme, themeChosen: true } }); await view(page, 'Lanes');
   const lanes = page.getByRole('region', { name: 'Batch lanes', exact: true });
-  const ca = lanes.getByRole('button', { name: 'Krogh · CA 210 °C · 5', exact: true });
-  const diss = lanes.getByRole('button', { name: 'Krogh · Z1 · 5', exact: true }).first();
+  const ca = lanes.getByRole('button', { name: 'Krogh; CA 210 °C; 5', exact: true });
+  const diss = lanes.getByRole('button', { name: 'Krogh; Z1; 5', exact: true }).first();
   await expect(ca).toHaveAttribute('data-kind', 'abrasion'); await expect(diss).toHaveAttribute('data-kind', 'dissolution');
   expect(await ca.evaluate(bar => getComputedStyle(bar).backgroundColor)).not.toBe(await diss.evaluate(bar => getComputedStyle(bar).backgroundColor));
   await expect(ca).toBeInViewport();
@@ -91,7 +91,7 @@ for (const theme of ['light', 'dark']) test(`lanes show step kinds and dates at 
 });
 for (const selected of ['Rows', 'Calendar', 'Lanes'] as const) test(`${selected} opens a batch with one click`, async ({ page }) => {
   await start(page); if (selected !== 'Rows') await view(page, selected);
-  const target = selected === 'Rows' ? page.getByTestId('tims-batch-row').first() : selected === 'Calendar' ? page.getByRole('region', { name: 'Batch calendar' }).getByRole('button', { name: 'Krogh · Z1 · 5', exact: true }).first() : page.getByTestId('tims-batch-bar').first();
+  const target = selected === 'Rows' ? page.getByTestId('tims-batch-row').first() : selected === 'Calendar' ? page.getByRole('region', { name: 'Batch calendar' }).getByRole('button', { name: 'Krogh; Z1; 5', exact: true }).first() : page.getByTestId('tims-batch-bar').first();
   await target.click(); await expect(page.getByRole('region', { name: 'Chemistry batch', exact: true })).toBeVisible();
 });
 test('the viewer view choice survives reload', async ({ page }) => {
@@ -138,12 +138,12 @@ test('each step date has a pill, including split capsule dates, and opens the se
   const rows = [{ ...batches[0], started_on: '2025-01-01', schedule: stepSchedule }];
   await start(page, rows); await view(page, 'Calendar');
   const calendar = page.getByRole('region', { name: 'Batch calendar' });
-  for (const [date, label] of [['10', 'Load · 15'], ['11', 'CA 210 °C · 15'], ['12', 'Z1 · 9'], ['13', 'Z1/A1 · 6'], ['14', 'Z2 · 15'], ['15', 'P1 HCl · 15'], ['16', 'P2 HF · 15'], ['17', 'P3 HCl · 15'], ['18', 'P4 HF · 15']]) {
+  for (const [date, label] of [['10', 'Load; 15'], ['11', 'CA 210 °C; 15'], ['12', 'Z1; 9'], ['13', 'Z1/A1; 6'], ['14', 'Z2; 15'], ['15', 'P1 HCl; 15'], ['16', 'P2 HF; 15'], ['17', 'P3 HCl; 15'], ['18', 'P4 HF; 15']]) {
     const day = calendar.locator('.day').filter({ has: page.locator(`time[datetime="2026-11-${date}"]`) });
-    await expect(day.getByRole('button', { name: `Krogh · ${label}`, exact: true })).toBeVisible();
+    await expect(day.getByRole('button', { name: `Krogh; ${label}`, exact: true })).toBeVisible();
   }
-  await expect(calendar.getByRole('button', { name: 'Krogh · CA 210 °C · 15', exact: true })).toHaveAttribute('title', /Chemical abrasion · 2026-11-11 · 15 capsules · 210 °C/);
-  await calendar.getByRole('button', { name: 'Krogh · Z1 · 9', exact: true }).click();
+  await expect(calendar.getByRole('button', { name: 'Krogh; CA 210 °C; 15', exact: true })).toHaveAttribute('title', /Chemical abrasion; 2026-11-11; 15 capsules; 210 °C/);
+  await calendar.getByRole('button', { name: 'Krogh; Z1; 9', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Choose a batch step' }).getByRole('button', { name: /Dissolution/ })).toHaveAttribute('aria-pressed', 'true');
 });
 for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) test(`calendar month and overflow regions stay within 2 px at ${width}×${height}`, async ({ page }, info) => {

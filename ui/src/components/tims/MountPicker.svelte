@@ -46,10 +46,10 @@
             {#each group.mounts.filter(mount => visible.includes(mount)) as mount (mount.id)}
               {@const index = options.indexOf(mount)}
               <button class="btn option" type="button" role="option" tabindex="-1" id={`${uid}-${index}`} aria-selected={selected?.id === mount.id} aria-posinset={index + 1} aria-setsize={options.length}
-                title={[mount.mineral, mount.last_changed_at ? `Changed ${mount.last_changed_at}` : '', mount.content_revision != null ? `Revision ${mount.content_revision}` : '', mount.atlas ? 'Published atlas available' : 'No published image'].filter(Boolean).join(' · ')}
+                title={[mount.mineral, mount.last_changed_at ? `Changed ${mount.last_changed_at}` : '', mount.content_revision != null ? `Revision ${mount.content_revision}` : '', mount.atlas ? 'Published atlas available' : 'No published image'].filter(Boolean).join('; ')}
                 class:active={active === index} onpointerdown={event => event.preventDefault()} onclick={() => choose(mount)}>
                 <strong>{mount.label}</strong>
-                <span class="small muted">{magnification(mount)} · {mount.sample_count ?? 'Unknown'} samples · {mount.grain_count ?? 'Unknown'} grains</span>
+                <span class="small muted">{magnification(mount)}; {mount.sample_count ?? 'Unknown'} samples; {mount.grain_count ?? 'Unknown'} grains</span>
                 <span class="small muted samples" title={(mount.sample_names ?? []).join(', ')}>{(mount.sample_names ?? []).join(', ') || 'Sample names unrecorded'}</span>
               </button>
             {/each}

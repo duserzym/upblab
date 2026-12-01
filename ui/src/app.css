@@ -1,7 +1,7 @@
 /* Shell-only layout on top of the UPbDB tokens in tokens.css. */
 
 html, body, #app { height: 100%; }
-body { min-height: 0; overflow: hidden; }
+body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 
 .shell {
   display: flex;
@@ -53,7 +53,7 @@ body { min-height: 0; overflow: hidden; }
    the account, version, updates and settings buttons in the same 48 px row. */
 @media (max-width:1300px) {
   .bar .tabs { gap: 2px; }
-  .bar .tabs .tab { padding-inline: 8px; font-size: 13px; }
+  .bar .tabs .tab { padding-inline: 8px; font-size:var(--font-label); }
 }
 @media (max-width:1100px) {
   .bar {gap:8px;padding:0 8px;}
@@ -61,7 +61,7 @@ body { min-height: 0; overflow: hidden; }
   .tab:not(.icon) {padding-inline:0.65rem;}
   .tab.account {max-width:12rem;}
   .bar:has(.view-as-control) .account { flex-basis: 8rem; max-width: 8rem; }
-  .bar:has(.view-as-control) .tabs .tab { padding-inline: 5px; font-size: 12px; }
+  .bar:has(.view-as-control) .tabs .tab { padding-inline: 5px; font-size:var(--font-label); }
   /* The version remains in the updates button's title and its popover. */
   .bar:has(.view-as-control) .version { display: none; }
 }
@@ -106,7 +106,7 @@ body { min-height: 0; overflow: hidden; }
   padding: var(--space-3);
   border-radius: 8px;
   background: var(--bg);
-  font-size: 0.78rem;
+  font-size:var(--font-label);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -134,7 +134,7 @@ body { min-height: 0; overflow: hidden; }
   border: 1px dashed var(--accent);
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size:var(--font-label);
 }
 
 /* ux-conventions rule 7: nothing scrolls sideways at 1280 x 800. Long ids,
@@ -146,5 +146,16 @@ body { min-height: 0; overflow: hidden; }
 /* Buttons that hand a spot, mount or session over to another app for editing
    (Review, Spot metadata): accent fill and weight so they read as actions. */
 .btn.edit-action { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; letter-spacing: 0.01em; }
-.btn.edit-action:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, black); border-color: var(--accent); }
+.btn.edit-action:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: var(--accent); }
 .btn.edit-action:disabled { background: var(--accent-soft); border-color: transparent; color: var(--text); opacity: 0.55; }
+
+/* Keep names readable; the extra icon yields first on a small laptop. */
+.tabs .tab { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--control-height); }
+.tab-symbol { display:inline-flex; }
+@media(max-width:1300px) { .tab-symbol { display:none; } }
+@media(max-width:1100px) { .bar .brand { font-size:var(--font-label); } .bar .tabs .tab { padding-inline:6px; } }
+
+/* Dense workspaces can use more width than prose, but do not stretch forever.
+   Sessions stays full width: its native/hosted module owns that content box. */
+.content > :is(.review, .compile, .tims) { width:100%; max-width:var(--workspace-max); margin-inline:auto; }
+.content > .reduce { width:100%; max-width:var(--content-max); margin-inline:auto; }

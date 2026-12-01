@@ -15,7 +15,7 @@
   <div class="view-as-control chip small viewing" role="status" data-testid="view-as-banner" title="Viewing as {oversight.viewAs.name} (read-only)">
     <span>Viewing as</span>
     <strong class="viewed-name" title={oversight.viewAs.name}>{oversight.viewAs.name}</strong>
-    <span>(read-only) ·</span>
+    <span>(read-only)</span>
     <button class="btn small" onclick={() => oversight.select(null)}>Exit</button>
   </div>
 {:else if identity.signedIn && identity.account?.can_view_as}

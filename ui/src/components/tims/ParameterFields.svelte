@@ -13,8 +13,8 @@
   {@const override = Object.hasOwn(values, key)}
   {@const value = override ? values[key] : inherited[key]}
   <div class="stack field">
-    {#if mixedKeys.has(key)}<span class="small muted">{parameterLabel(d)} · Mixed</span>{/if}
-    {#if fraction}<label class="small"><input type="checkbox" checked={override} {disabled} onchange={e => set(key, e.currentTarget.checked ? value ?? d.default ?? (d.type === 'multi_choice' ? [] : '') : undefined)} /> Override {parameterLabel(d)}{override ? ' · overridden' : ''}</label>{/if}
+    {#if mixedKeys.has(key)}<span class="small muted">{parameterLabel(d)}; Mixed</span>{/if}
+    {#if fraction}<label class="small"><input type="checkbox" checked={override} {disabled} onchange={e => set(key, e.currentTarget.checked ? value ?? d.default ?? (d.type === 'multi_choice' ? [] : '') : undefined)} /> Override {parameterLabel(d)}{override ? '; overridden' : ''}</label>{/if}
     {#if d.type === 'spike_version'}
       <span>{parameterLabel(d)}</span><SpikePicker value={String(value ?? '')} disabled={disabled || fraction && !override} {lab} {knownVersions} onchange={v => set(key, v)} />
     {:else if d.type === 'multi_choice'}

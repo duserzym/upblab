@@ -16,7 +16,7 @@
   const eligible = $derived(labs.filter(l => l.my_role || identity.account?.is_superuser));
   const completed = $derived(timsUpload.rows.filter(r => r.state === 'stored' || r.state === 'duplicate already stored').length);
   const failed = $derived(timsUpload.rows.filter(r => r.state === 'failed').length);
-  const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `${completed}/${timsUpload.rows.length} stored${failed ? ` · ${failed} failed` : timsUpload.busy ? ' · uploading' : ''}` : ''));
+  const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `${completed}/${timsUpload.rows.length} stored${failed ? `; ${failed} failed` : timsUpload.busy ? '; uploading' : ''}` : 'Choose files or a folder'));
   const detail = 'Original bytes are hashed and stored unchanged. Uploads need a connection. Keep originals; retry here or reselect after reopening to resume.';
   $effect(() => { void source; untrack(() => { timsUpload.syncIdentity(); labs=[]; labNames={}; lab=''; cursor=null; error=''; authError=false; busy=false; showQueue=false; }); });
   let loaded = '';
@@ -63,13 +63,13 @@
   $effect(() => { if(!active)return; const handler=(e:Event)=>{void native((e as CustomEvent<string[]>).detail);}; window.addEventListener('tims-upload-paths',handler); return()=>window.removeEventListener('tims-upload-paths',handler); });
 </script>
 <section class="glass panel home-upload-card" data-native-upload="tims" aria-label="TIMS uploads" aria-describedby="tims-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={drop}>
-  <header class="upload-heading"><Icon kind="session" /><h2>TIMS</h2>
+  <header class="upload-heading"><Icon kind="tims" /><h2>TIMS</h2>
     {#if eligible.length>1 || cursor}<select aria-label="TIMS upload lab" title="Destination lab" bind:value={lab} disabled={busy||timsUpload.busy}><option value="">Choose lab</option>{#each eligible as l}<option value={l.id}>{l.name||l.handle||l.id}</option>{/each}</select>{/if}
   </header>
   <p id="tims-upload-description" class="upload-description" title={detail}>Raw runs, workbooks and folders</p>
   <div class="upload-buttons">
-    <button class="btn action-tile" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} title={oversight.viewAs ? READ_ONLY_REASON : detail} onclick={choose}><Icon kind="session" /><strong>Upload TIMS files…</strong></button>
-    <button class="btn small" aria-label="Choose TIMS folder…" title="Choose TIMS folder…" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} onclick={()=>void chooseFolder()}>Folder…</button>
+    <button class="btn action-tile" aria-label="Upload TIMS files…" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} title={oversight.viewAs ? READ_ONLY_REASON : detail} onclick={choose}><Icon kind="tims" /><strong>Upload files…</strong></button>
+    <button class="btn small" aria-label="Choose TIMS folder…" title="Choose TIMS folder…" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} onclick={()=>void chooseFolder()}>Upload folder…</button>
   </div>
   <div class="upload-status" class:warning={!!error||failed>0} role="status" aria-label="TIMS upload status" data-testid="tims-upload-status">
     <span title={status}>{status}</span>
@@ -82,5 +82,5 @@
   <input type="file" multiple webkitdirectory hidden bind:this={folder} aria-label="TIMS folder" onchange={()=>chosen(folder)} />
 </section>
 <style>
-  select { margin-left:auto; max-width:60%; height:16px; padding:0 2px; font-size:11px; line-height:14px; }
+  select { margin-left:auto; max-width:60%; height:var(--control-height); padding:0 2px; font-size:var(--font-label); line-height:20px; }
 </style>

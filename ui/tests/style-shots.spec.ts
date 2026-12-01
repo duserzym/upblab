@@ -74,7 +74,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.skip(browserName !== 'chromium', 'Style pictures use Chromium only');
     await start(page, 'tims', theme);
     await page.getByRole('region', { name: 'Batch list', exact: true })
-      .getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+      .getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
     await expect(page.getByTestId('tims-capsule')).toHaveCount(15);
     await page.getByTestId('tims-capsule').first().click();
     const inspector = page.getByRole('region', { name: 'Capsule details', exact: true });

@@ -216,14 +216,14 @@
             <span>{spot.label}</span><small style:color={badgeColor(spot)} title="Preferred date ± 2σ (Ma)">{dateLabel(spot)}</small>
           </button>
         {:else if 'grain' in layer && layer.grain}
-          <button class="name" title="Click to isolate · Ctrl/Cmd-click to toggle · Shift-click for a range"
+          <button class="name" title="Click to isolate; Ctrl/Cmd-click to toggle; Shift-click for a range"
             onclick={e => ongrain(layer.key, full.rows, e, grainOrder)} ondblclick={() => void review.focusGrain(full.rows)}>{layer.name}</button>
         {:else}
           <button class="name" title={layer.name} onclick={e => { ongroup(level === 1 ? layer.key : undefined, e); expanded[layer.key] = !open; }}>{layer.name}</button>
           <small class="count">{layer.rows.length}</small>
         {/if}
         <span class="plucked-badges">{#each fractionBadges(layer, review.fractionIndex) as match (match.fraction.id)}
-          <small class="plucked-badge" title={`${statusWords(match.fraction.status)}${match.source.is_fragment ? ` · fragment: ${match.source.fragment_note}` : ''}`}>{match.fraction.name} · {match.fraction.capsule_label ?? 'No capsule'}{match.source.is_fragment ? ' ◇' : ''}</small>
+          <small class="plucked-badge" title={`${statusWords(match.fraction.status)}${match.source.is_fragment ? `; fragment: ${match.source.fragment_note}` : ''}`}>{match.fraction.name}; {match.fraction.capsule_label ?? 'No capsule'}{match.source.is_fragment ? ' ◇' : ''}</small>
         {/each}</span>
         {#if (siblings(parent)?.length ?? 0) > 1}
           <button type="button" class="icon handle" draggable="true" aria-label={`Reorder ${layer.name}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
@@ -247,22 +247,22 @@
 
 <style>
   .plucked-badges {display:flex;flex-wrap:wrap;max-width:45%;min-width:0;gap:2px;}
-  .plucked-badge {font-size:0.63rem;color:var(--accent);background:var(--accent-soft);border-radius:var(--radius-sm);padding:1px 3px;max-width:100%;overflow-wrap:anywhere;flex-shrink:1;min-width:0;}
+  .plucked-badge {font-size:var(--font-label);color:var(--accent);background:var(--accent-soft);border-radius:var(--radius-sm);padding:1px 3px;max-width:100%;overflow-wrap:anywhere;flex-shrink:1;min-width:0;}
   .layer-tree {min-height:0;overflow:auto;}
   .children {margin-left:8px;border-left:1px solid var(--hairline);padding-left:2px;}
-  .layer-row {display:flex;align-items:center;min-width:0;gap:2px;position:relative;min-height:24px;box-shadow:inset 0 -1px var(--hairline);}
+  .layer-row {display:flex;align-items:center;min-width:0;gap:2px;position:relative;min-height:var(--control-compact);box-shadow:inset 0 -1px var(--hairline);}
   .layer-row:hover {background:var(--row-hover);}
   .root {font-weight:600;margin:2px 0;color:var(--text-muted);}
-  .icon,.name,.spot {border:0;color:var(--text);background:transparent;font:inherit;font-size:0.72rem;cursor:pointer;border-radius:var(--radius-sm);}
-  .icon {flex:none;padding:2px;width:17px;min-height:21px;color:var(--text-muted);}
+  .icon,.name,.spot {min-height:var(--control-compact);border:0;color:var(--text);background:transparent;font:inherit;font-size:var(--font-label);cursor:pointer;border-radius:var(--radius-sm);}
+  .icon {display:grid;place-items:center;flex:none;padding:2px;width:var(--control-compact);height:var(--control-compact);min-height:var(--control-compact);color:var(--text-muted);}
   .icon:hover,.name:hover {color:var(--accent);}
-  .disclosure,.handle {display:grid;place-items:center;width:24px;height:24px;min-height:24px;line-height:1;}
+  .disclosure,.handle {line-height:1;}
   .disclosure {color:var(--text);}
   .disclosure[aria-expanded=true] svg {transform:rotate(90deg);}
-  .visibility span {display:grid;place-items:center;width:13px;height:13px;border:1px solid var(--text-faint);border-radius:3px;font-size:0.62rem;line-height:1;}
+  .visibility span {display:grid;place-items:center;width:13px;height:13px;border:1px solid var(--text-faint);border-radius:3px;font-size:var(--font-label);line-height:1;}
   .visibility[aria-checked=true] span,.visibility[aria-checked=mixed] span {color:var(--accent);border-color:var(--accent);background:var(--accent-soft);}
   .name {min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 1px;}
-  .count {color:var(--text-muted);font-size:0.63rem;}
+  .count {color:var(--text-muted);font-size:var(--font-label);}
   .handle {cursor:grab;opacity:0.55;}
   .handle:hover,.handle:focus-visible {opacity:1;}
   .drop-before {box-shadow:inset 0 2px var(--accent);}
@@ -271,7 +271,7 @@
   .spot {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:1px 4px;flex:1;
     padding:3px 2px;border:1px solid transparent;text-align:left;}
   .spot span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .spot small {flex:none;font-size:0.64rem;white-space:nowrap;}
+  .spot small {flex:none;font-size:var(--font-label);white-space:nowrap;}
   .spot:global(.selected) {background:var(--accent-soft);border-color:var(--accent);}
-  .spot:global(.hovered) {outline:1px solid var(--accent);outline-offset:-1px;}
+  .spot:global(.hovered) {outline:2px solid var(--focus);outline-offset:-1px;}
 </style>

@@ -20,10 +20,10 @@
   {/if}
 </span>
 <style>
-  .meta { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: 26px; gap: 4px; padding: 2px 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text-muted); background: var(--glass); font-size: 12px; }
+  .meta { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: var(--control-compact); gap: 4px; padding: 2px 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); color: var(--text-muted); background: var(--glass); font-size:var(--font-label); }
   .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button { display: inline-flex; flex: none; border: 0; background: transparent; color: var(--text-muted); padding: 0; border-radius: 50%; cursor: pointer; }
+  button { width:var(--control-compact); height:var(--control-compact); align-items:center; justify-content:center; display: inline-flex; flex: none; border: 0; background: transparent; color: var(--text-muted); padding: 0; border-radius: 50%; cursor: pointer; }
   button:active { background-image: linear-gradient(var(--press), var(--press)); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   .tooltip { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; width: 260px; max-width: calc(100vw - 32px); padding: 6px 8px; white-space: normal; overflow-wrap: anywhere; color: var(--text); background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); box-shadow: var(--glass-shadow); }
 </style>

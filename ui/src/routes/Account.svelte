@@ -25,7 +25,7 @@
 
 <section class="view scroll">
   <div class="page stack account-page">
-    <header class="row page-heading">
+    <header class="row page-heading" data-design-header="account">
       <h1>Your account</h1>
       <span class="spacer"></span>
       <button class="btn" onclick={() => shell.show(settings.lastTab as TabId)}>Back to workspace</button>
@@ -62,10 +62,10 @@
       <section class="glass panel stack" aria-labelledby="session-access-title">
         <div class="row section-heading">
           <h2 id="session-access-title">Session access and sharing</h2>
-          {#if canList}<span class="muted small">{owned} owned · {rows.length} shown</span>{/if}
+          {#if canList}<span class="muted small">Owned: {owned}. Shown: {rows.length}.</span>{/if}
           <span class="spacer"></span>
           {#if canList && overview.sessions.length < overview.totalSessions}
-            <button class="btn small" disabled={overview.refreshing} onclick={() => void overview.loadRest('sessions')}>Showing {overview.sessions.length} of {overview.totalSessions} · Load the rest</button>
+            <button class="btn small" disabled={overview.refreshing} onclick={() => void overview.loadRest('sessions')}>Showing {overview.sessions.length} of {overview.totalSessions}; Load the rest</button>
           {/if}
           <button class="btn small" disabled={overview.refreshing} onclick={() => void overview.load({ force: true })}>Refresh access</button>
         </div>

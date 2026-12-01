@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { referenceBand } from '../../lib/chart-colors';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { getContext, type Snippet } from 'svelte';
@@ -37,7 +38,7 @@
   const bandOwner = $derived(viewerScope(viewer));
   const storedBand = $derived(viewerRead(viewer));
   $effect(() => { void bandOwner; const value = storedBand; untrack(() => decayBand = value === 'true'); });
-  const background = $derived(decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color:'#009E73'}] : []; } : undefined);
+  const background = $derived(decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color:referenceBand}] : []; } : undefined);
   let boxed = $state.raw(new Set<string>());
   let more = $state(false);
   let moreControls = $state<HTMLDivElement>();
@@ -111,7 +112,7 @@
     <IconButton size="small" icon="close" label="Clear box" onclick={() => boxed = new Set()} />
   {/if}
   {#if hidden.size}<button class="btn plot-control" onclick={onrestore}>Show hidden ({hidden.size})</button>{/if}
-  <span class="faint small" aria-live="polite">{shown.length}/{allMarks.length} plotted{outside ? ` · ${outside} outside view` : ''}</span>
+  <span class="faint small" aria-live="polite">{shown.length}/{allMarks.length} plotted{outside ? `; ${outside} outside view` : ''}</span>
 
   {#if compact && clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
 {/snippet}
@@ -135,9 +136,9 @@
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
 <div class="decay-basis" title={decayBand ? readableBasis() : ''} data-testid="decay-basis">{decayBand ? readableBasis() : ' '}</div>
 <style>
-  .band-option{font-size:11px;display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
-  .decay-basis{height:16px;flex:none;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);}
-  .plot-control { border-radius: var(--radius-sm); font-size: 12px; padding: 3px 7px; transition: none; }
+  .band-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
+  .decay-basis{height:16px;flex:none;font-size:var(--font-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);}
+  .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
   .controls {gap:5px;align-items:center;flex:none;min-width:0;}

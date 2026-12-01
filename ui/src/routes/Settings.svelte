@@ -119,7 +119,7 @@
 
 <section class="view scroll" class:hidden={!active}>
   <div class="page stack narrow">
-    <h1>Settings</h1>
+    <header data-design-header="settings"><h1>Settings</h1></header>
 
     {#if isDesktop}
       <form class="glass panel stack" onsubmit={saveConnection}>
@@ -158,12 +158,12 @@
               <dt>State</dt>
               <dd>
                 <span class="dot" style="background: {status.phase === 'ready' ? 'var(--ok)' : status.phase === 'failed' ? 'var(--danger)' : 'var(--text-faint)'}"></span>
-                {status.phase === 'ready' ? 'running' : status.phase}{status.phase === 'starting' && status.step ? ` · ${status.step}` : ''}
+                {status.phase === 'ready' ? 'running' : status.phase}{status.phase === 'starting' && status.step ? `; ${status.step}` : ''}
               </dd>
               <dt>PostgreSQL</dt>
-              <dd>{status.postgres.running ? `127.0.0.1:${status.postgres.port}` : 'stopped'}{status.postgres.source ? ` · ${status.postgres.source}` : ''}</dd>
+              <dd>{status.postgres.running ? `127.0.0.1:${status.postgres.port}` : 'stopped'}{status.postgres.source ? `; ${status.postgres.source}` : ''}</dd>
               <dt>Service</dt>
-              <dd>{status.url ?? (status.service.running ? `127.0.0.1:${status.service.port}` : 'stopped')}{status.service.source ? ` · ${status.service.source === 'dev' ? status.service.path : `bundle ${status.service.version}`}` : ''}</dd>
+              <dd>{status.url ?? (status.service.running ? `127.0.0.1:${status.service.port}` : 'stopped')}{status.service.source ? `; ${status.service.source === 'dev' ? status.service.path : `bundle ${status.service.version}`}` : ''}</dd>
               {#if status.error}<dt>Error</dt><dd class="error">{status.error}</dd>{/if}
             </dl>
           {/if}
@@ -279,5 +279,5 @@
   .narrow { max-width: 760px; }
   .ok { color: var(--ok); }
   table.data tbody tr { cursor: default; }
-  .logs h4 { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+  .logs h4 { margin: 0; font-size:var(--font-label); color: var(--text-muted); }
 </style>

@@ -25,7 +25,7 @@
       <label>Status <select value={String(current('status'))} disabled={disabled} onchange={e => set('status', e.currentTarget.value)}><option value="" disabled>{hint('status') || 'Choose status'}</option>{#each ['picked','transferred','abraded','spiked','dissolved','columns','loaded','measured','lost','dissolved_in_ca'] as status}<option value={status}>{statusWords(status)}</option>{/each}</select></label>
       <label>Fraction notes <textarea rows="3" value={String(current('notes'))} placeholder={hint('notes')} disabled={disabled} oninput={e => set('notes', e.currentTarget.value)}></textarea></label>
     {:else if target === 'spike'}
-      <p class="small muted">{hint('spike_version_id') || 'Spike solution and registered version'} · weights remain per capsule.</p>
+      <p class="small muted">{hint('spike_version_id') || 'Spike solution and registered version'}; weights remain per capsule.</p>
       <SpikePicker value={String(current('spike_version_id'))} lab={batch.lab_id} knownVersions={batch.spike_versions} disabled={disabled} onchange={(id, detail) => { set('spike_version_id', id); onversion(id, `${detail.solution_name} ${detail.version}`); }} />
       <label>Weighed at (UTC) {#if hint('weighed_at')}<span class="small muted">Mixed</span>{/if}<input type="datetime-local" value={String(current('weighed_at')).slice(0,19)} disabled={disabled} oninput={e => set('weighed_at', e.currentTarget.value ? new Date(e.currentTarget.value + 'Z').toISOString() : null)} /></label>
       <label>Weighed by <input value={String(current('weighed_by_name'))} placeholder={hint('weighed_by_name')} disabled={disabled} oninput={e => { set('weighed_by_name', e.currentTarget.value); set('weighed_by_id', null); }} /></label>

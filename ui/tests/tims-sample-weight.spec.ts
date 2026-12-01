@@ -10,13 +10,13 @@ async function start(page:Page,completed=false,options:Partial<FakeOptions>={}){
  await page.route('**/modules/manifest.json',route=>route.fulfill({json:{modules:[]}}));
  await page.addInitScript(installFakeTauri,{signedIn:true,...options,store:{mode:'server',serverUrl:'http://localhost:8000',lastTab:'tims'},fixtures:{...fixtures,[`/v1/tims/batches/${batch.id}`]:record,...options.fixtures}});
  await page.goto('./');
- await page.getByRole('region',{name:'Batch list',exact:true}).getByRole('button',{name:'Krogh · 2026-11-06',exact:true}).click();
+ await page.getByRole('region',{name:'Batch list',exact:true}).getByRole('button',{name:'Krogh; 2026-11-06',exact:true}).click();
 }
 async function selectTwo(page:Page){await page.getByTestId('tims-capsule').nth(0).click();await page.getByTestId('tims-capsule').nth(1).click({modifiers:['ControlOrMeta']});await expect(editor(page)).toBeVisible();}
 
 test('completed fraction permits exact weight edits while chemistry stays locked',async({page},info)=>{
   await start(page,true);
-  await page.getByRole('button',{name:/^K1 z1(?: · |$)/}).click();
+  await page.getByRole('button',{name:/^K1 z1(?:; |$)/}).click();
   await expect(page.getByRole('button',{name:'Browse GrainAtlas',exact:true})).toBeDisabled();
   await page.getByText('Fraction status and notes',{exact:true}).click();
   await expect(page.getByLabel('Status',{exact:true})).toBeDisabled();
@@ -62,7 +62,7 @@ test('equivalent padded and canonical group weights are not mixed and cannot que
 
 test('completed-batch refusal stops the weight outbox and explains atomic rejection',async({page},info)=>{
  await start(page,true,{apiReplies:{[`PATCH /v1/fractions/${batch.fractions[0].id}`]:{status:409,body:{code:'batch_completed',detail:'Mixed chemistry and weight fields refused.'}}}});
- await page.getByRole('button',{name:/^K1 z1(?: · |$)/}).click();
+ await page.getByRole('button',{name:/^K1 z1(?:; |$)/}).click();
  const weights=page.getByRole('region',{name:'Fraction sample weight'});
  await weights.getByLabel('Sample weight (mg)',{exact:true}).fill('0.000001');
  await weights.getByRole('button',{name:'Save sample weight',exact:true}).click();

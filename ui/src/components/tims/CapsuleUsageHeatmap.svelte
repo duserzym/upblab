@@ -20,14 +20,14 @@
   const picked = $derived(pinned ? days?.get(pinned) : undefined);
   const tabDate = $derived(roving || [...(days?.keys() ?? [])].sort().at(-1) || end);
   const practicalSummary = (date: string) => days?.get(date)?.events.slice(0, 3)
-    .map(item => item.legacy ? 'Batch start' : item.label).join(' · ') ?? '';
+    .map(item => item.legacy ? 'Batch start' : item.label).join('; ') ?? '';
   function summary(date: string) {
     const day = days?.get(date);
     if (!day) return loaded && !partial ? 'No recorded activity' : 'No activity in loaded records';
     const steps = day.events.filter(item => !item.legacy);
     const starts = day.events.length - steps.length;
-    return [steps.length ? `${day.recorded} capsule-step records · ${steps.length} step ${steps.length === 1 ? 'entry' : 'entries'}` : '',
-      starts ? `${starts} batch ${starts === 1 ? 'start' : 'starts'} only` : ''].filter(Boolean).join(' · ');
+    return [steps.length ? `${day.recorded} capsule-step records; ${steps.length} step ${steps.length === 1 ? 'entry' : 'entries'}` : '',
+      starts ? `${starts} batch ${starts === 1 ? 'start' : 'starts'} only` : ''].filter(Boolean).join('; ');
   }
   async function focusDate(date: string) {
     roving = date;
@@ -68,7 +68,7 @@
       {#each dates as date (date)}
         {#if date <= end}
           <button type="button" class="day" class:current={date === end} data-day={date} data-level={usageLevel(days?.get(date))}
-            aria-label={`${displayDate(date)}: ${summary(date)}${practicalSummary(date) ? ` · ${practicalSummary(date)}` : ''}`} aria-pressed={pinned === date}
+            aria-label={`${displayDate(date)}: ${summary(date)}${practicalSummary(date) ? `; ${practicalSummary(date)}` : ''}`} aria-pressed={pinned === date}
             tabindex={tabDate === date ? 0 : -1} onpointerenter={() => hovered = date} onpointerleave={() => hovered = ''}
             onfocus={() => { focused = date; roving = date; }} onblur={() => focused = ''}
             onkeydown={event => handleKey(event, date)} onclick={() => { onpick(pinned === date ? '' : date); detailLimit = 20; }}></button>
@@ -82,7 +82,7 @@
         <strong>{displayDate(preview)}</strong>
         <span>{summary(preview)}</span>
         {#if days?.get(preview)}
-          <span>{practicalSummary(preview)}{(days.get(preview)?.events.length ?? 0) > 3 ? ' · …' : ''}</span>
+          <span>{practicalSummary(preview)}{(days.get(preview)?.events.length ?? 0) > 3 ? '; …' : ''}</span>
         {/if}
       </div>
     {/if}
@@ -96,8 +96,8 @@
           {#each picked.events.slice(0, detailLimit) as item (item.key)}
             <li><button class="btn small event-link" onclick={() => void shell.openTimsBatch(item.batch.id, item.step_id || null)}>
               <strong>{item.legacy ? 'Batch start' : item.label}</strong>
-              {#if !item.legacy}<span>{item.step_name} · {item.method_code}</span>{/if}
-              <span>{item.batch.samples?.map(sample => sample.name).join(', ') || `Batch started ${item.batch.started_on}`}{item.legacy ? '' : ` · ${item.capsule_count} capsules`}</span>
+              {#if !item.legacy}<span>{item.step_name}; {item.method_code}</span>{/if}
+              <span>{item.batch.samples?.map(sample => sample.name).join(', ') || `Batch started ${item.batch.started_on}`}{item.legacy ? '' : `; ${item.capsule_count} capsules`}</span>
             </button></li>
           {/each}
         </ul>
@@ -114,10 +114,10 @@
      dimensions together; short ranges never stretch their cells. */
   .heatmap { grid-column: 2; width: min(100%, calc(31px + var(--weeks) * 13px - 2px)); display: grid; position: relative; grid-template-columns: 25px minmax(0, 1fr); column-gap: 6px; row-gap: 3px; }
   .columns { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 2px; }
-  .months { grid-column: 2; height: 14px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .months { grid-column: 2; height: 14px; font-size:var(--font-label); color: var(--text-muted); white-space: nowrap; }
   .months span:nth-last-child(1) { justify-self: end; }
   .weekdays { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); contain: size; gap: 2px; color: var(--text-muted); }
-  .weekdays span { font-size: 9px; line-height: 1; align-self: center; }
+  .weekdays span { font-size:var(--font-label); line-height: 1; align-self: center; }
   .days { grid-auto-flow: column; grid-template-rows: repeat(7, auto); align-self: start; }
   .day, .spacer { width: 100%; aspect-ratio: 1; min-width: 0; }
   .day { display: block; padding: 0; border: 1px solid transparent; border-radius: 2px; background: var(--plot-grid); cursor: pointer; }
@@ -128,8 +128,8 @@
   .day[data-level="legacy"] { background: repeating-linear-gradient(135deg, var(--set-2) 0 1px, var(--plot-grid) 1px 3px); }
   .pending .day { opacity: .55; }
   .day.current { border-color: var(--hairline); }
-  .day:hover, .day:focus-visible, .day[aria-pressed="true"] { outline: 1px solid var(--text); outline-offset: 1px; z-index: 1; }
-  .hint { position: absolute; z-index: 4; pointer-events: none; bottom: calc(100% + 4px); left: clamp(0%, calc(var(--anchor) - 100px), max(0%, 100% - 215px)); display: grid; gap: 3px; width: max-content; max-width: min(215px, 100%); padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--plot-bg); color: var(--text); box-shadow: var(--glass-shadow); font-size: 11px; overflow-wrap: anywhere; }
+  .day:hover, .day:focus-visible, .day[aria-pressed="true"] { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 1; }
+  .hint { position: absolute; z-index: 4; pointer-events: none; bottom: calc(100% + 4px); left: clamp(0%, calc(var(--anchor) - 100px), max(0%, 100% - 215px)); display: grid; gap: 3px; width: max-content; max-width: min(215px, 100%); padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--plot-bg); color: var(--text); box-shadow: var(--glass-shadow); font-size:var(--font-label); overflow-wrap: anywhere; }
   .hint span { color: var(--text-muted); }
   .day-detail { grid-column: 1 / -1; min-width: 0; padding: 8px 0 2px; border-top: 1px solid var(--hairline); gap: 6px; }
   .detail-title { justify-content: space-between; flex-wrap: wrap; }

@@ -10,8 +10,8 @@ it('leaves missing mass explicit and estimated by default, with independently ed
   expect(sampleWeightPatch('',true,true,false)).toEqual({sample_weight_mg:null});
   expect(sampleWeightPatch('invalid but untouched',false,false,true)).toEqual({sample_weight_estimated:false});
   expect(sampleWeightLabel({sample_weight_mg:null,sample_weight_estimated:false})).toBe('Not recorded');
-  expect(sampleWeightLabel({sample_weight_mg:'0.010000'})).toBe('0.01 mg · estimated');
-  expect(sampleWeightLabel({sample_weight_mg:'0.000001',sample_weight_estimated:false})).toBe('0.000001 mg · measured');
+  expect(sampleWeightLabel({sample_weight_mg:'0.010000'})).toBe('0.01 mg; estimated');
+  expect(sampleWeightLabel({sample_weight_mg:'0.000001',sample_weight_estimated:false})).toBe('0.000001 mg; measured');
 });
 it('compares equivalent stored and audit spellings without mixed groups or no-op writes',()=>{
   const fractions=[{sample_weight_mg:'0.010000',sample_weight_estimated:true},{sample_weight_mg:'0.01'}];

@@ -36,20 +36,20 @@
       <article class="panel stack small">
         <GrainImage source={{ ...match.source, mount_id: match.source.mount_id ?? spot?.mountId ?? null }} size={120} loadGeometry ongeometry={value => { if (sourceMount && geometry[sourceMount] !== value) geometry = { ...geometry, [sourceMount]: value }; }} enabled={!!stored || !original.batch_id || !!review.batchErrors[original.batch_id]} />
         {#if spotNames.length}<p><strong>{spotNames.join(', ')}</strong></p>{/if}
-        {#if names.mount !== 'Not recorded' || names.grain !== 'Not recorded'}<p>{names.mount} · grain {names.grain}</p>{/if}
-        <p><strong>{fraction.name}</strong> · {capsuleLabel(fraction)} · {batch?.capsule_set.name ?? fraction.capsule_set_name ?? 'No capsule set'}</p>
-        <p class:warning={fraction.status === 'dissolved_in_ca'}>{statusWords(fraction.status)} · {fraction.sample.name} · {mineralWords(fraction.mineral)}</p>
+        {#if names.mount !== 'Not recorded' || names.grain !== 'Not recorded'}<p>{names.mount}; grain {names.grain}</p>{/if}
+        <p><strong>{fraction.name}</strong>; {capsuleLabel(fraction)}; {batch?.capsule_set.name ?? fraction.capsule_set_name ?? 'No capsule set'}</p>
+        <p class:warning={fraction.status === 'dissolved_in_ca'}>Status: {statusWords(fraction.status)}; Sample: {fraction.sample.name}; Mineral: {mineralWords(fraction.mineral)}</p>
         {#if match.fromGrain}<p class="muted">from this grain</p>{/if}
-        {#if match.source.is_fragment}<p>Fragment · {match.source.fragment_note}</p>{/if}
+        {#if match.source.is_fragment}<p>Fragment; {match.source.fragment_note}</p>{/if}
         {#if match.source.note}<p>{match.source.note}</p>{/if}
-        {#if timsRights.recordReason(`fraction:${fraction.id}`) || fraction.batch_id && timsRights.recordReason(`batch:${fraction.batch_id}`)}<p class="muted">Read-only · {timsRights.recordReason(`fraction:${fraction.id}`) || timsRights.recordReason(`batch:${fraction.batch_id}`)}</p>{/if}
+        {#if timsRights.recordReason(`fraction:${fraction.id}`) || fraction.batch_id && timsRights.recordReason(`batch:${fraction.batch_id}`)}<p class="muted">Read-only; {timsRights.recordReason(`fraction:${fraction.id}`) || timsRights.recordReason(`batch:${fraction.batch_id}`)}</p>{/if}
         {#if fraction.notes}<p>{fraction.notes}</p>{/if}
-        {#if pending.length}<p class="muted">Saved here, not sent yet · {pending.flatMap(e => Object.keys(e.body as object)).join(', ')}</p>{/if}
+        {#if pending.length}<p class="muted">Saved here, not sent yet; {pending.flatMap(e => Object.keys(e.body as object)).join(', ')}</p>{/if}
         {#if batch}
-          <p>Batch {batch.started_on} · <OperatorName {batch} /></p>
+          <p>Batch {batch.started_on}; <OperatorName {batch} /></p>
           <ol class="stack">
             {#each fractionChemistry(batch, fraction) as step (step.id)}
-              <li><strong>{step.name}</strong>{step.skipped ? ' · skipped' : ''}{step.performedOn ? ` · ${step.performedOn}` : ''}
+              <li><strong>{step.name}</strong>{step.skipped ? '; skipped' : ''}{step.performedOn ? `; ${step.performedOn}` : ''}
                 {#each step.values as value}<p>{value}</p>{/each}
                 {#if step.spike}<p>{step.spike}</p>{/if}
                 {#if step.outcome}<p class:warning={step.outcome === 'dissolved during CA'}>{step.outcome}</p>{/if}
@@ -70,8 +70,8 @@
   </section>
 {/if}
 <style>
-  .tims {min-width:0;gap:4px;overflow-wrap:anywhere;} h3 {font-size:0.65rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin:0;}
-  .small {font-size:0.78rem;line-height:1.3;} p {margin:0;} .panel {min-width:0;padding:6px;gap:3px;}
+  .tims {min-width:0;gap:4px;overflow-wrap:anywhere;} h3 {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);margin:0;}
+  .small {font-size:var(--font-label);line-height:1.3;} p {margin:0;} .panel {min-width:0;padding:6px;gap:3px;}
   ol {padding-left:18px;margin:0;gap:4px;} li {min-width:0;} .actions {flex-wrap:wrap;gap:4px;}
-  .btn {font-size:0.73rem;padding:3px 8px;white-space:normal;text-align:left;} .warning {color:var(--warning);font-weight:600;}
+  .btn {font-size:var(--font-label);padding:3px 8px;white-space:normal;text-align:left;} .warning {color:var(--warning);font-weight:600;}
 </style>

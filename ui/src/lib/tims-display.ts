@@ -28,10 +28,10 @@ export function fractionChemistry(batch: BatchDetail, fraction: FractionOut) {
     if (!session?.bottles.length && session?.before) values.push(`Session bottle begin: ${session.before} g`);
     if (!session?.bottles.length && session?.after) values.push(`Session bottle end: ${session.after} g`);
     const capsule = readCapsuleNotes(column ? readColumnNotes(record?.outcome_note ?? '').notes : record?.outcome_note ?? '');
-    return { id: step.id, name: parent === step.id ? step.method_name : `${step.method_name} · additional entry`, values, skipped: record?.skipped ?? false,
+    return { id: step.id, name: parent === step.id ? step.method_name : `${step.method_name}; additional entry`, values, skipped: record?.skipped ?? false,
       outcome: record?.outcome ? statusWords(record.outcome) : '', outcomeNote: capsule.notes,
       note: column ? readColumnNotes(step.notes).notes : session?.notes ?? step.notes, performedOn: capsule.date || (root ?? step).performed_on,
-      spike: version ? `${version.solution_name} · ${version.subfraction_name} · ${version.version} · ${version.is_current ? 'current' : statusWords(version.status)}` : bottle ? bottle.label
+      spike: version ? `${version.solution_name}; ${version.subfraction_name}; ${version.version}; ${version.is_current ? 'current' : statusWords(version.status)}` : bottle ? bottle.label
         : versionId ? 'Spike version details unavailable in this batch reply' : '',
     };
   });
@@ -39,10 +39,10 @@ export function fractionChemistry(batch: BatchDetail, fraction: FractionOut) {
 
 export function spikeVersionName(id: string, solutions: import('./tims-api').SpikeSolution[], detail?: import('./tims-api').VersionOut | null): string {
   if (!id) return '';
-  if (detail?.id === id) return `${detail.solution_name} · ${detail.subfraction_name} · ${detail.version} (${detail.status})`;
+  if (detail?.id === id) return `${detail.solution_name}; ${detail.subfraction_name}; ${detail.version} (${detail.status})`;
   for (const solution of solutions) for (const sub of solution.subfractions) {
     const version = sub.versions.find(v => v.id === id);
-    if (version) return `${solution.name} · ${sub.name} · ${version.version} (${version.status})`;
+    if (version) return `${solution.name}; ${sub.name}; ${version.version} (${version.status})`;
   }
   return '';
 }
@@ -67,19 +67,19 @@ export function resolvedReferences(resolved: Record<string, unknown>): string {
   }
   if (text(resolved.capsule_label)) refs.push(`Capsule ${text(resolved.capsule_label)}`);
   if (text(resolved.fraction_name)) refs.push(`Fraction ${text(resolved.fraction_name)}`);
-  return refs.filter(Boolean).join(' · ') || 'No named references supplied';
+  return refs.filter(Boolean).join('; ') || 'No named references supplied';
 }
 export function pickNoteResult(line: Pick<import('./tims-api').PickNoteLine, 'status' | 'kind' | 'code'>): string {
   const parts = [...new Set([line.status, line.kind].map(statusWords))];
   const code = statusWords(line.code), words = new Set(parts.flatMap(part => part.split(' ')));
   if (code && code.split(' ').some(word => !words.has(word))) parts.push(code);
-  return parts.join(' · ');
+  return parts.join('; ');
 }
 export function planBatchName(batch: import('./tims-api').PickNotePlan['batches'][number], sets: import('./tims-api').CapsuleOut[], plan?: import('./tims-api').PickNotePlan, includeCode = true): string {
   const set = sets.find(s => s.id === batch.set_id);
   const resolved = plan?.lines.map(l => object(l.resolved.set ?? l.resolved.capsule_set)).find(s => s.id === batch.set_id);
   const name = set ? set.name + (includeCode ? ` (${set.code})` : '') : named(resolved) || 'Capsule set name unavailable';
-  return `${name} · ${batch.started_on}`;
+  return `${name}; ${batch.started_on}`;
 }
 export function planRecipeName(recipe: Record<string, unknown> | null, recipes: import('./tims-api').RecipeOut[]): string {
   return recipe ? text(recipe.name) || recipes.find(r => r.id === recipe.id)?.name || 'Recipe name unavailable' : 'No recipe';

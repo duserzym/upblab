@@ -41,8 +41,8 @@
   .log { transition: none; } .log:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .log { border-radius: var(--radius-sm); } .log[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
   .card {display:flex;flex-direction:column;min-width:0;min-height:0;gap:6px;padding:8px;background:var(--plot-bg);border-radius:var(--radius-sm);overflow:hidden;}
-  .editing {outline:2px solid var(--accent);outline-offset:-2px;}
-  header {display:flex;align-items:center;gap:4px;min-width:0;} h3 {font-size:0.78rem;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
-  .axes {display:flex;flex-direction:column;gap:4px;min-width:0;} .axis {display:flex;min-width:0;gap:4px;}.axis-button {min-width:0;flex:1;justify-content:flex-start;border:0;border-radius:var(--radius-sm);background:var(--glass);padding:2px 6px;font-size:0.7rem;}.axis-button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.log {padding:1px 5px;font-size:0.65rem;}.log:disabled {opacity:0.65;}
-  .empty {display:flex;flex:1;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:0.82rem;}.empty p {margin:0;}.citation {margin:0;font-size:0.65rem;}
+  .editing {outline:2px solid var(--focus);outline-offset:-2px;}
+  header {display:flex;align-items:center;gap:4px;min-width:0;} h3 {font-size:var(--font-label);flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .axes {display:flex;flex-direction:column;gap:4px;min-width:0;} .axis {display:flex;min-width:0;gap:4px;}.axis-button {min-width:0;flex:1;justify-content:flex-start;border:0;border-radius:var(--radius-sm);background:var(--glass);padding:2px 6px;font-size:var(--font-label);}.axis-button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.log {padding:1px 5px;font-size:var(--font-label);}.log:disabled {opacity:0.65;}
+  .empty {display:flex;flex:1;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:var(--font-label);}.empty p {margin:0;}.citation {margin:0;font-size:var(--font-label);}
 </style>

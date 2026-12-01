@@ -13,7 +13,7 @@ it('uses separate weight permission, while equivalent historical spellings displ
   expect(html).not.toContain('mixed weights');expect(html).toContain('Save selected sample weights');
   expect(html).toMatch(/input type="text"[^>]*placeholder="Not recorded"/);
   const readonly=render(SampleWeight,{props:{fractions,editable:false}}).body;
-  expect(readonly).toContain('0.01 mg · estimated');expect(readonly).toMatch(/input type="text"[^>]*disabled/);expect(readonly).not.toContain('Save sample weight');
+  expect(readonly).toContain('0.01 mg; estimated');expect(readonly).toMatch(/input type="text"[^>]*disabled/);expect(readonly).not.toContain('Save sample weight');
 });
 it('explains a stopped completed-batch refusal and provides explicit discard instead of claiming server success',()=>{
   outbox.entries=[{id:'invented',objectKey:`fraction:${batch.fractions[0].id}`,stopped:true,lastStatus:409,errorCode:'batch_completed',lastError:'Server returned 409'} as typeof outbox.entries[number]];

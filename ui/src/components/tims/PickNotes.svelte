@@ -54,16 +54,16 @@
 </form>
 {#if error}<p class="error" role="status">{error}</p>{/if}
 {#if plan}
-<section class="panel stack" aria-label="Pick-note plan"><h3>Preview plan</h3><p>{Object.entries(plan.summary).map(([k, v]) => plural(v, k === 'batches' ? 'batch' : k.replace(/s$/, ''), k)).join(' · ')}</p><p>Would create {planSentence(plan)}.</p>
+<section class="panel stack" aria-label="Pick-note plan"><h3>Preview plan</h3><p>{Object.entries(plan.summary).map(([k, v]) => plural(v, k === 'batches' ? 'batch' : k.replace(/s$/, ''), k)).join('; ')}</p><p>Would create {planSentence(plan)}.</p>
 <label>Show lines <select bind:value={filter}>{#each ['all', 'refused', 'ok', 'skipped', 'ignored'] as f}<option value={f}>{f}</option>{/each}</select></label>
 <div class="line-table"><table><thead><tr><th>Line and original text</th><th>Result</th><th>Resolved references and normalisations</th></tr></thead><tbody>
 {#each lines as line}<tr class:refused={line.status === 'refused'}><td>{line.number}. {line.text}</td><td><strong>{pickNoteResult(line)}</strong><br />{line.message}{#each line.refusals as refusal}<p>{refusal.code}: {refusal.message}</p>{/each}</td><td><p title={JSON.stringify(line.resolved)}>{resolvedReferences(line.resolved)}</p>{#each line.normalisations as n}<p>{n}</p>{/each}</td></tr>{/each}
 </tbody></table></div>
-<h3>Batches to create or reuse</h3>{#each plan.batches as b}<p>{b.action} · {planBatchName(b, sets, plan)} · Recipe: {planRecipeName(b.recipe, recipes)} · {b.explanation ?? ''}</p>{/each}
+<h3>Batches to create or reuse</h3>{#each plan.batches as b}<p>{b.action}; {planBatchName(b, sets, plan)}; Recipe: {planRecipeName(b.recipe, recipes)}; {b.explanation ?? ''}</p>{/each}
 <button class="btn primary" disabled={!editable || busy || !!onlineOnlyReason() || !!summary?.refused || imported.length > 0} onclick={() => confirming = true}>Import confirmed plan</button>
 {#if summary?.refused}<p class="error">Import is disabled because selected lines were refused. Correct the text or line range and preview again.</p>{/if}
 </section>{/if}
 {#if imported.length}<section class="panel stack" aria-label="Imported batches"><h3>Import completed</h3>{#each imported as batch}<button class="btn" onclick={() => void shell.openTimsBatch(batch.id)}>Open batch {batch.label}</button>{/each}</section>{/if}
 {#if confirming && plan && active}<Confirm title="Import pick notes" text={`Create ${planSentence(plan)}. The server rechecks the complete plan and writes nothing if any selected line is refused.`} {busy} confirm={() => void apply()} cancel={() => confirming = false} />{/if}
 </section>
-<style>h2,h3,p{margin:0}.row{flex-wrap:wrap}.panel{padding:10px;min-width:0}label{display:grid;gap:4px;min-width:0}textarea,select,input{min-width:0;max-width:100%;width:100%}section{overflow-wrap:anywhere;min-width:0}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.8rem}td,th{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid var(--hairline);overflow-wrap:anywhere}.line-table{max-height:420px;overflow:auto}.refused{background:color-mix(in srgb,var(--danger) 10%,transparent)}</style>
+<style>h2,h3,p{margin:0}.row{flex-wrap:wrap}.panel{padding:10px;min-width:0}label{display:grid;gap:4px;min-width:0}textarea,select,input{min-width:0;max-width:100%;width:100%}section{overflow-wrap:anywhere;min-width:0}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--font-label)}td,th{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid var(--hairline);overflow-wrap:anywhere}.line-table{max-height:420px;overflow:auto}.refused{background:color-mix(in srgb,var(--danger) 10%,transparent)}</style>

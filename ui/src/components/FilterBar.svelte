@@ -39,9 +39,9 @@
 {/if}
 <style>
   .scope { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; padding: var(--space-2) var(--space-3); min-width: 0; }
-  label { display: grid; gap: var(--space-1); font-size: 0.75rem; flex: 1 1 192px; min-width: min(100%, max(12rem, 192px)); }
+  label { display: grid; gap: var(--space-1); font-size:var(--font-label); flex: 1 1 192px; min-width: min(100%, max(12rem, 192px)); }
   select { appearance: none; -webkit-appearance: none;
-    width: 100%; min-width: 0; max-width: 100%; height: max(2.25rem, 36px); min-height: max(2.25rem, 36px); font-size: 0.9rem; line-height: 1.25rem;
+    width: 100%; min-width: 0; max-width: 100%; height: max(2.25rem, 36px); min-height: max(2.25rem, 36px); font-size:var(--font-label); line-height: 1.25rem;
     padding: var(--space-2) 2rem var(--space-2) var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
     background-position: calc(100% - 1rem - 4px) 50%, calc(100% - 1rem) 50%; background-size: 4px 4px; background-repeat: no-repeat; }

@@ -15,7 +15,7 @@
   <div class="stack region-summary" data-testid="region-summary">
     <header>
       <h2>{mountLabel}</h2>
-      <p class="small">{regionLabel(region)}{' · '}{summary.spots} spots{#if region.kind !== 'mount' && region.spots.length !== summary.spots}{' '}(viewer listed {region.spots.length}){/if}</p>
+      <p class="small">{regionLabel(region)}{'; '}{summary.spots} spots{#if region.kind !== 'mount' && region.spots.length !== summary.spots}{' '}(viewer listed {region.spots.length}){/if}</p>
       {#if review.regionBack}
         <button class="btn" onclick={() => review.regionBack && review.select(review.regionBack)}>Back to {review.regionBack.label}</button>
       {/if}
@@ -30,7 +30,7 @@
       <h3>LA-ICP-MS sessions</h3>
       {#each summary.sessions as session}
         <div class="session small">
-          <div><strong>{session.key}</strong><br /><span class="muted">{session.date} · {session.spots} spots</span></div>
+          <div><strong>{session.key}</strong><br /><span class="muted">{session.date}; {session.spots} spots</span></div>
           {#if review.scope?.kind === 'session' && review.scope.id === session.id}<span class="small muted">shown</span>
           {:else}<button class="btn" onclick={() => void review.open({ kind: 'session', id: session.id })}>Review session</button>{/if}
         </div>
@@ -42,7 +42,7 @@
       {#if summary.fractions.length}
         <ul class="small">{#each summary.fractions.slice(0, 20) as match}
           {@const grainLabel = match.source.grain_label || review.regionRows.find(row => row.grainId === match.source.grain_id && row.grainLabel)?.grainLabel}
-          <li>{match.fraction.name || match.fraction.capsule_label || 'Unnamed fraction'}{' · '}{grainLabel ? `grain ${grainLabel}` : 'grain not linked'}</li>
+          <li>{match.fraction.name || match.fraction.capsule_label || 'Unnamed fraction'}{'; '}{grainLabel ? `grain ${grainLabel}` : 'grain not linked'}</li>
         {/each}</ul>
         {#if summary.fractions.length > 20}<p class="small muted">and {summary.fractions.length - 20} more</p>{/if}
       {:else if !review.regionFractionNotice}<p class="small muted">None plucked</p>{/if}
@@ -57,11 +57,11 @@
 {/if}
 <style>
   .region-summary {gap:12px;min-width:0;}
-  h2 {font-size:1rem;margin:0;} h3 {font-size:0.75rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin:0 0 5px;}
-  p {margin:3px 0;} .btn {font-size:0.72rem;padding:3px 8px;}
+  h2 {font-size:var(--font-body);margin:0;} h3 {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);margin:0 0 5px;}
+  p {margin:3px 0;} .btn {font-size:var(--font-label);padding:3px 8px;}
   .counts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;}
   .counts div {text-align:center;background:var(--accent-soft);padding:6px 2px;border-radius:var(--radius-sm);}
-  dt {font-size:0.7rem;color:var(--text-muted);} dd {margin:0;font-weight:600;}
+  dt {font-size:var(--font-label);color:var(--text-muted);} dd {margin:0;font-weight:600;}
   .session {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0;}
   .session div {min-width:0;} .session .btn {flex:none;} ul {margin:0;padding-left:16px;}
 </style>

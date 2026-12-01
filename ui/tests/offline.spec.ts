@@ -33,7 +33,7 @@ for (const [width, height] of [[1440,900], [1280,800]]) {
       const localSection = page.getByRole('region', { name: 'On this computer', exact: true });
       await expect(localSection.locator('.count')).toHaveText('2');
     }
-    await expect(page.getByTestId('status-pills')).toContainText('Offline · saved data');
+    await expect(page.getByTestId('status-pills')).toContainText('Offline; saved data');
     await expect(page.getByRole('button', { name: 'Demo analyst', exact: true })).toBeVisible();
     await banner.getByRole('button', { name: 'Retry now' }).click();
     await expect(banner).toContainText('Retrying in 30 s');
@@ -122,7 +122,7 @@ test('cached read-only copy uses normal offline wording and names the source', a
   await page.goto('./');
   await expect(page.getByTestId('offline-banner')).toContainText('Offline: showing data saved on this computer');
   await expect(page.getByTestId('offline-banner')).toContainText('(saved from the read-only copy)');
-  await expect(page.getByTestId('status-pills')).toContainText('Offline · saved data');
+  await expect(page.getByTestId('status-pills')).toContainText('Offline; saved data');
 });
 
 test('read-only copy shows one inline notice after a local GrainAtlas launch and still hands off to Studio', async ({ page }) => {

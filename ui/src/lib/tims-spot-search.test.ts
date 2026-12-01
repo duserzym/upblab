@@ -32,7 +32,7 @@ describe('TIMS spot search', () => {
     expect(index.samples).toEqual(['ZZ01', 'ZZ02']);
     expect(searchSpots(index, '', 'ZZ01').map(m => m.choice.grain.server_id)).toEqual(['g0', 'g1', 'g3']);
     expect(searchSpots(index, '641', 'ZZ01')).toEqual([]);
-    expect(grainChoiceLabel(index.entries[0].choice)).toBe('ZZ01_S_195, ZZ01_S_196 · grain 001_ZZ01/12');
+    expect(grainChoiceLabel(index.entries[0].choice)).toBe('ZZ01_S_195, ZZ01_S_196; grain 001_ZZ01/12');
     expect(grainChoiceLabel(index.entries[3].choice)).toBe('004_ZZ01/12');
   });
   it('ranks exact spot, spot tokens, grain label, then sample, stably within each rank', () => {

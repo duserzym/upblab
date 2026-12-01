@@ -10,7 +10,7 @@
 <section class="panel stack composition" aria-label="Spike composition">
   <header class="stack">
     <div class="row">
-      <h4>{version.solution_name} · {subfractionLabel(version.subfraction, version.subfraction_name)} · {version.version}</h4>
+      <h4>{version.solution_name}; {subfractionLabel(version.subfraction, version.subfraction_name)}; {version.version}</h4>
       <span class="badge" class:current={version.status === 'current'} class:warning={version.status === 'withdrawn'} class:muted={version.status === 'superseded'}>{versionStatusLabel(version.status)}</span>
     </div>
     {#if !version.is_current}<p class="warning small">This version is not current.</p>{/if}
@@ -48,7 +48,7 @@
   {#if version.notes}<p class="small muted">{version.notes}</p>{/if}
 </section>
 <style>
-  h4,p{margin:0}h4{font-size:0.95rem;font-weight:600}
+  h4,p{margin:0}h4{font-size:var(--font-body);font-weight:600}
   .composition{position:relative;min-width:0;padding:var(--space-4);gap:var(--space-4);overflow-wrap:anywhere;container-type:inline-size}
   header.stack,.reference{gap:var(--space-2)}
   .precision{display:flex;align-items:center;gap:var(--space-2);align-self:flex-start}
@@ -57,12 +57,12 @@
   caption{text-align:left;font-weight:600;padding-bottom:var(--space-2)}
   .composition-table th,.composition-table td{padding:var(--space-2);overflow-wrap:anywhere}
   .composition-table th{position:static;background:none;text-transform:none;letter-spacing:normal}
-  .composition-table tbody th{font-size:0.85rem;font-weight:500;color:var(--text)}
+  .composition-table tbody th{font-size:var(--font-label);font-weight:500;color:var(--text)}
   .composition .composition-table .num{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .composition-table tbody tr{cursor:default}.composition-table tbody tr:hover{background:none}
   .composition-table{max-width:40rem}.isotope-column{width:30%}.type-column{width:14%}
   .reference{text-align:left;border-top:1px solid var(--hairline);padding-top:var(--space-3)}
   .reference .row:empty{display:none}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-  @container (max-width:400px){.composition-table{font-size:0.78rem}.composition-table th,.composition-table td{padding:var(--space-2) 3px}.composition-table tbody th{font-size:0.78rem}.type-column{width:17%}.isotope-column{width:25%}}
+  @container (max-width:400px){.composition-table{font-size:var(--font-label)}.composition-table th,.composition-table td{padding:var(--space-2) 3px}.composition-table tbody th{font-size:var(--font-label)}.type-column{width:17%}.isotope-column{width:25%}}
 </style>

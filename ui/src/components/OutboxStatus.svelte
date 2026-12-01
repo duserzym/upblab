@@ -5,12 +5,12 @@
 </script>
 {#if outbox.counts.total || outbox.error}
   <aside class="panel small" aria-label="Saved edits">
-    {#if outbox.counts.pending}<p role="status">{outbox.counts.pending} {outbox.counts.pending === 1 ? 'edit' : 'edits'} not sent yet · Saved here, not sent yet</p>{/if}
+    {#if outbox.counts.pending}<p role="status">{outbox.counts.pending} {outbox.counts.pending === 1 ? 'edit' : 'edits'} not sent yet; Saved here, not sent yet</p>{/if}
     {#if outbox.error}<p class="error">{outbox.error}</p>{/if}
     {#if outbox.entries.length}
       <details><summary>{outbox.attention.length ? `${outbox.attention.length} needs your attention` : 'Show saved edits'}</summary>
         <ul>{#each outbox.entries as entry (entry.id)}
-          <li><p>{entry.objectKey} · {entry.lastStatus === 401 ? 'Waiting for this account to sign in again. ' : ''}{entry.lastError ?? 'Waiting to send.'}</p><div class="row">
+          <li><p>{entry.objectKey}; {entry.lastStatus === 401 ? 'Waiting for this account to sign in again. ' : ''}{entry.lastError ?? 'Waiting to send.'}</p><div class="row">
             <button class="btn" disabled={entry.lastStatus === 401} onclick={() => void action(() => outbox.retry(entry.id))}>Retry</button>
             <button class="btn" onclick={() => void action(() => outbox.discard(entry.id))}>Discard</button>
           </div></li>

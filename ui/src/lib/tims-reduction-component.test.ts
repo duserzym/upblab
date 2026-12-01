@@ -5,7 +5,7 @@ import ReductionRevision from '../components/tims/ReductionRevision.svelte';
 import { dateRevision, unapprovedRatio, ratioRevision } from '../../tests/fixtures/tims-reduction';
 it('renders aligned TIMS dates and chemistry, preserving raw precision only in tooltips',()=>{
   const html=render(ReductionDates,{props:{date:dateRevision,stale:true}}).body;
-  expect(html).toContain('100.1235 ± 0.0123'); expect(html).toContain('Dates (Ma · ± 2σ)');
+  expect(html).toContain('100.1235 ± 0.0123'); expect(html).toContain('Dates (Ma; ± 2σ)');
   expect(html).toContain('Stale'); expect(html).toContain('22.1'); expect(html).toContain('0.12');
   expect(html).toContain('title="100.123456789 ± 0.0123456 Ma');
   const visible=html.replace(/title="[^"]*"/g,''); expect(visible).not.toContain('100.123456789');

@@ -161,23 +161,23 @@
     const sessionsPill: Pill = shell.local
       ? {
           tab: 'sessions', name: 'Sessions', module: 'UPbDB', ok: localOk,
-          state: connectivity.offlineCopy && connectivity.state === 'online' ? 'Read-only copy' : local?.phase === 'ready' ? 'This computer' : `This computer · ${localLine}`,
+          state: connectivity.offlineCopy && connectivity.state === 'online' ? 'Read-only copy' : local?.phase === 'ready' ? 'This computer' : `This computer; ${localLine}`,
           detail: [
             `PostgreSQL ${local?.postgres.running ? `running on 127.0.0.1:${local.postgres.port}` : 'stopped'}${local?.postgres.source ? ` (${local.postgres.source})` : ''}`,
             `Service ${local?.service.running ? `${local.phase === 'ready' ? 'ready' : 'starting'} on 127.0.0.1:${local.service.port}` : 'stopped'}${local?.service.source ? ` (${local.service.source === 'dev' ? 'development checkout' : `bundle ${local.service.version ?? ''}`})` : ''}`,
-          ].join(' · '),
+          ].join('; '),
         }
       : {
           tab: 'sessions', name: 'Sessions', module: 'UPbDB', ok: connectivity.asOf && connectivity.state !== 'online' ? null : server,
-          state: connectivity.asOf && connectivity.state !== 'online' ? 'Offline · saved data' : connectivity.offlineCopy ? 'Read-only copy' : server === false ? `${host(settings.serverUrl)} unreachable` : host(settings.serverUrl) || 'no server',
-          detail: `${settings.serverUrl} · ${server === null ? 'checking…' : server ? 'server reachable' : 'server unreachable'}`,
+          state: connectivity.asOf && connectivity.state !== 'online' ? 'Offline; saved data' : connectivity.offlineCopy ? 'Read-only copy' : server === false ? `${host(settings.serverUrl)} unreachable` : host(settings.serverUrl) || 'no server',
+          detail: `${settings.serverUrl}; ${server === null ? 'checking…' : server ? 'server reachable' : 'server unreachable'}`,
         };
     const studioState = !isDesktop ? 'desktop app only' : studio === null ? 'checking…' : studio.found ? (studio.kind === 'checkout' ? 'development checkout' : 'installed') : 'not found';
     return [
       sessionsPill,
       {
         tab: 'reduce', name: 'Reduce', module: 'UPbRPy Studio', ok: isDesktop && studio ? studio.found : null,
-        state: studioState, detail: [studioState, studio?.path].filter(Boolean).join(' · '),
+        state: studioState, detail: [studioState, studio?.path].filter(Boolean).join('; '),
       },
     ];
   });
@@ -185,14 +185,22 @@
 
 <section class="view scroll home" class:hidden={!active} data-testid="home-scroll">
   <div class="page stack board">
-    <header class="intro">
+    <header class="intro" data-design-header="home">
       <h1>UPb Lab</h1>
-      <button class="chip" onclick={resetHomeLayout}>Reset Home layout</button>
+      <nav class="row records-nav" aria-label="Home view">
+        <SegmentedControl label="Home view" options={[{value:'overview',label:'Overview'},{value:'records',label:'Records',ariaLabel:'Records; Samples and Projects'}]} value={recordsOpen ? 'records' : 'overview'} onchange={value => chooseView(value as 'overview' | 'records')} />
+      </nav>
+      <IconButton icon="refresh" label="Refresh sessions and mounts" disabled={overview.refreshing || !identity.signedIn} onclick={refresh} />
+      <details class="home-more"><summary class="btn" data-testid="open-panel" aria-label="More Home actions">More…</summary><div class="glass stack">
+        <button class="btn" aria-label="Open folder…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Open a package or export folder'} onclick={() => void openDialog(true)}><Icon kind="folder" />Open folder…</button>
+        <button class="btn" aria-label="Open files…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Open images or session CSVs'} onclick={() => void openDialog(false)}><Icon kind="files" />Open files…</button>
+        <button class="btn" onclick={resetHomeLayout}>Reset Home layout</button>
+      </div></details>
       <p class="muted small hint">Drop a folder or files anywhere in this window, or start below.</p>
       <div class="pills" role="group" aria-label="Pipeline status" data-testid="status-pills">
         {#each pills as p (p.tab)}
-          <button class="pill" class:problem={p.ok === false} title={`${p.name} · ${p.module}: ${p.detail}`} aria-label={`${p.name} · ${p.module}: ${p.detail}`} onclick={() => shell.show(p.tab)}>
-            <span class="dot" style="background: {color(p.ok)}"></span><strong>{p.name}</strong><span class="state">{p.state}</span>
+          <button class="pill" class:problem={p.ok === false} title={`${p.name}; ${p.module}: ${p.detail}`} aria-label={`${p.name}; ${p.module}: ${p.detail}`} onclick={() => shell.show(p.tab)}>
+            <span class="dot" aria-hidden="true" style="background: {color(p.ok)}"></span><strong>{p.name}</strong><span class="state">{p.state}</span>
           </button>
         {/each}
       </div>
@@ -200,32 +208,22 @@
 
     {#if apps.studio?.state === 'outdated'}<StudioGuidance from="home" />{/if}
     {#if active}<div class="filter-slot"><FilterBar {active} /></div>{/if}
-    <div class="row home-actions">
-    <div class="action-tiles" data-testid="open-panel">
-      <button class="btn action-tile" aria-label="Open folder…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void openDialog(true)}><Icon kind="folder" /><span><strong>Open folder</strong><small>Open a package or export folder</small></span></button>
-      <button class="btn action-tile" aria-label="Open files…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void openDialog(false)}><Icon kind="files" /><span><strong>Open files</strong><small>Open images or session CSVs</small></span></button>
-      {#if !isDesktop}<input bind:this={laserInput} aria-label="Laser log file" type="file" accept=".lase" hidden onchange={laserChosen} />{/if}
-    </div>
-    <nav class="row records-nav" aria-label="Home view">
-      <SegmentedControl label="Home view" size="small" options={[{value:'overview',label:'Overview'},{value:'records',label:'Records',ariaLabel:'Records · Samples and Projects'}]} value={recordsOpen ? 'records' : 'overview'} onchange={value => chooseView(value as 'overview' | 'records')} />
-    </nav>
-    <IconButton icon="refresh" label="Refresh sessions and mounts" disabled={overview.refreshing || !identity.signedIn} onclick={refresh} />
-    </div>
+    {#if !isDesktop}<input bind:this={laserInput} aria-label="Laser log file" type="file" accept=".lase" hidden onchange={laserChosen} />{/if}
     <div class="upload-sections" aria-label="Upload methods">
       <section class="glass panel home-upload-card" data-home-upload="images" aria-label="Images uploads" aria-describedby="images-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'images')}>
         <header class="upload-heading"><Icon kind="images" /><h2>Images</h2></header>
         <p id="images-upload-description" class="upload-description" title="Drop an SEM package, image set or grainatlas project. Publish mount images, then Review.">SEM packages, image sets and projects</p>
-        <div class="upload-buttons"><button class="btn action-tile" aria-label="Upload image set…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Publish mount images, then Review'} aria-controls="home-upload-images" onclick={() => startUpload('images')}><Icon kind="images" /><strong>Upload image set</strong></button></div>
-        <div class="upload-status" aria-hidden="true"></div>
+        <div class="upload-buttons"><button class="btn action-tile" aria-label="Upload image set…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Publish mount images, then Review'} aria-controls="home-upload-images" onclick={() => startUpload('images')}><Icon kind="images" /><strong>Upload image set…</strong></button></div>
+        <div class="upload-status" role="status" aria-label="Image upload status"><span title={upload.images.open ? upload.images.error || upload.images.outcome : ''}>{upload.images.open ? upload.images.error || upload.images.outcome || 'Preparing image handoff…' : 'Drop images here or choose a set'}</span></div>
       </section>
       <section class="glass panel home-upload-card" data-home-upload="sessions" aria-label="LA-ICP-MS uploads" aria-describedby="laser-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'sessions')}>
         <header class="upload-heading"><Icon kind="session" /><h2>LA-ICP-MS</h2></header>
         <p id="laser-upload-description" class="upload-description" title="Drop a Rich CSV, per-spot export or session folder. Tie a .lase log to its sessions with Laser log.">Rich CSVs, per-spot exports and sessions</p>
         <div class="upload-buttons">
-          <button class="btn action-tile" aria-label="Upload LA-ICP-MS session…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Import a session, then Review'} aria-controls="home-upload-sessions" onclick={() => startUpload('sessions')}><Icon kind="session" /><strong>Upload LA-ICP-MS session</strong></button>
+          <button class="btn action-tile" aria-label="Upload LA-ICP-MS session…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Import a session, then Review'} aria-controls="home-upload-sessions" onclick={() => startUpload('sessions')}><Icon kind="session" /><strong>Upload session…</strong></button>
           <button class="btn action-tile small" aria-label="Laser log" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Tie a .lase file to its sessions'} onclick={() => void chooseLaser()}><Icon kind="laser" /><span>Laser log</span></button>
         </div>
-        <div class="upload-status" aria-hidden="true"></div>
+        <div class="upload-status" role="status" aria-label="Session upload status"><span title={upload.sessions.open ? upload.sessions.error || upload.sessions.outcome : ''}>{upload.sessions.open ? upload.sessions.error || upload.sessions.outcome || 'Preparing session handoff…' : 'Drop a session here or choose files'}</span></div>
       </section>
       <TimsUpload {active} bind:showQueue={showTimsQueue} bind:labNames={timsLabNames} />
     </div>
@@ -273,7 +271,7 @@
         {#snippet legend()}
           <details class="spot-key small muted">
             <summary aria-label="Spot bar legend">Spot mix ⓘ</summary>
-            <div class="glass panel stack">
+            <div class="stack">
               {#each spotKinds as [kind, label] (kind)}<span><i style:background={kindColor(kind)} aria-hidden="true"></i>{label}</span>{/each}
               <span>Bar length relative to the largest shown session</span>
             </div>
@@ -294,7 +292,7 @@
             <button class="btn" onclick={() => (identity.dialog = true)}>Sign in</button>
           </div>
         {:else if overview.state === 'unreachable'}
-          <div class="row"><span class="dot" style="background: var(--danger)"></span><span class="small">UPbDB is not answering at <code>{identity.target?.server}</code>.</span></div>
+          <div class="row"><span class="small">UPbDB is not answering at <code>{identity.target?.server}</code>.</span></div>
           <p class="faint small mono">{overview.error}</p>
           {#if overview.savedEntries === 0}<p class="muted small">Nothing is saved on this computer from this server yet. Open a local session in On this computer.</p>{/if}
         {:else if overview.state === 'error'}
@@ -361,7 +359,7 @@
               {#each localRows as row (row.path)}
                 <article class="stack local-session-card" data-testid="local-session-card">
                   <div class="row"><strong class="mono">{row.key}</strong><span class="chip">{row.material ?? 'Unspecified'}</span></div>
-                  <p class="muted small">{day(row.started_at ?? row.modified)} · {row.acquisitions} analyses</p>
+                  <p class="muted small">{day(row.started_at ?? row.modified)}; {row.acquisitions} analyses</p>
                   {#if row.openable === false}
                     <p class="muted small" title={row.path}>Downloaded before the UPbDB rename. This Studio cannot open it yet.</p>
                   {:else}
@@ -381,7 +379,7 @@
         <input
           type="text"
           class="grow mono"
-          placeholder="upbdb:// · grainatlas:// · upbr://"
+          placeholder="upbdb://; grainatlas://; upbr://"
           bind:value={linkInput}
           aria-label="Open a link"
         />
@@ -418,32 +416,32 @@
 </section>
 
 <style>
-  /* Four fixed tracks reserve status space even while signed out or retrying. */
+  /* Readable tracks reserve status space even while signed out or retrying. */
   .upload-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); flex:none; min-width:0; }
-  .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:16px 12px 24px 12px; height:72px; min-width:0; margin:0; padding:3px var(--space-2); gap:0; }
+  .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:var(--control-height) 20px var(--control-height) var(--control-height); height:142px; min-width:0; margin:0; padding:6px var(--space-3); gap:2px; }
   .upload-sections :global(.upload-heading) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
-  .upload-sections :global(h2) { font-size:13px; margin:0; }
-  .upload-sections :global(svg) { width:16px; height:16px; }
-  .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:11px; line-height:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .upload-sections :global(h2) { font-size:var(--font-body); margin:0; }
+  .upload-sections :global(svg) { width:18px; height:18px; }
+  .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:var(--font-label); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .upload-sections :global(.upload-buttons) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
-  .upload-sections :global(.upload-buttons .btn) { height:24px; padding:0 var(--space-3); font-size:.8rem; white-space:nowrap; border-radius:var(--radius-sm); gap:var(--space-1); }
-  .upload-sections :global(.action-tile strong) { font-size:.8rem; }
-  .upload-sections :global(.upload-status) { display:flex; align-items:center; gap:var(--space-1); min-width:0; font-size:11px; line-height:12px; color:var(--text-muted); }
+  .upload-sections :global(.upload-buttons .btn) { height:var(--control-height); padding:0 var(--space-2); font-size:var(--font-label); white-space:nowrap; border-radius:var(--radius-sm); gap:var(--space-1); }
+  .upload-sections :global(.action-tile strong) { font-size:var(--font-label); }
+  .upload-sections :global(.upload-status) { display:flex; align-items:center; gap:var(--space-1); min-width:0; font-size:var(--font-label); line-height:20px; color:var(--text-muted); }
   .upload-sections :global(.upload-status > span) { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .upload-sections :global(.upload-status.warning) { color:var(--warning); }
-  .upload-sections :global(.upload-status button) { flex:none; border:0; background:none; color:var(--accent); padding:0; font-size:11px; line-height:12px; cursor:pointer; }
+  .upload-sections :global(.upload-status button) { flex:none; border:0; background:none; color:var(--accent); padding:0; font-size:var(--font-label); line-height:20px; cursor:pointer; }
   @media (max-width:1000px) { .upload-sections { grid-template-columns:minmax(0,1fr); } }
   .filter-toggle { transition: none; } .filter-toggle:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
-  .filter-toggle { border-radius: var(--radius-sm); font-size: 0.74rem; padding: 0.2rem var(--space-1); white-space: nowrap; }
+  .filter-toggle { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 0.2rem var(--space-1); white-space: nowrap; }
   .local-session-card { min-width: 0; overflow-wrap: anywhere; gap: var(--space-2); padding: var(--space-3); }
-  .local-session-card .btn { align-self: flex-start; padding: 0.1rem var(--space-2); font-size: 0.74rem; }
+  .local-session-card .btn { align-self: flex-start; padding: 0.1rem var(--space-2); font-size:var(--font-label); }
   .local-session-card .mono { min-width: 0; }
-  .board { width: 100%; max-width: none; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-6); }
-  .intro { display: flex; align-items: center; gap: var(--space-1) var(--space-3); flex-wrap: wrap; min-width: 0; }
-  h1 { font-size: 1.25rem; }
+  .board { width: 100%; max-width: var(--content-max); gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-6); }
+  .intro { display: flex; align-items: center; gap: var(--space-1) var(--space-3); flex-wrap: nowrap; min-width: 0; }
+  h1 { font-size:var(--font-title); }
   .hint { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pills { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-left: auto; min-width: 0; }
-  .pill { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-width: 0; padding: 0.15rem var(--space-3) 0.15rem var(--space-2); border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--text); font-size: 0.8rem; cursor: pointer; }
+  .pill { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-width: 0; padding: 0.15rem var(--space-3) 0.15rem var(--space-2); border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--text); font-size:var(--font-label); cursor: pointer; }
   .pill:hover { border-color: var(--accent); }
   .pill .dot { width: 0.5rem; height: 0.5rem; }
   .pill .state { color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
@@ -456,14 +454,17 @@
   .board > :global(.panel) { margin-top: 0; }
   .filter-slot { min-width: 0; max-height: 10rem; overflow: auto; }
   .filter-slot > :global(.panel) { margin: 0; }
-  .home-actions { gap: var(--space-2); }
-  .action-tiles { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .home-more { position:relative; flex:none; }
+  .home-more summary { cursor:pointer; }
+  .home-more > div { position:absolute; right:0; top:100%; z-index:4; width:240px; padding:10px; background:var(--plot-bg); }
+  .home-more:not([open]) > div { display:none; }
+  .home-more :global(svg) { width:18px; height:18px; }
+  @media(max-width:1300px) { .pills .state { display:none; } }
   .action-tile { display: inline-flex; gap: var(--space-2); align-items: center; text-align: left; padding: var(--space-1) var(--space-3); margin: 0; min-width: 0; border-radius: var(--radius-sm); cursor: pointer; }
   .action-tile:hover { border-color: var(--accent); }
   .action-tile:active:not(:disabled) { transform: none; }
-  .action-tile strong { font-size: 0.8rem; }
-  .action-tile small { display: none; }
-  .records-nav { gap: var(--space-2); margin-left: auto; }
+  .action-tile strong { font-size:var(--font-label); }
+  .records-nav { gap: var(--space-2); margin-left: 0; }
   .filter-toggle[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
   .upload-panels:empty, .home-notices:empty { display: none; }
   .upload-panels { position: absolute; z-index: 3; bottom: var(--space-3); left: var(--space-4); right: var(--space-4); max-height: min(50%, 24rem); overflow: auto; background: var(--glass-strong); border-radius: var(--radius); box-shadow: var(--glass-shadow); }
@@ -481,16 +482,16 @@
   .utility-stack { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--space-3); min-height: 0; min-width: 0; }
   .local-session-card { border-bottom: 1px solid var(--hairline); border-radius: 0; padding: var(--space-2) 0; }
   .local-session-card .row { flex-wrap: wrap; }
-  .links-column h2 { font-size: 1rem; }
+  .links-column h2 { font-size:var(--font-body); }
   .links-column form { min-width: 0; flex: none; gap: var(--space-2); }
-  .links-column input { width: 0; padding: var(--space-1) var(--space-2); font-size: 0.78rem; }
+  .links-column input { width: 0; padding: var(--space-1) var(--space-2); font-size:var(--font-label); }
   .links-column table { table-layout: fixed; width: 100%; }
-  .links-column th, .links-column td { padding: var(--space-1); font-size: 0.74rem; overflow-wrap: anywhere; }
+  .links-column th, .links-column td { padding: var(--space-1); font-size:var(--font-label); overflow-wrap: anywhere; }
   .links-column th:nth-child(1) { width: 19%; }
   .links-column th:nth-child(2) { width: 15%; }
   .links-column th:nth-child(4) { width: 24%; }
   .records-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
-  .spot-key { position: relative; margin-left: auto; font-size: 0.72rem; }
+  .spot-key { position: relative; margin-left: auto; font-size:var(--font-label); }
   .spot-key summary { cursor: pointer; white-space: nowrap; }
   .spot-key > div { position: absolute; z-index: 2; right: 0; top: 100%; width: 15rem; padding: var(--space-3); gap: var(--space-1); background: var(--glass-strong); }
   .spot-key:not([open]) > div { display: none; }
@@ -522,7 +523,7 @@
   }
   @media (max-width: 1100px) {
     .board { padding: var(--space-2); }
-    .hint { flex-basis: 20rem; }
+    .hint { display:none; }
   }
   @media (max-width: 700px) {
     .compact-columns, .utility-stack, .records-board { grid-template-columns: minmax(0, 1fr); }

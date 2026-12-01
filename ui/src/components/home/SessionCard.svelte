@@ -16,19 +16,19 @@
   const s = $derived(row.session);
   const status = $derived(runStatus(row));
   const segments = $derived(kindSegments(s.acquisition_count, maximum, row.kindCounts));
-  const counts = $derived(segments.map(({ kind, count }) => `${kindLabel(kind)}: ${count}`).join(' · ') || 'No spots');
+  const counts = $derived(segments.map(({ kind, count }) => `${kindLabel(kind)}: ${count}`).join('; ') || 'No spots');
   const date = $derived(day(s.started_at));
-  const people = $derived([dense && ownerName(s) ? `Owner: ${ownerName(s)}` : null, s.analyst, s.instrument?.name].filter(Boolean).join(' · '));
-  const byline = $derived([date, people].filter(Boolean).join(' · ') || 'Date and analyst not recorded');
+  const people = $derived([dense && ownerName(s) ? `Owner: ${ownerName(s)}` : null, s.analyst ? `Analyst: ${s.analyst}` : null, s.instrument?.name ? `Instrument: ${s.instrument.name}` : null].filter(Boolean).join('; '));
+  const byline = $derived([date, people].filter(Boolean).join('; ') || 'Date and analyst not recorded');
 </script>
-<article class="glass panel session-card" class:dense data-testid="session-card">
+<article class="panel session-card" class:dense data-testid="session-card">
   <div class="heading">
-    <button class="main mono" title={`${s.session_key} · ${counts} · ${status.text}`} aria-label="Open session {s.session_key}" onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}><span class="key">{s.session_key}</span></button>
+    <button class="main mono" title={`${s.session_key}; ${counts}; ${status.text}`} aria-label="Open session {s.session_key}" onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}><span class="key">{s.session_key}</span></button>
     {#if togglePin}<PinButton label={s.session_key} {pinned} toggle={togglePin} />{/if}
     <span class="mineral"><MetaChip text={s.material || 'Unspecified'}>{#snippet icon()}<MineralIcon mineral={s.material} />{/snippet}</MetaChip></span>
   </div>
   <div class="byline">
-    <p class="muted small byline-text" title={byline}>{#if date || people}{#if date}<span class="date">{date}</span>{/if}{#if date && people}<span aria-hidden="true">·</span>{/if}{#if people}<span class="ellipsis">{people}</span>{/if}{:else}<span class="ellipsis">{byline}</span>{/if}</p>
+    <p class="muted small byline-text" title={byline}>{#if date || people}{#if date}<span class="date">{date}</span>{/if}{#if date && people}{/if}{#if people}<span class="ellipsis">{people}</span>{/if}{:else}<span class="ellipsis">{byline}</span>{/if}</p>
     {#if (s.laser_log_count ?? 0) > 0}
       {@const label = `${s.laser_log_count} laser log${s.laser_log_count === 1 ? '' : 's'} tied, ${s.laser_has_times ? 'with laser times' : 'no laser times'}`}
       <button class="chip access" title={label} aria-label={label} onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}>Laser log</button>
@@ -68,13 +68,13 @@
   </div>
 </article>
 <style>
-  .session-card { position: relative; min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); box-shadow: none; }
+  .session-card { border:0; border-bottom:1px solid var(--hairline); border-radius:0; background:transparent; position: relative; min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); box-shadow: none; }
   .session-card:hover, .session-card:focus-within { border-color: var(--accent); }
   .heading { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .main { border: 0; background: none; padding: 0; text-align: left; color: var(--text); font-weight: 600; min-width: 0; cursor: pointer; flex: 1; }
   .key { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .main::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
-  .chip { font-size: 0.72rem; padding: 0 var(--space-1); white-space: nowrap; }
+  .chip { font-size:var(--font-label); padding: 0 var(--space-1); white-space: nowrap; }
   .mineral { display: flex; align-items: center; gap: 2px; max-width: 40%; text-transform: capitalize; }
   .byline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); min-width: 0; }
   .access { position: relative; z-index: 1; }
@@ -87,19 +87,19 @@
   .spot-line::-webkit-details-marker { display: none; }
   .spot-line:hover { color: var(--accent); }
   .spot-line svg { height: 5px; width: 100%; min-width: 0; flex: 1; }
-  .spot-line span { white-space: nowrap; font-size: 0.72rem; }
+  .spot-line span { white-space: nowrap; font-size:var(--font-label); }
   .chevron { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); margin-right: 2px; }
   details[open] .chevron { transform: translateY(1px) rotate(225deg); }
   .breakdown { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding: var(--space-1) 0 0; margin: 0; }
   .breakdown li { display: inline-flex; align-items: center; gap: var(--space-1); }
   .breakdown i { width: 0.6rem; height: 0.45rem; border-radius: 2px; }
   .footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-  .run { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 1 1 0; font-size: 0.74rem; }
+  .run { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 1 1 0; font-size:var(--font-label); }
   .dot { width: 0.45rem; height: 0.45rem; }
   .controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
-  .btn { padding: 0.1rem var(--space-2); font-size: 0.74rem; border-radius: var(--radius-sm); }
+  .btn { padding: 0.1rem var(--space-2); font-size:var(--font-label); border-radius: var(--radius-sm); }
   .dense { border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: transparent; padding: var(--space-2) 0; gap: var(--space-1); }
   .dense:hover { background: var(--row-hover); }
-  .dense .main { font-family: var(--font-sans); font-size: 13px; }
+  .dense .main { font-family: var(--font-sans); font-size:var(--font-label); }
   .dense .footer { min-height: 26px; }
 </style>

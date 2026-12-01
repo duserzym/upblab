@@ -79,7 +79,7 @@
   bind:this={button}
   class="tab icon"
   aria-label="Check for updates"
-  title="Check for updates · UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : ` · ${view.text}`}{updater.standards.warning ? ' · Standards warning' : ''}"
+  title="Check for updates; UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : `; ${view.text}`}{updater.standards.warning ? '; Standards warning' : ''}"
   data-testid="check-updates"
   data-badge={view.badge ? 'true' : undefined}
   aria-busy={view.busy}
@@ -144,7 +144,7 @@
 </div>
 
 <style>
-  button.tab { position: relative; flex: none; width: 30px; height: 30px; padding: 0; }
+  button.tab { position: relative; flex: none; width: var(--control-height); height: var(--control-height); padding: 0; }
   .version { flex: none; cursor: default; }
   .error-details { user-select: text; -webkit-user-select: text; }
   .dot { position: absolute; width: 6px; height: 6px; top: 2px; right: 2px; background: var(--accent); }

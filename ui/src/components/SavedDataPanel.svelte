@@ -23,7 +23,7 @@
     try {
       if (overview.state !== 'ready') await overview.load();
       const counts = await savedData.save(overview.sessions.map(row => row.session), overview.mounts.map(row => row.mount));
-      message = `${counts.fetched} saved · ${counts.unchanged} already current · ${counts.failed} unavailable`;
+      message = `${counts.fetched} saved; ${counts.unchanged} already current; ${counts.failed} unavailable`;
       status = await savedReads.status(target);
     } catch (err) { message = String(err); }
     finally { busy = false; }
@@ -41,7 +41,7 @@
 <section class="glass panel stack" aria-label="Saved on this computer" data-testid="saved-data-settings">
   <h3>Saved on this computer</h3>
   <p class="muted small">UPb Lab keeps a copy of what you viewed on this computer, for each account, so Home and Review work when the server is down. Forget saved data removes this account's copy.</p>
-  {#if status}<p class="small">{status.entries} entries · {(status.bytes / 1024 / 1024).toFixed(1)} MB · {status.newest ? `Newest ${savedDate(status.newest)}` : 'No saved data yet'}</p>{/if}
+  {#if status}<p class="small">{status.entries} entries; {(status.bytes / 1024 / 1024).toFixed(1)} MB; {status.newest ? `Newest ${savedDate(status.newest)}` : 'No saved data yet'}</p>{/if}
   <div class="row">
     <button class="btn small" disabled={busy || !identity.signedIn} onclick={() => void save()}>{busy ? 'Working…' : 'Save recent data now'}</button>
     <button class="btn small" disabled={busy || !status?.entries} onclick={() => confirm = !confirm}>Forget saved data</button>

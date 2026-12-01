@@ -18,7 +18,7 @@
   const target = $derived(mountHomeLink(row, !!oversight.viewAs));
   const action = $derived(atlas && !oversight.viewAs ? `Open images for ${label}` : `Open mount details for ${label}`);
 </script>
-<article class="glass panel mount-card" class:dense data-testid="mount-card">
+<article class="panel mount-card" class:dense data-testid="mount-card">
   <div class="summary">
     <Thumbnail sources={atlas ? row.thumbnails : []} label={label} onvisible={atlas ? () => void overview.loadThumbnails(row.mount.id) : undefined} />
     <div class="details">
@@ -26,7 +26,7 @@
       <p class="muted small ellipsis atlas-name" title={atlasName || undefined}>{atlasName || (dense ? atlas ? 'Published images' : row.detailsPending ? 'Checking images…' : row.atlas === 'error' ? 'Published images unknown' : 'No published images' : '')}</p>
       {#if !dense}<p class="muted small ellipsis" title={row.mount.mount_type}>{row.mount.mount_type || 'Mount'}</p>{/if}
       {#if ownerName(row.mount)}<p class="muted small ellipsis">Owner: {ownerName(row.mount)}</p>{/if}
-      <p class="small counts">{plural(row.mount.grain_count, 'grain')} · {plural(row.mount.spot_count, 'spot')}</p>
+      <p class="small counts">{plural(row.mount.grain_count, 'grain')}; {plural(row.mount.spot_count, 'spot')}</p>
     </div>
     {#if togglePin}<PinButton {label} {pinned} toggle={togglePin} />{/if}
   </div>
@@ -48,7 +48,7 @@
   <AtlasGuidance mount={row.mount.id} from="home" />
 </article>
 <style>
-  .mount-card { position: relative; min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); box-shadow: none; }
+  .mount-card { border:0; border-bottom:1px solid var(--hairline); border-radius:0; background:transparent; position: relative; min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); box-shadow: none; }
   .mount-card:hover, .mount-card:focus-within { border-color: var(--accent); }
   .summary { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
   .details { min-width: 0; flex: 1; }
@@ -58,16 +58,16 @@
   .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .atlas-name { height: 1.2rem; }
   p { margin: 0; }
-  .counts, .badge { font-size: 0.74rem; }
+  .counts, .badge { font-size:var(--font-label); }
   .footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
   .badge { color: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-1); border-color: var(--hairline); border-radius: var(--radius-sm); background: var(--glass); }
   .badge.published { color: var(--accent); }
   .badge svg { width: 1rem; height: 1rem; flex: none; }
   .controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: auto; }
-  .btn { padding: 0.1rem var(--space-2); font-size: 0.74rem; border-radius: var(--radius-sm); }
+  .btn { padding: 0.1rem var(--space-2); font-size:var(--font-label); border-radius: var(--radius-sm); }
   .dense { border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: transparent; padding: var(--space-2) 0; gap: var(--space-1); }
   .dense:hover { background: var(--row-hover); }
-  .dense .main { font-size: 13px; }
+  .dense .main { font-size:var(--font-label); }
   .dense .summary :global(.thumbnail) { width: 3rem; }
   .dense .footer { min-height: 26px; }
 </style>

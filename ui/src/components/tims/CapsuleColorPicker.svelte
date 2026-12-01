@@ -20,6 +20,6 @@
 </div>
 <style>
   .color-picker{gap:5px;min-width:0}.row{gap:8px;flex-wrap:wrap;align-items:center}select{max-width:18rem;min-width:0}p{margin:0}
-  .preview{display:inline-flex;align-items:center;gap:4px;background:#fff;color:#192333;border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:5px 7px;font-size:11px}
-  .preview.dark{background:#121926;color:#e4eafa}.preview i{display:block;width:15px;height:15px;border-radius:2px}
+  .preview{display:inline-flex;align-items:center;gap:4px;background:var(--preview-light-bg);color:var(--preview-light-ink);border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:5px 7px;font-size:var(--font-label)}
+  .preview.dark{background:var(--preview-dark-bg);color:var(--preview-dark-ink)}.preview i{display:block;width:15px;height:15px;border-radius:2px}
 </style>

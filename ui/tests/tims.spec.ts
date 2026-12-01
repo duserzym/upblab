@@ -35,7 +35,7 @@ async function start(page: Page, options: Partial<FakeOptions> = {}) {
   await expect(page.getByRole('region', { name: 'Batch list', exact: true })).toBeVisible();
 }
 async function openBatch(page: Page) {
-  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Krogh (K)', exact: true })).toBeVisible();
 }
 async function openStep(page: Page, name: string) {
@@ -64,11 +64,11 @@ test('filters preserve the lab, use cursor paging, and stay out of the URL', asy
 });
 test('grid has 15 cells, shared atlas crops, labels and per-capsule records', async ({ page }) => {
   await start(page); await openBatch(page); await expect(page.getByTestId('tims-capsule')).toHaveCount(15);
-  const cellImage = page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).getByTestId('tims-grain-image');
+  const cellImage = page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).getByTestId('tims-grain-image');
   await expect(cellImage).toHaveAttribute('data-image-state', 'ready');
   await expect(cellImage.locator('clipPath polygon')).toHaveCount(1); await expect(cellImage.locator('image[href]')).not.toHaveCount(0);
   await expect(cellImage.locator('circle')).not.toHaveClass(/\bdot\b/); await expect(page.getByRole('button', { name: 'K15 empty', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click(); const drawer = page.getByRole('region', { name: 'Capsule details' }); await expect(drawer).toContainText('Invented mount S'); await expect(drawer).toContainText('Invented grain one');
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click(); const drawer = page.getByRole('region', { name: 'Capsule details' }); await expect(drawer).toContainText('Invented mount S'); await expect(drawer).toContainText('Invented grain one');
   await expect(drawer.locator('clipPath polygon')).toHaveCount(1); await expect(drawer.locator('image[href]')).not.toHaveCount(0);
   expect(await cellImage.locator('clipPath').getAttribute('id')).not.toBe(await drawer.locator('clipPath').getAttribute('id')); await drawer.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator('[role=radio][value="ca-step"]').click(); await expect(drawer).toContainText('overridden');
   expect(await readCount(page, '/v1/mounts/mount-demo/atlas')).toBe(1);
@@ -97,7 +97,7 @@ test('loading a grain creates the empty capsule and its selected LA spots with o
   await expect(picker.getByLabel('Invented spot 1')).toBeChecked();
   await expect(picker.getByLabel('Invented spot 2')).toBeChecked();
   await picker.getByRole('button', { name: 'Load into K3' }).click();
-  await expect(page.getByRole('button', { name: 'K3 z3 · Invented spot 1, Invented spot 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'K3 z3; Invented spot 1, Invented spot 2', exact: true })).toBeVisible();
   await expect(page.getByLabel('Linked LA spots')).toContainText('Invented spot 2');
   expect(await writes(page)).toMatchObject([{ method: 'POST', path: '/v1/fractions', body: {
     lab_id: lab, batch_id: batch.id, capsule_number: 3, mineral: 'zircon',
@@ -121,7 +121,7 @@ test('assigns an existing sample directly to TIMS without a mount or laser spot'
   await form.getByRole('combobox', { name: 'Sample', exact: true }).selectOption(sample.id);
   await form.getByLabel('Fraction notes').fill('Picked by hand');
   await form.getByRole('button', { name: 'Assign sample to K3' }).click();
-  await expect(page.getByRole('button', { name: 'K3 z3 · TIMS only', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'K3 z3; TIMS only', exact: true })).toBeVisible();
   expect(await writes(page)).toMatchObject([{ method: 'POST', path: '/v1/fractions', body: { sample_id: sample.id, batch_id: batch.id, capsule_number: 3, sources: [], notes } }]);
   expect(await readCount(page, path)).toBe(1);
   expect(await readCount(page, '/v1/mounts?limit=50')).toBe(1);
@@ -149,13 +149,13 @@ test('opens the Spiking pane for a source-free lab blank and saves its measured 
   await expect(picker.getByRole('option')).toHaveCount(2);
   await picker.selectOption(sample.id);
   await form.getByRole('button', { name: 'Set K3 as a lab blank' }).click();
-  await expect(page.getByRole('button', { name: 'K3 o1 · Lab blank', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'K3 o1; Lab blank', exact: true })).toBeVisible();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await expect(capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true })).toHaveCount(1);
   await expect(capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator('[role=radio][value="spike-step"]')).toHaveAttribute('aria-checked', 'true');
   await expect(capsule.getByRole('heading', { name: 'Spiking', exact: true })).toBeVisible();
-  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g) · Whole grams', exact: true }).fill('24');
-  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g) · Decimal digits', exact: true }).fill('9920');
+  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g); Whole grams', exact: true }).fill('24');
+  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g); Decimal digits', exact: true }).fill('9920');
   await capsule.getByRole('textbox', { name: 'Spike comment' }).fill('Process blank');
   await reply(page, batchPath, 200, { ...batch, steps, spike_versions: { ...batch.spike_versions, [version.id]: { ...version, status: 'current', is_current: true } }, fractions: [...batch.fractions, added], capsule_map: { ...batch.capsule_map, 3: added.id }, spikes: [...batch.spikes, addition] });
   await capsule.getByRole('button', { name: 'Save spike here' }).click();
@@ -171,7 +171,7 @@ test('capsules render while atlas metadata is pending, then tiles fill in', asyn
   const requests = await routeTimsAtlas(page, { holdManifest: pending });
   await openBatch(page);
   await expect(page.getByTestId('tims-capsule')).toHaveCount(15);
-  const crop = page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).getByTestId('tims-grain-image');
+  const crop = page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).getByTestId('tims-grain-image');
   await expect.poll(() => requests.length).toBe(1);
   await expect(crop.locator('image')).toHaveCount(0);
   await expect(crop.locator('polygon')).not.toHaveCount(0);
@@ -183,7 +183,7 @@ test('capsules render while atlas metadata is pending, then tiles fill in', asyn
 test('an unpublished atlas keeps the outline and explains HTTP 404 in its title', async ({ page }) => {
   await start(page, { apiReplies: { '/v1/mounts/mount-demo/atlas': { status: 404, body: { detail: 'No invented atlas is published.' } } } });
   await openBatch(page);
-  const crop = page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).getByTestId('tims-grain-image');
+  const crop = page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).getByTestId('tims-grain-image');
   await expect(crop.locator('title')).toContainText('404');
   await expect(crop.locator('title')).toContainText('No invented atlas is published.');
   await expect(crop.locator('image')).toHaveCount(0); await expect(crop.locator('polygon')).not.toHaveCount(0);
@@ -191,7 +191,7 @@ test('an unpublished atlas keeps the outline and explains HTTP 404 in its title'
 });
 test('failed image loads renew shared atlas access once, then retain the outline', async ({ page }) => {
   await start(page); await routeTimsAtlas(page, { failTiles: true }); await openBatch(page);
-  const crop = page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).getByTestId('tims-grain-image');
+  const crop = page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).getByTestId('tims-grain-image');
   await expect(crop.locator('title')).toContainText('a published tile could not be loaded');
   await expect(crop.locator('image')).toHaveCount(0);
   await expect.poll(() => readCount(page, '/v1/mounts/mount-demo/atlas')).toBe(2);
@@ -205,8 +205,8 @@ test('missing source and operator labels use shared cached names', async ({ page
     [`/v1/tims/batches?limit=200&lab=${lab}&order=-started_on`]: [unnamed], [`/v1/tims/batches/${batch.id}`]: unnamed,
   } });
   await openBatch(page); await expect(page.getByRole('region', { name: 'Chemistry batch' })).toContainText('Invented other analyst');
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
-  await expect(page.getByRole('region', { name: 'Capsule details' })).toContainText('Mount: Shared invented mount · Grain: 3');
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
+  await expect(page.getByRole('region', { name: 'Capsule details' })).toContainText('Mount: Shared invented mount; Grain: 3');
   expect(await readCount(page, '/v1/accounts?limit=500')).toBe(1); expect(await readCount(page, '/v1/mounts/mount-demo')).toBe(1); expect(await readCount(page, '/v1/mounts/mount-demo/elements')).toBe(1);
 });
 for (const [width, height] of [[1280, 800], [1440, 900]]) {
@@ -227,7 +227,7 @@ for (const [width, height] of [[1280, 800], [1024, 640]]) test(`all 15 populated
   const populated = { ...batch, fractions, capsule_map: Object.fromEntries(fractions.map(f => [String(f.capsule_number), f.id])) };
   await page.setViewportSize({ width, height }); await start(page, { fixtures: { [`/v1/tims/batches/${batch.id}`]: populated } }); await openBatch(page);
   for (const fraction of fractions) {
-    await expect(page.getByRole('button', { name: `${fraction.capsule_label} ${fraction.name} · Zircon_1`, exact: true })).toHaveAttribute('title', new RegExp(statusWords(fraction.status)));
+    await expect(page.getByRole('button', { name: `${fraction.capsule_label} ${fraction.name}; Zircon_1`, exact: true })).toHaveAttribute('title', new RegExp(statusWords(fraction.status)));
   }
   expect(await problems(page, 'Populated capsule grid')).toEqual([]);
 });
@@ -299,7 +299,7 @@ test('spike picker chooses registered versions without composition review and ke
   const picker = page.getByRole('region', { name: 'Spike version picker' }); await expect(picker.getByLabel('Solution', { exact: true }).getByRole('option')).toHaveCount(solutions.length + 1); await picker.getByLabel('Solution', { exact: true }).selectOption('synthetic-solution'); await picker.getByLabel('Subfraction', { exact: true }).selectOption('synthetic-bottle'); await picker.getByRole('checkbox', { name: 'Show older versions' }).check(); await picker.getByLabel('Version', { exact: true }).selectOption(version.id);
   await expect(picker.getByRole('region', { name: 'Spike composition' })).toHaveCount(0); await expect(picker).toContainText('not current'); expect(await writes(page)).toHaveLength(0);
   await picker.getByRole('button', { name: 'Use version' }).click(); await expect(picker).toHaveCount(0); expect(await writes(page)).toHaveLength(0);
-  await expect(step).toContainText('Spike: Synthetic spike · v1');
+  await expect(step).toContainText('Spike: Synthetic spike; v1');
   await step.getByRole('button', { name: /^(Change|Choose spike)$/ }).click();
   await expect(picker.getByLabel('Solution', { exact: true }).getByRole('option')).toHaveCount(solutions.length + 1);
   expect(await readCount(page, '/v1/tims/spikes?limit=500')).toBe(1);
@@ -326,7 +326,7 @@ test('spikes have a compact catalogue, a default master calibration and disclose
   await expect(catalogue).toContainText('also REF-X'); await expect(catalogue).toContainText('2 current versions');
   const master = detail.getByRole('region', { name: 'EARTHTIME master solution', exact: true });
   await expect(master.getByRole('row', { name: /^View v1/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(composition.getByRole('heading')).toContainText([`${publishedVersion.solution_name} · EARTHTIME master solution · v1`, 'Reference']);
+  await expect(composition.getByRole('heading')).toContainText([`${publishedVersion.solution_name}; EARTHTIME master solution; v1`, 'Reference']);
   await expect(page.getByRole('region', { name: 'Spikes', exact: true })).not.toContainText(/registry|overlay/);
   await expect(detail.getByRole('row', { name: /^View v2/ })).toBeHidden();
   await expect(detail.getByRole('row', { name: /^View v0/ })).toBeHidden();
@@ -434,7 +434,7 @@ test('column reference opens externally and starts an empty batch copy that can 
   await step.getByRole('button', { name: 'Save step here' }).click();
   await expect.poll(() => writes(page)).toHaveLength(1);
   expect((await writes(page))[0]).toMatchObject({ method: 'PATCH', path: `/v1/tims/batches/${batch.id}/steps/${columnStep.id}`, body: { notes: saved.notes } });
-  await step.getByText('Column protocol · edited', { exact: true }).click();
+  await step.getByText('Column protocol; edited', { exact: true }).click();
   await expect(step.getByRole('heading', { name: 'Invented batch protocol', exact: true })).toBeVisible();
   await expect(step.locator('.column-protocol')).toContainText('Record the trial identifier.');
   await expect(step.locator('.attribution')).toHaveText('Boise State Isotope Geology Laboratory · U-Th-Pb Lab Guidebook · edited copy');
@@ -454,10 +454,10 @@ test('capsules retain inherited and saved copies and start empty when their sche
     [`PUT /v1/tims/batches/${batch.id}/fractions/${record.fraction_id}/steps/${columnStep.id}`]: { status: 200, body: record },
   } });
   await openBatch(page);
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const drawer = page.getByRole('region', { name: 'Capsule details' });
   await drawer.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await drawer.getByText('Column protocol · edited', { exact: true }).click();
+  await drawer.getByText('Column protocol; edited', { exact: true }).click();
   await expect(drawer.getByRole('heading', { name: 'Invented inherited protocol', exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Print column protocol' })).toBeVisible();
   await drawer.getByRole('button', { name: 'Edit protocol copy', exact: true }).click();
@@ -501,22 +501,22 @@ test('a new batch inherits its lab protocol, prints it, and seeds batch and caps
   await page.getByRole('form', { name: 'New batch' }).getByLabel('Active capsule set').selectOption(batch.capsule_set_id);
   await page.getByRole('button', { name: 'Create batch', exact: true }).click();
   const step = await openStep(page, 'Column chemistry');
-  await step.getByText('Column protocol · lab protocol rev 3', { exact: true }).click();
+  await step.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
   await expect(step.locator('.column-protocol')).toContainText('Step A: rinse twice.');
   await expect(step.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   await expect(step.getByRole('link', { name: inventedProtocol.title, exact: true })).toHaveAttribute('href', inventedProtocol.source_url);
   await expect(step.locator('.attribution')).toHaveText(inventedProtocol.attribution);
   await step.getByRole('button', { name: 'Edit step', exact: true }).click();
-  await step.getByText('Column protocol · lab protocol rev 3', { exact: true }).click();
+  await step.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
   await step.getByRole('button', { name: 'Add protocol copy', exact: true }).click();
   await expect(step.getByLabel('Protocol text')).toHaveValue(inventedProtocol.text);
   await step.getByRole('button', { name: 'Use inherited protocol', exact: true }).click();
   await step.getByRole('button', { name: 'Cancel edit', exact: true }).click();
   await page.getByRole('radio', { name: 'Capsules', exact: true }).click();
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await capsule.getByText('Column protocol · lab protocol rev 3', { exact: true }).click();
+  await capsule.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
   await capsule.getByRole('button', { name: 'Add protocol copy', exact: true }).click();
   await expect(capsule.getByLabel('Protocol text')).toHaveValue(inventedProtocol.text);
   await capsule.getByLabel('Protocol text').fill('Invented capsule override\nStep B: record the trial.');
@@ -534,10 +534,10 @@ test('saved capsule text overrides batch and lab protocols', async ({ page }) =>
     ...protocolBatch, steps: [...batch.steps, { ...columnStep, notes: writeColumnNotes('', 'Invented batch copy') }],
     fraction_step_records: [...batch.fraction_step_records, record],
   } } });
-  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator(`[role=radio][value="${columnStep.id}"]`).click();
-  await capsule.getByText('Column protocol · edited', { exact: true }).click();
+  await capsule.getByText('Column protocol; edited', { exact: true }).click();
   await expect(capsule.getByRole('heading', { name: 'Invented saved capsule', exact: true })).toBeVisible();
   await expect(capsule.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   await capsule.getByRole('button', { name: 'Use inherited protocol', exact: true }).click();
@@ -581,7 +581,7 @@ test('members see lab protocols read-only and can print the saved text offline',
   await expect(area).toContainText("Only lab owners can edit the lab's column protocol.");
   await expect(area.getByRole('button', { name: /^(Edit|Create) .* lab protocol$/ })).toHaveCount(0);
   const row = area.getByRole('article', { name: 'HCl anion lab protocol', exact: true });
-  await row.getByText('Column protocol · lab protocol rev 3', { exact: true }).click();
+  await row.getByText('Column protocol; lab protocol rev 3', { exact: true }).click();
   await expect(row.locator('.column-protocol')).toContainText('Step A: rinse twice.');
   await expect(row.getByRole('button', { name: 'Print column protocol' })).toBeEnabled();
   expect(await writes(page)).toHaveLength(0);
@@ -679,14 +679,14 @@ test('refused archive stays in Saved edits for retry and retains its history', a
   const calls = await writes(page); expect(calls).toHaveLength(2); expect(calls[0].body).toEqual({ active: false }); expect(calls[0].idempotencyKey).toBe(calls[1].idempotencyKey);
 });
 test('pick notes preview, then a separate confirmation imports the exact plan with a key', async ({ page }) => {
-  await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 200, body: { plan, created: { batches: [batch.id], fractions: ['invented-fraction'], sources: ['invented-source'] } } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('1 batch, 1 fraction, 1 source'); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Sample Synthetic-A (DEMO-2026) · Set Krogh K · Mount Invented mount S · Spot S 1 · Grain Invented grain one'); expect((await writes(page)).map(w => w.path)).toEqual(['/v1/tims/pick-notes/preview']); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); const confirm = page.getByRole('dialog', { name: 'Import pick notes' }); await expect(confirm).toContainText('1 batch, 1 fraction, 1 source'); await confirm.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Imported batches' }).getByRole('button', { name: 'Open batch Krogh · 2026-11-06', exact: true })).toBeVisible(); expect((await writes(page))[1]).toMatchObject({ method: 'POST', path: '/v1/tims/pick-notes/import', body: { text: 'K1-z1:S 1', lab_id: lab } }); expect((await writes(page))[1].idempotencyKey).toBeTruthy();
+  await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 200, body: { plan, created: { batches: [batch.id], fractions: ['invented-fraction'], sources: ['invented-source'] } } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('1 batch, 1 fraction, 1 source'); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Sample Synthetic-A (DEMO-2026); Set Krogh K; Mount Invented mount S; Spot S 1; Grain Invented grain one'); expect((await writes(page)).map(w => w.path)).toEqual(['/v1/tims/pick-notes/preview']); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); const confirm = page.getByRole('dialog', { name: 'Import pick notes' }); await expect(confirm).toContainText('1 batch, 1 fraction, 1 source'); await confirm.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Imported batches' }).getByRole('button', { name: 'Open batch Krogh; 2026-11-06', exact: true })).toBeVisible(); expect((await writes(page))[1]).toMatchObject({ method: 'POST', path: '/v1/tims/pick-notes/import', body: { text: 'K1-z1:S 1', lab_id: lab } }); expect((await writes(page))[1].idempotencyKey).toBeTruthy();
 });
 test('refused preview and a refusal at import show the returned plan and disable import', async ({ page }) => {
   const refused = { ...plan, summary: { ok: 0, refused: 1 }, lines: plan.lines.map(l => ({ ...l, status: 'refused', code: 'capsule_taken', message: 'Invented capsule occupied.' })) };
   await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 409, body: { code: 'pick_notes_refused', detail: 'Invented plan was refused.', plan: refused } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Invented capsule occupied.'); await expect(page.getByRole('button', { name: 'Import confirmed plan' })).toBeDisabled(); await page.getByLabel('Show lines').selectOption('refused'); await expect(page.getByRole('cell', { name: '1. K1-z1:S 1' })).toBeVisible();
 });
 test('view-as is read-only, and top-level tab switches preserve a selected capsule', async ({ page }) => {
-  await start(page); await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click(); await page.getByRole('tab', { name: 'Home', exact: true }).click(); await page.getByRole('tab', { name: 'TIMS', exact: true }).click(); await expect(page.getByRole('region', { name: 'Capsule details' })).toBeVisible();
+  await start(page); await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click(); await page.getByRole('tab', { name: 'Home', exact: true }).click(); await page.getByRole('tab', { name: 'TIMS', exact: true }).click(); await expect(page.getByRole('region', { name: 'Capsule details' })).toBeVisible();
   await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Recipes', exact: true }).click();
   await page.evaluate(() => (window as unknown as { __emit(event: string, payload: unknown): Promise<void> }).__emit('lab-bridge://open', { source: 'sessions', url: 'upbdb://tims/batch/batch-synthetic' }));
   await expect(page.getByRole('heading', { name: 'Krogh (K)', exact: true })).toBeVisible();
@@ -738,7 +738,7 @@ test('a late pick-note preview cannot appear in a different account view', async
 });
 for (const [width, height] of [[1280, 800], [1440, 900], [1024, 640]]) for (const theme of ['light', 'dark']) {
   test(`TIMS panels fit ${width} × ${height}, ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width, height }); await start(page, { store: { theme, themeChosen: true } }); await openBatch(page); await expectTimsBenchFills(page); await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click(); await expect(page.getByRole('img', { name: 'Grain outline and LA spot' }).first()).toBeAttached(); expect(await problems(page, 'TIMS batch')).toEqual([]);
+    await page.setViewportSize({ width, height }); await start(page, { store: { theme, themeChosen: true } }); await openBatch(page); await expectTimsBenchFills(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click(); await expect(page.getByRole('img', { name: 'Grain outline and LA spot' }).first()).toBeAttached(); expect(await problems(page, 'TIMS batch')).toEqual([]);
     const capsule = page.getByRole('region', { name: 'Capsule details' });
     await capsule.getByText('Fraction status and notes', { exact: true }).click();
     expect(await problems(page, 'TIMS fraction form')).toEqual([]);
@@ -757,7 +757,7 @@ for (const [width, height] of [[1280, 800], [1440, 900], [1024, 640]]) for (cons
     // K1 has no spike; K2 has a pinned version and positive recorded weight.
     // Switching capsules must update both the explanation and native option state.
     await capsule.getByRole('button', { name: 'Next capsule', exact: true }).click();
-    await expect(capsule.getByRole('heading', { level: 3 })).toHaveText('K2 · z2');
+    await expect(capsule.getByRole('heading', { level: 3 })).toHaveText('K2; z2');
     if (!await capsule.getByLabel('Status', { exact: true }).isVisible()) await capsule.getByText('Fraction status and notes', { exact: true }).click();
     await expect(capsule.getByLabel('Status', { exact: true })).toHaveAccessibleDescription('');
     await expect(capsule.getByLabel('Status', { exact: true }).getByRole('option', { name: 'spiked', exact: true })).toHaveJSProperty('disabled', false);
@@ -830,16 +830,16 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     for (const query of ['195', 'S 195']) {
       await filter.fill(query);
       await expect(picker.getByRole('button', { name: /ZZ01_S_1950/ })).toHaveCount(0);
-      await picker.getByRole('button', { name: /ZZ01_S_195 · grain 001_ZZ01\/12/ }).click();
+      await picker.getByRole('button', { name: /ZZ01_S_195; grain 001_ZZ01\/12/ }).click();
       await expect(picker.getByLabel('ZZ01_S_195', { exact: true })).toBeChecked();
       await picker.getByRole('button', { name: 'Choose another', exact: true }).click();
     }
     expect(await readCount(page, '/v1/mounts?limit=5&q=ZZ01')).toBe(0);
     expect(await readCount(page, '/v1/mounts/mount-zz01/elements')).toBe(1);
     expect(await problems(page, 'TIMS spot picker')).toEqual([]);
-    await picker.getByRole('button', { name: /ZZ01_S_195 · grain 001_ZZ01\/12/ }).click();
+    await picker.getByRole('button', { name: /ZZ01_S_195; grain 001_ZZ01\/12/ }).click();
     await picker.getByRole('button', { name: 'Load into K3', exact: true }).click();
-    const capsule = page.getByRole('button', { name: 'K3 z3 · ZZ01_S_195', exact: true });
+    const capsule = page.getByRole('button', { name: 'K3 z3; ZZ01_S_195', exact: true });
     await expect(capsule).toHaveAttribute('title', /ZZ01_S_195/);
     await expect(page.getByLabel('Linked LA spots')).toContainText('ZZ01_S_195');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -855,7 +855,7 @@ test('sample submit opens the matching mount among two and preselects its sample
   await filter.press('Enter');
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('Invented ZZ01 spot mount');
   await expect(picker.getByRole('combobox', { name: 'Sample', exact: true })).toHaveValue('ZZ01');
-  await expect(picker.getByRole('button', { name: /ZZ01_S_195 · grain/ })).toBeVisible();
+  await expect(picker.getByRole('button', { name: /ZZ01_S_195; grain/ })).toBeVisible();
   expect(await readCount(page, '/v1/mounts?limit=5&q=ZZ01')).toBe(1);
   // A different sample also changes mounts when one is already open.
   await filter.fill('ZZ02');
@@ -871,8 +871,8 @@ test('ambiguous spot matches list mount choices with full spot names', async ({ 
   await picker.getByRole('searchbox', { name: 'Filter grains' }).fill('ZZ01_S_195');
   await picker.getByRole('button', { name: 'Find spot', exact: true }).click();
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('');
-  await expect(picker.getByRole('button', { name: 'Invented ZZ01 comparison mount · ZZ01_S_195', exact: true })).toBeVisible();
-  await picker.getByRole('button', { name: 'Invented ZZ01 spot mount · ZZ01_S_195', exact: true }).click();
+  await expect(picker.getByRole('button', { name: 'Invented ZZ01 comparison mount; ZZ01_S_195', exact: true })).toBeVisible();
+  await picker.getByRole('button', { name: 'Invented ZZ01 spot mount; ZZ01_S_195', exact: true }).click();
   await expect(picker.getByRole('combobox', { name: 'Mount', exact: true })).toHaveValue('Invented ZZ01 spot mount');
   await expect(picker.getByRole('combobox', { name: 'Sample', exact: true })).toHaveValue('ZZ01');
   expect(await readCount(page, '/v1/mounts/mount-zz01/elements')).toBe(1);
@@ -892,7 +892,7 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) test(`loose-grain caps
     replaces: { id: 'replaced-loose-fraction', name: 'z-old', sample_name: old.sample.name, retired_at: retired.retired_at, retired_by_name: 'Invented analyst', sources: [retired] } }, batch.fractions[1], medium, shortFraction] };
   await start(page, { fixtures: { [`/v1/tims/batches/${batch.id}`]: looseBatch } });
   await openBatch(page);
-  const well = page.getByRole('button', { name: /^K1 z1 · Loose grain LG-invented-1/ });
+  const well = page.getByRole('button', { name: /^K1 z1; Loose grain LG-invented-1/ });
   await expect(well.locator('.well')).toHaveText('LG-invented-1');
   await expect(well).toHaveAttribute('title', /Loose grain LG-invented-1/);
   await expect(well.locator('.fraction-mark')).toHaveAttribute('title', 'Loose grain LG-invented-1');
@@ -901,12 +901,12 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) test(`loose-grain caps
   await expect(well.locator('.capsule-label .loose-label')).toBeVisible();
   await expect(well.locator('.capsule-label .loose-label')).toHaveText('LG-invented-1');
   await expect(well.locator('.capsule-label .loose-label')).toHaveAttribute('title', 'Loose grain LG-invented-1');
-  const short = page.getByRole('button', { name: /^K4 z4 · Loose grain LG-7/ });
+  const short = page.getByRole('button', { name: /^K4 z4; Loose grain LG-7/ });
   await expect(short).toHaveAttribute('data-loose-overflow', 'false');
   await expect(short.locator('.well .fraction-mark')).toBeVisible();
   await expect(short.locator('.capsule-label .loose-label')).toBeHidden();
   expect(await short.locator('.well .fraction-mark').evaluate(node => node.scrollWidth <= node.parentElement!.clientWidth - 4)).toBe(true);
-  const mediumWell = page.getByRole('button', { name: /^K3 z3 · Loose grain H12-z3/ });
+  const mediumWell = page.getByRole('button', { name: /^K3 z3; Loose grain H12-z3/ });
   // Check the rendered font, including fallback fonts on the supervisor's OS.
   const mediumOverflows = await mediumWell.evaluate(node => {
     const mark = node.querySelector<HTMLElement>('.loose-grain-mark')!, well = node.querySelector<HTMLElement>('.well')!;
@@ -919,13 +919,13 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) test(`loose-grain caps
   await well.click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   const card = capsule.getByRole('article');
-  await expect(card).toContainText('Loose grain · Grain: LG-invented-1');
+  await expect(card).toContainText('Loose grain; Grain: LG-invented-1');
   await expect(card).not.toContainText('Not recorded');
-  await expect(card.getByText('Loose grain · No GrainAtlas image.', { exact: true })).toBeVisible();
+  await expect(card.getByText('Loose grain; No GrainAtlas image.', { exact: true })).toBeVisible();
   expect(await card.locator('.loose-image').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }))).toEqual({ width: 104, height: 104 });
   await expect(card.getByTestId('tims-grain-image')).toHaveCount(0);
-  await expect(capsule.getByText('Replaced Loose grain · Grain: LG-invented-old', { exact: true })).toBeVisible();
-  await expect(capsule.getByText(/^Replaced Loose grain · Grain: LG-invented-old · Unknown viewer/)).toBeVisible();
+  await expect(capsule.getByText('Replaced Loose grain; Grain: LG-invented-old', { exact: true })).toBeVisible();
+  await expect(capsule.getByText(/^Replaced Loose grain; Grain: LG-invented-old; Unknown viewer/)).toBeVisible();
   const buttons = capsule.getByRole('button', { name: 'Replace grain', exact: true });
   await expect(buttons).toHaveCount(2);
   for (const button of await buttons.all()) {
@@ -937,7 +937,7 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) test(`loose-grain caps
   await expect(refine).toBeDisabled();
   await expect(refine).toHaveAttribute('title', 'Loose grains have no GrainAtlas project.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: /^K2 z2(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K2 z2(?:; |$)/ }).click();
   const registered = capsule.getByRole('button', { name: 'Replace grain', exact: true });
   await expect(registered).toHaveCount(2);
   for (const button of await registered.all()) await expect(button).toBeEnabled();
@@ -949,11 +949,11 @@ test('Source to replace names loose grains and disables replacement only for the
     { ...batch.fractions[0].sources[0], id: 'registered-source' }] }, batch.fractions[1]] };
   await start(page, { fixtures: { [`/v1/tims/batches/${batch.id}`]: mixed } });
   await openBatch(page);
-  await page.getByRole('button', { name: /^K1 z1 · Loose grain LG-invented-1/ }).click();
+  await page.getByRole('button', { name: /^K1 z1; Loose grain LG-invented-1/ }).click();
   const actions = page.getByRole('region', { name: 'Capsule details' }).getByRole('group', { name: 'Capsule actions' });
   const select = actions.getByRole('combobox', { name: 'Source to replace' });
   const replace = actions.getByRole('button', { name: 'Replace grain', exact: true });
-  await expect(select.getByRole('option', { name: 'Loose grain · Grain: LG-invented-1', exact: true })).toHaveCount(1);
+  await expect(select.getByRole('option', { name: 'Loose grain; Grain: LG-invented-1', exact: true })).toHaveCount(1);
   await expect(replace).toBeDisabled();
   await select.selectOption('registered-source');
   await expect(replace).toBeEnabled();
@@ -968,13 +968,13 @@ for (const crossSample of [false, true]) test(`Replace grain preserves history (
   const elements = { ...correctionElements, grains: correctionElements.grains.map(g => g.id === correctionGrain.id ? { ...g, sample: next.sample.name } : g) };
   await start(page, { fixtures: { ...correctionFixtures, '/v1/mounts/mount-demo/elements': elements } });
   await openBatch(page);
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('group', { name: 'Capsule actions' }).getByRole('button', { name: 'Replace grain', exact: true }).click();
   const picker = page.getByRole('region', { name: 'GrainAtlas picker' });
-  await expect(picker).toContainText('Replacing Invented grain one · spot Zircon_1');
+  await expect(picker).toContainText('Replacing Invented grain one; spot Zircon_1');
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12 · grain 002_Demo\/4/ }).click();
+  await picker.getByRole('button', { name: /Demo-12; grain 002_Demo\/4/ }).click();
   await expect(picker).toContainText(crossSample
     ? `This grain is from Synthetic-B, not ${batch.fractions[0].sample.name}. K1 will hold a new Synthetic-B fraction; z1 is kept as a replaced record.`
     : 'The old grain stays recorded as replaced.');
@@ -983,9 +983,9 @@ for (const crossSample of [false, true]) test(`Replace grain preserves history (
   await reply(page, `POST ${replacementPath}`, 200, next);
   await reply(page, `/v1/tims/batches/${batch.id}`, 200, { ...batch, fractions: [...batch.fractions.filter(f => f.id !== batch.fractions[0].id), next], capsule_map: { ...batch.capsule_map, 1: next.id } });
   await picker.getByRole('button', { name: 'Replace', exact: true }).click();
-  await expect(capsule).toContainText('Replaced Invented grain one (spot Zircon_1) · Invented analyst · 24 Nov 2026 · Wrong grain selected');
-  if (crossSample) await expect(capsule).toContainText(`Replaces z1 · ${batch.fractions[0].sample.name} · Invented analyst · 24 Nov 2026`);
-  await expect(page.getByRole('button', { name: new RegExp(`^K1 ${next.name}(?: · |$)`) })).toHaveAttribute('aria-pressed', 'true');
+  await expect(capsule).toContainText('Replaced Invented grain one (spot Zircon_1); Invented analyst; 24 Nov 2026; Wrong grain selected');
+  if (crossSample) await expect(capsule).toContainText(`Replaces z1; ${batch.fractions[0].sample.name}; Invented analyst; 24 Nov 2026`);
+  await expect(page.getByRole('button', { name: new RegExp(`^K1 ${next.name}(?:; |$)`) })).toHaveAttribute('aria-pressed', 'true');
   const recorded = await writes(page);
   expect(recorded).toHaveLength(1);
   expect(recorded[0]).toEqual({ method: 'POST', path: replacementPath,
@@ -996,12 +996,12 @@ for (const crossSample of [false, true]) test(`Replace grain preserves history (
 
 for (const status of [404, 405, 409]) test(`Replace grain leaves the capsule intact on ${status}`, async ({ page }) => {
   await start(page, { fixtures: correctionFixtures, apiReplies: { [`POST ${replacementPath}`]: { status, body: { detail: 'Invented chemistry record blocks this replacement.' } } } });
-  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await capsule.getByRole('group', { name: 'Capsule actions' }).getByRole('button', { name: 'Replace grain', exact: true }).click();
   const picker = page.getByRole('region', { name: 'GrainAtlas picker' });
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12 · grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
   await picker.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(picker).toContainText(status === 409 ? '409: Invented chemistry record blocks this replacement.' : 'This server does not support Replace grain yet.');
   await expect(capsule).toContainText('Grain: Invented grain one');
@@ -1016,14 +1016,14 @@ for (const status of [404, 405, 409]) test(`Replace grain leaves the capsule int
 for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) for (const theme of ['light', 'dark']) test(`capsule and picker actions stay visible at ${width} × ${height}, ${theme}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await start(page, { store: { theme, themeChosen: true }, fixtures: correctionFixtures });
-  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await openBatch(page); await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' }), picker = page.getByRole('region', { name: 'GrainAtlas picker' });
   const actions = capsule.getByRole('group', { name: 'Capsule actions' });
   await expect(actions.getByRole('button', { name: 'Add source', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(actions.getByRole('button', { name: 'Replace grain', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(capsule.getByRole('button', { name: 'Close capsule' })).toBeInViewport({ ratio: 1 });
   await chooseMount(picker, capsuleMount.label);
-  await picker.getByRole('button', { name: /Demo-12 · grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
   await expect(picker.getByRole('button', { name: 'Add source', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('region', { name: 'Capsule grid' })).toBeInViewport({ ratio: 1 });
   expect(await problems(page, 'Capsule bench with picker')).toEqual([]);
@@ -1068,7 +1068,7 @@ test('mount combobox filters loaded metadata, navigates by keyboard and pages on
   await expect(combo).toHaveAttribute('aria-expanded', 'false');
   await picker.getByRole('button', { name: 'Change mount', exact: true }).click();
   await expect(picker.getByRole('group', { name: 'Recent', exact: true })).toContainText(capsuleMount.label);
-  await combo.fill('other-project'); await expect(options).toContainText('50X · 2 samples · 2 grains');
+  await combo.fill('other-project'); await expect(options).toContainText('50X; 2 samples; 2 grains');
   await combo.press('Escape'); await expect(combo).toHaveValue(capsuleMount.label);
   await combo.fill(''); await combo.press('End'); await expect(combo).toHaveAttribute('aria-activedescendant', /.+-1$/);
   await combo.press('ArrowUp'); await expect(combo).toHaveAttribute('aria-activedescendant', /.+-0$/);
@@ -1082,10 +1082,10 @@ test('mount combobox filters loaded metadata, navigates by keyboard and pages on
 
 test('Refine in GrainAtlas launches project and spot and refreshes a changed mount on return', async ({ page }) => {
   await start(page, { fixtures: correctionFixtures }); await openBatch(page);
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await expect(capsule.locator('.source').getByTestId('tims-grain-image')).toHaveAttribute('data-image-state', 'ready');
-  const puckOutline = page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).locator('polygon.outline');
+  const puckOutline = page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).locator('polygon.outline');
   const puckBefore = await puckOutline.getAttribute('points');
   const outline = capsule.locator('.source polygon.outline');
   await expect(outline).toHaveCount(1); const before = await outline.getAttribute('points');
@@ -1118,7 +1118,7 @@ test('a successful assignment keeps the mount and sample and clears a search hid
   await chooseMount(picker, capsuleMount.label);
   await picker.getByRole('combobox', { name: 'Sample', exact: true }).selectOption(sample);
   await picker.getByRole('searchbox', { name: 'Filter grains' }).fill('Demo-12');
-  await picker.getByRole('button', { name: /Demo-12 · grain/ }).click();
+  await picker.getByRole('button', { name: /Demo-12; grain/ }).click();
   await picker.getByRole('button', { name: 'Load into K3', exact: true }).click();
   const capsule = page.getByRole('region', { name: 'Capsule details' });
   await expect(capsule).toContainText('Loaded z1 into K3.');
@@ -1132,7 +1132,7 @@ test('a successful assignment keeps the mount and sample and clears a search hid
 
 test('Refine falls back to the atlas grain when the source has no spot', async ({ page }) => {
   await start(page, { fixtures: correctionFixtures }); await openBatch(page);
-  await page.getByRole('button', { name: /^K2 z2(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K2 z2(?:; |$)/ }).click();
   await page.getByRole('region', { name: 'Capsule details' }).getByRole('button', { name: 'Refine in GrainAtlas', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __fake: { calls: [string, unknown][] } }).__fake.calls.filter(([command]) => command === 'grainatlas_launch'))).toEqual([
     ['grainatlas_launch', { project: 'project-demo', server: 'http://localhost:8000', code: 'ONE-TIME-FIXTURE', grain: 'atlas-grain-1' }],
@@ -1143,7 +1143,7 @@ test('Refine falls back to the atlas grain when the source has no spot', async (
 test('refine polling pauses when hidden and stops after 10 minutes', async ({ page }) => {
   await page.clock.install();
   await start(page, { fixtures: correctionFixtures }); await openBatch(page);
-  await page.getByRole('button', { name: /^K1 z1(?: · |$)/ }).click();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   await page.getByRole('region', { name: 'Capsule details' }).getByRole('button', { name: 'Refine in GrainAtlas', exact: true }).click();
   await expect.poll(() => readCount(page, '/v1/mounts/mount-demo')).toBe(1);
   await page.clock.runFor(20_000);
@@ -1165,7 +1165,7 @@ test('new batch quietly pins the lab default and Change opens the existing picke
   await start(page);
   await page.getByRole('button', { name: 'New batch', exact: true }).click();
   const form = page.getByRole('form', { name: 'New batch', exact: true });
-  await expect(form).toContainText(`Spike: ${publishedVersion.solution_name} · ${publishedVersion.version}`);
+  await expect(form).toContainText(`Spike: ${publishedVersion.solution_name}; ${publishedVersion.version}`);
   await expect(form.getByText(/review/i)).toHaveCount(0);
   await expect(form.getByRole('region', { name: 'Spike composition' })).toHaveCount(0);
   await form.getByRole('button', { name: 'Change', exact: true }).click();
@@ -1197,8 +1197,8 @@ test('split beginning bottle weight keeps legacy integers and requires decimal d
   await openBatch(page);
   const card = await openStep(page, 'Spiking');
   await card.getByRole('button', { name: 'Edit step', exact: true }).click();
-  const whole = card.getByRole('textbox', { name: 'Invented setup bottle · Beginning weight (g) · Whole grams', exact: true });
-  const decimal = card.getByRole('textbox', { name: 'Invented setup bottle · Beginning weight (g) · Decimal digits', exact: true });
+  const whole = card.getByRole('textbox', { name: 'Invented setup bottle; Beginning weight (g); Whole grams', exact: true });
+  const decimal = card.getByRole('textbox', { name: 'Invented setup bottle; Beginning weight (g); Decimal digits', exact: true });
   await expect(whole).toHaveValue('27'); await expect(decimal).toHaveValue('');
   await whole.fill('28');
   await card.getByRole('button', { name: 'Save step here', exact: true }).click();

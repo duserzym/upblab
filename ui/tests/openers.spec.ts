@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { calls, openReview, inside } from './review-helpers';
+import { calls, openReview, inside, expectReviewLayout } from './review-helpers';
 import { atlasStatusFixture } from './fixtures/atlas-sync';
 import { session, mount, runs, table, reviewFixtures } from './fixtures/review';
 
@@ -294,7 +294,7 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     await page.setViewportSize({ width, height });
     await openReview(page, { fixtures, store: { reviewSplit: true } });
     await select(page);
-    await expect(page.getByRole('radio', { name: 'Balanced', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expectReviewLayout(page, 'Balanced');
     const images = page.locator('[data-review-panel="images"]');
     const metadata = page.locator('[data-review-panel="details"]');
     const edit = images.getByRole('button', { name: 'Edit in grainatlas', exact: true });
@@ -420,7 +420,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     const info = details(page);
     await expect(info.getByRole('heading', { name: 'Zircon_4', exact: true })).toBeVisible();
     await expect(tile).toHaveAttribute('data-collapsed', 'false');
-    await expect(info).toContainText('Sample A · grain area/2');
+    await expect(info).toContainText('Sample A; grain area/2');
     await expect(info).toContainText('559 ± 9 Ma');
     await expect(info).toContainText('discordant');
     await expect(info).toContainText('high ratio scatter');
@@ -431,7 +431,7 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     await inside(info.getByRole('button', { name: 'Edit in UPbRPy Studio', exact: true }), tile);
     const run = info.getByTestId('spot-run');
     await expect(run).toContainText('run-preferre');
-    await expect(run).toContainText('Pipeline 0.1.0 · Demo analyst');
+    await expect(run).toContainText('Pipeline 0.1.0; Demo analyst');
     await expect.poll(async () => {
       const body = await info.evaluate(el => ({ scroll: el.scrollHeight, visible: el.clientHeight }));
       return body.scroll <= body.visible + 1;

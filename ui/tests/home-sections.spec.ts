@@ -45,7 +45,7 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
       await expect(page.getByRole('combobox',{name:'TIMS upload lab',exact:true})).toHaveCount(0);
       const uploadCards=await page.locator('.upload-sections > .home-upload-card').evaluateAll(cards=>cards.map(card=>{const b=card.getBoundingClientRect();return {width:b.width,height:b.height,y:b.y};}));
       expect(uploadCards).toHaveLength(3);
-      for(const card of uploadCards) { expect(card.height).toBe(72); expect(Math.abs(card.width-uploadCards[0].width)).toBeLessThanOrEqual(1); expect(card.y).toBe(uploadCards[0].y); }
+      for(const card of uploadCards) { expect(card.height).toBe(142); expect(Math.abs(card.width-uploadCards[0].width)).toBeLessThanOrEqual(1); expect(card.y).toBe(uploadCards[0].y); }
       await fixedHome(page);
       expect(await page.getByTestId('home-columns').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
       await expect(page.getByRole('button', { name: 'Refresh sessions and mounts', exact: true })).toHaveCount(1);
@@ -53,7 +53,7 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
         const column = page.getByRole('region', { name, exact: true });
         await expect(column.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
         const rows = await column.locator('.toolbar-controls').evaluate(el => new Set([...el.querySelectorAll('input, select, button')].map(control => { const box = control.getBoundingClientRect(); return Math.round(box.y + box.height / 2); })).size);
-        expect(rows).toBeLessThanOrEqual(width === 1512 ? 1 : 2);
+        expect(rows).toBeLessThanOrEqual(2);
       }
       const actions = (await page.getByTestId('open-panel').boundingBox())!;
       const views = (await page.getByRole('navigation', { name: 'Home view' }).boundingBox())!;
@@ -72,7 +72,7 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
       }
       await innerScroll(page.getByTestId('links-scroll'));
       await fixedHome(page);
-      await page.getByRole('radio', { name: 'Records · Samples and Projects', exact: true }).click();
+      await page.getByRole('radio', { name: 'Records; Samples and Projects', exact: true }).click();
       await expect(page.getByTestId('home-columns')).toBeHidden();
       for (const name of ['Samples', 'Projects']) await inside(page, page.getByRole('region', { name, exact: true }));
       await innerScroll(page.getByTestId('samples-list'));
@@ -111,14 +111,14 @@ for (const desktop of [true, false]) {
     await expect(strip.getByTestId('pinned-item')).toHaveCount(2);
     await expect(strip).toContainText('Board session 0');
     await expect(strip).toContainText('Zircon_mount_1');
-    await page.getByRole('button', { name: 'Show not reduced →', exact: true }).click();
+    await page.getByRole('button', { name: 'Show not reduced', exact: true }).click();
     await expect(page.getByTestId('session-card')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Not reduced', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Not reduced', exact: true }).click();
     await expect(page.getByTestId('session-card')).toHaveCount(homeSessions.length);
-    await page.getByRole('button', { name: 'Show without atlas →', exact: true }).click();
+    await page.getByRole('button', { name: 'Show without atlas', exact: true }).click();
     await expect(page.getByTestId('mount-card')).toHaveCount(homeMounts.length - homeAtlasMounts.length);
-    await page.getByRole('radio', { name: 'Records · Samples and Projects', exact: true }).click();
+    await page.getByRole('radio', { name: 'Records; Samples and Projects', exact: true }).click();
     await expect.poll(async () => (await storedLayout(page, desktop)).homeSections).toMatchObject({ view: 'records', mounts: { atlasFilter: 'without' } });
     await expect.poll(async () => Object.values((await storedLayout(page, desktop)).homePins as Record<string, unknown[]>)[0]?.length).toBe(2);
     await page.reload();
@@ -128,6 +128,7 @@ for (const desktop of [true, false]) {
     await fixedHome(page);
     await strip.getByRole('button', { name: 'Unpin Board session 0', exact: true }).click();
     await expect(strip.getByTestId('pinned-item')).toHaveCount(1);
+    await page.getByLabel('More Home actions',{exact:true}).click();
     await page.getByRole('button', { name: 'Reset Home layout', exact: true }).click();
     await expect(page.getByTestId('home-columns')).toBeVisible();
     await expect(page.getByTestId('mount-card')).toHaveCount(homeMounts.length);
@@ -209,7 +210,7 @@ for (const desktop of [true, false]) {
       await page.getByLabel('Open a link', { exact: true }).fill('invalid://invented-narrow');
       await page.getByRole('region', { name: 'Links', exact: true }).getByRole('button', { name: 'Open', exact: true }).click();
       expect(await problems(page, 'Scrolling Home')).toEqual([]);
-      await page.getByRole('radio', { name: 'Records · Samples and Projects', exact: true }).click();
+      await page.getByRole('radio', { name: 'Records; Samples and Projects', exact: true }).click();
       for (const name of ['Samples', 'Projects']) {
         const column = page.getByRole('region', { name, exact: true });
         expect((await column.boundingBox())!.height).toBeGreaterThanOrEqual(420);
@@ -246,7 +247,7 @@ test('thousands of invented sessions remain capped and make no request per row o
   await expect(page.getByTestId('home-summary')).toContainText('2400 sessions');
   const before = reads.length;
   await page.getByTestId('session-card').first().getByRole('button', { name: /^Pin / }).click();
-  await page.getByRole('button', { name: 'Show not reduced →', exact: true }).click();
+  await page.getByRole('button', { name: 'Show not reduced', exact: true }).click();
   await page.getByRole('region', { name: 'Sessions', exact: true }).getByRole('button', { name: 'Load the rest', exact: true }).click();
   await expect(page.getByTestId('session-card')).toHaveCount(2400);
   expect(reads.length).toBe(before);
@@ -291,7 +292,7 @@ for (const state of ['signed-out','no-lab','unauthorized','server-error'] as con
     await expect(status).toContainText(state==='signed-out'?'Sign in to upload TIMS files':state==='no-lab'?'No lab available for TIMS uploads':state==='unauthorized'?'401':'503: Invented lab outage');
     await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeDisabled();
     await expect(card.getByRole('button',{name:'Reload labs',exact:true})).toHaveCount(0);
-    expect((await card.boundingBox())!.height).toBe(72); expect((await status.boundingBox())!.height).toBe(12);
+    expect((await card.boundingBox())!.height).toBe(142); expect((await status.boundingBox())!.height).toBe(34);
     const frame=await card.boundingBox();
     if(state==='signed-out'||state==='unauthorized') {
       await status.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -311,6 +312,6 @@ test('Home TIMS offers a compact choice for multiple labs without writing',async
   const card=page.getByRole('region',{name:'TIMS uploads',exact:true});
   await card.getByRole('combobox',{name:'TIMS upload lab',exact:true}).selectOption('b');
   await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
-  expect((await card.boundingBox())!.height).toBe(72);
+  expect((await card.boundingBox())!.height).toBe(142);
   expect(await page.evaluate(()=>(window as unknown as {__fake:{writes:unknown[]}}).__fake.writes)).toEqual([]);
 });

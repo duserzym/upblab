@@ -88,13 +88,13 @@
   }
 </script>
 <section class="stack group-editor" aria-label="Group editor">
-  <div class="group-heading stack"><h3>Group editor</h3><p class="small">{fractions.length} assigned capsules · {active.length} remaining</p><p class="small muted">Only edited fields apply. Mixed fields stay unchanged.</p></div>
+  <div class="group-heading stack"><h3>Group editor</h3><p class="small">{fractions.length} assigned capsules; {active.length} remaining</p><p class="small muted">Only edited fields apply. Mixed fields stay unchanged.</p></div>
   <div class="group-content stack">
     <SampleWeight {batch} fractions={active} editable={weightEditable} group />
-    {#if batch.completed_at}<p class="small">Completed batch · sample weight only. Reopen it for chemistry or other edits.</p>{/if}
+    {#if batch.completed_at}<p class="small">Completed batch. Only sample weight can be edited. Reopen it for chemistry or other edits.</p>{/if}
     {#if weightFraction}
       <section class="panel stack" aria-label="Selected capsule weight entry">
-        <h4>{weightFraction.capsule_label} · {weightFraction.name} · {weightIndex! + 1} of {active.length}</h4>
+        <h4>{weightFraction.capsule_label}; {weightFraction.name}; {weightIndex! + 1} of {active.length}</h4>
         <MassInput bind:this={weightInput} label="Spike weight (g)" value={weight} onchange={value => weight = value} {disabled}
           ondecimalkeydown={e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); if (e.shiftKey && e.key === 'Tab') void startWeights(Math.max(0, weightIndex! - 1)); else void saveWeight(); } }} />
         <p class="small muted">Decimal digits: Tab or Enter saves and advances. Shift+Tab goes back. Left arrow at the start edits whole grams.</p>
@@ -105,7 +105,7 @@
       {#each sections as section (section.key)}
         <details class="panel group-section" open={expanded[section.key] ?? false}>
           <!-- Native toggle events are queued: a draft render can otherwise restore stale open state first. -->
-          <summary onclick={event => { event.preventDefault(); expanded = { ...expanded, [section.key]: !(expanded[section.key] ?? false) }; }}>{section.label}{Object.keys(drafts[section.key] ?? {}).length ? ' · edited' : ''}</summary>
+          <summary onclick={event => { event.preventDefault(); expanded = { ...expanded, [section.key]: !(expanded[section.key] ?? false) }; }}>{section.label}{Object.keys(drafts[section.key] ?? {}).length ? '; edited' : ''}</summary>
           <div class="stack section-fields" role="group" aria-label={section.label}>
             <GroupSection {batch} {fractions} {section} touched={drafts[section.key] ?? {}} defaultChoice={defaults[section.key] ?? false} {disabled} draftPending={hasDraft || !!preview}
               onfield={(key, value) => set(section.key, key, value)} ondefault={value => { defaults = { ...defaults, [section.key]: value }; preview = null; }}

@@ -81,7 +81,7 @@
           <h2>Connecting to UPbDB…</h2>
           <p class="muted mono">{appUrl}</p>
         {:else}
-          <div class="row"><span class="dot" style="background: var(--danger)"></span><h2>UPbDB server unreachable</h2></div>
+          <div class="row"><h2>UPbDB server unreachable</h2></div>
           <p class="muted">
             {unreachable} <code>{appUrl}</code>, but nothing answered there. This tab is UPbDB's own page and needs the server. Home and Review show the data saved on this computer.
           </p>

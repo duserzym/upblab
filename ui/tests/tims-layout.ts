@@ -111,14 +111,14 @@ export async function expectTimsBenchFills(page: Page) {
     expect(sizes.length, `${selector} exists`).toBeGreaterThan(0);
     for (const size of sizes) expect(size, `${selector} font size`).toBeGreaterThanOrEqual(minimum);
   }
-  const textFits = await page.locator('.board .capsule-label').first().evaluate(label => {
+  const textFits = await page.locator('.board .capsule-label').evaluateAll(labels => {
     const canvas = document.createElement('canvas'), context = canvas.getContext('2d')!;
-    return [['strong', 'K15'], ['.readiness-mark', 'G ✓ S ✓']].every(([selector, text]) => {
+    return labels.every(label => [['strong', 'K15'], ['.readiness-mark', 'G✓ S✓']].every(([selector, complete]) => {
       const node = label.querySelector<HTMLElement>(selector)!;
       const css = getComputedStyle(node);
       context.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
-      return context.measureText(text).width <= node.clientWidth;
-    });
+      return [complete, node.textContent ?? ''].every(text => context.measureText(text).width <= node.clientWidth);
+    }));
   });
   expect(textFits, 'fixed label boxes fit actual capsule and readiness text').toBe(true);
 }

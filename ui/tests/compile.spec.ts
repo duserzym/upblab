@@ -17,6 +17,12 @@ test('inactive Compile renders no workspace controls and retains the draft when 
   await expect(page.getByLabel('Compilation name',{exact:true})).toHaveValue('Unsaved draft');
   expect(await writes(page)).toEqual([]);
 });
+async function savedChoices(page:import('@playwright/test').Page){
+  const picker=page.getByLabel('Choose compilation',{exact:true});
+  if(await picker.getAttribute('aria-expanded')!=='true')await picker.click();
+  const select=page.getByLabel('Saved compilations');await expect(select).toBeVisible();return select;
+}
+async function chooseSaved(page:import('@playwright/test').Page,id:string){await (await savedChoices(page)).selectOption(id);}
 async function addSources(page:import('@playwright/test').Page){await page.getByRole('button',{name:'Add another sample',exact:true}).click();await expect(page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true})).toBeVisible();await page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true}).check();const tims=page.getByRole('checkbox',{name:/Include .*2026-11-30/}).first();await tims.check();}
 test('builds mixed sources, linked selection, filters, basis warnings, legend and reference-only save',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true,apiReplies:{'POST /v1/compilations':{status:201,body:{...saved,name:'My compilation'}}}});await addSources(page);
@@ -30,12 +36,12 @@ test('builds mixed sources, linked selection, filters, basis warnings, legend an
 });
 test('reopens changed sources, handles 409 with both versions, keeps mine at the current revision',async({page})=>{
   await openWorkbench(page,{compile:true,apiReplies:{[`PATCH /v1/compilations/${saved.id}`]:{status:409,body:{code:'stale_revision',detail:'Changed',current:{...saved,revision:3,name:'Theirs'}}}}});
-  await page.getByLabel('Saved compilations').selectOption(saved.id);await page.getByRole('button',{name:'Inspect',exact:true}).click();await expect(page.getByRole('list',{name:'Basis notes'})).toContainText('re-reduced since saved');await page.getByRole('radio',{name:'Results',exact:true}).click();await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(31);await page.getByLabel('Compilation name',{exact:true}).fill('Mine');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.locator('.conflict')).toContainText('Mine');await expect(page.locator('.conflict')).toContainText('Theirs');
+  await chooseSaved(page,saved.id);await page.getByRole('button',{name:'Inspect',exact:true}).click();await expect(page.getByRole('list',{name:'Basis notes'})).toContainText('re-reduced since saved');await page.getByRole('radio',{name:'Results',exact:true}).click();await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(31);await page.getByLabel('Compilation name',{exact:true}).fill('Mine');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.locator('.conflict')).toContainText('Mine');await expect(page.locator('.conflict')).toContainText('Theirs');
   await page.evaluate(({saved})=>{(window as unknown as {__fake:{apiReplies:Record<string,unknown>}}).__fake.apiReplies[`PATCH /v1/compilations/${saved.id}`]={status:200,body:{...saved,revision:4,name:'Mine'}};},{saved});
   await page.getByRole('button',{name:'Keep mine',exact:true}).click();await expect.poll(async()=>(await writes(page)).filter(w=>w.method==='PATCH').length).toBe(2);expect((await writes(page)).filter(w=>w.method==='PATCH').at(-1)?.body).toMatchObject({expected_revision:3,name:'Mine'});
 });
 test('local-only fallback stores references and can reopen without server writes',async({page})=>{
-  await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true,apiReplies:{'/v1/compilations?limit=200':{status:404,body:{detail:'Not found'}}}});await expect(page.getByText(/On this computer only · private/)).toBeVisible();await addSources(page);await page.getByLabel('Compilation name',{exact:true}).fill('Local comparison');await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByLabel('Saved compilations')).toContainText('Local comparison');const id=await page.getByLabel('Saved compilations').inputValue();expect(id).toMatch(/^local-/);await page.getByLabel('Saved compilations').selectOption('');await page.getByLabel('Saved compilations').selectOption(id);await expect(page.getByLabel('Compilation name',{exact:true})).toHaveValue('Local comparison');expect(await writes(page)).toEqual([]);
+  await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true,apiReplies:{'/v1/compilations?limit=200':{status:404,body:{detail:'Not found'}}}});await expect(page.getByText(/On this computer only. Private./)).toBeVisible();await addSources(page);await page.getByLabel('Compilation name',{exact:true}).fill('Local comparison');await page.getByRole('button',{name:'Save',exact:true}).click();const choices=await savedChoices(page);await expect(choices).toContainText('Local comparison');const id=await choices.inputValue();expect(id).toMatch(/^local-/);await chooseSaved(page,'');await chooseSaved(page,id);await expect(page.getByLabel('Compilation name',{exact:true})).toHaveValue('Local comparison');expect(await writes(page)).toEqual([]);
 });
 test('retrying an unchanged save retains its idempotency key',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true,apiReplies:{'POST /v1/compilations':{status:500,body:{detail:'Invented temporary failure'}}}});await addSources(page);
@@ -69,7 +75,7 @@ test('saved compilation passes its link and arguments to the Studio launcher',as
   const {workbenchFixtures}=await import('./fixtures/review5b');
   await openReview(page,{fixtures:workbenchFixtures,studioFound:true,store:{studioPath:'/Applications/UPbRPy Studio.app'}});
   await page.getByRole('tab',{name:'Compile',exact:true}).click();
-  await page.getByLabel('Saved compilations').selectOption(saved.id);
+  await chooseSaved(page,saved.id);
   await page.getByLabel('More compilation actions').click();
   const open=page.getByRole('button',{name:'Open in Studio',exact:true});await expect(open).toBeEnabled();await open.click();
   await expect.poll(async()=>(await calls(page)).filter(([c])=>c==='studio_launch').length).toBe(1);
@@ -86,7 +92,7 @@ test('unsaved and local-only compilations explain the save-first requirement',as
   await page.getByLabel('More compilation actions').click();
   const action=page.getByRole('button',{name:'Save the compilation to the lab server first',exact:true});await expect(action).toBeDisabled();
   await page.getByLabel('More compilation actions').click();await addSources(page);
-  await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByLabel('Saved compilations')).not.toHaveValue('');
+  await page.getByRole('button',{name:'Save',exact:true}).click();await expect(await savedChoices(page)).not.toHaveValue('');await page.getByLabel('Choose compilation',{exact:true}).click();
   await page.getByLabel('More compilation actions').click();await expect(action).toBeDisabled();
   expect((await calls(page)).filter(([c])=>c==='studio_launch')).toHaveLength(0);
 });
@@ -95,7 +101,7 @@ test('compilation launcher failure is shown in Compile',async({page})=>{
   const {openReview}=await import('./review-helpers');
   const {workbenchFixtures}=await import('./fixtures/review5b');
   await openReview(page,{fixtures:workbenchFixtures,studioFound:true,studioLaunchErrors:['Invented launcher failure']});
-  await page.getByRole('tab',{name:'Compile',exact:true}).click();await page.getByLabel('Saved compilations').selectOption(saved.id);
+  await page.getByRole('tab',{name:'Compile',exact:true}).click();await chooseSaved(page,saved.id);
   await page.getByLabel('More compilation actions').click();await page.getByRole('button',{name:'Open in Studio',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Open in Studio failed'})).toContainText('Invented launcher failure');
   await expect(page.getByTestId('compile-view')).toBeVisible();

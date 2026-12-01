@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { canvasColor, storedNeutralInk } from '../../lib/chart-colors';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { containedPopover } from '../../lib/contained-popover';
@@ -151,7 +152,8 @@
   let previousTargetList: typeof pointTargets | undefined;
   function placeTarget(target: PointTarget) {
     const node = targetElements.get(target.spot.key);
-    if (node) { node.style.left = `${target.x}px`; node.style.top = `${target.y}px`; }
+    // Keep the full 12 px target inside its live chart during a resize too.
+    if (node) { node.style.left = `clamp(6px, ${target.x}px, calc(100% - 6px))`; node.style.top = `clamp(6px, ${target.y}px, calc(100% - 6px))`; }
   }
   function targetFlags(node: HTMLButtonElement, key: string) {
     targetElements.set(key, node);
@@ -191,6 +193,10 @@
   $effect(() => {
     if (!visible() || !host)
       return;
+    // Start at the mounted size; the observer's first delivery is asynchronous.
+    // Default 400 × 300 coordinates can otherwise escape a narrow inspector.
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.floor(rect.width)); height = Math.max(1, Math.floor(rect.height));
     // No debounce: newly exposed space must receive drags after maximize.
     // Resize the existing canvas without writing the bindable viewport.
     return observePlotSize(host, (w, h) => { width = w; height = h; });
@@ -207,8 +213,9 @@
       return;
     void settings.effectiveTheme;
     const css = getComputedStyle(document.documentElement);
+    const labelPixels = parseFloat(css.getPropertyValue('--font-label')) || 13;
     const axis = css.getPropertyValue('--plot-axis').trim(), grid = css.getPropertyValue('--plot-grid').trim();
-    const contrastInk=(ink:string)=>ink==='#000000'?axis:ink;
+    const contrastInk=(ink:string)=>ink===storedNeutralInk?axis:canvasColor(css,ink);
     const pixel = (u: uPlot, p: Point): Point => [u.valToPos(p[0], 'x', true), u.valToPos(p[1], 'y', true)];
     const path = (u: uPlot, points: (Point | null)[], close = false) => {
       const ctx = u.ctx;
@@ -313,7 +320,7 @@
         const flush = () => { if (upper.length) {
           path(u, [...upper, ...lower.reverse()], true);
           painted = true;
-          ctx.fillStyle = b.color;
+          ctx.fillStyle = canvasColor(css, b.color);
           ctx.globalAlpha = 0.15;
           ctx.fill();
         } upper = []; lower = []; };
@@ -343,7 +350,7 @@
         if (guide.path.some(valid)) count(series, 'paths');
         if (guide.point && valid(guide.point)) {
           const [x, y] = pixel(u, guide.point);
-          ctx.font = `${11 * dpr}px system-ui`;
+          ctx.font = `${labelPixels * dpr}px system-ui`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
           const label = guide.label ?? '';
@@ -477,9 +484,10 @@
     // Log axes: label and grid only whole decades (uPlot's default draws every minor line).
     const decades = (_u: uPlot, splits: number[]) => splits.map(v => v != null && v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : null);
     const plotHost = host;
+    const axisFont = `${getComputedStyle(host).getPropertyValue('--font-label').trim() || '13px'} system-ui`;
     const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
-      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
-        { label: isotopeLabel(untrack(() => yLabel)), ...(yAxisInset ? {labelFont:'bold 12px system-ui'} : {}), labelSize: yAxisInset ? 24 : 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
+      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
+        { label: isotopeLabel(untrack(() => yLabel)), ...(yAxisInset ? {labelFont:`bold ${axisFont}`} : {}), labelSize: yAxisInset ? 24 : 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
     };
     const plot = untrack(() => new uPlot(opts, [[], []], plotHost));
@@ -753,18 +761,18 @@
 {/if}
 {#if legend}<div class="legend small" aria-label="Sample legend">{#each data.legend as sample (sample.key)}
   <button class="chip" class:dimmed={!sample.shown} aria-pressed={sample.shown} aria-label={`${sample.shown ? 'Hide' : 'Show'} ${sample.name}`}
-    title="Click to toggle · Shift-click to toggle a range · Alt/Option-click or Alt+Enter/Space to show only this sample"
+    title="Click to toggle; Shift-click to toggle a range; Alt/Option-click or Alt+Enter/Space to show only this sample"
     onclick={e => visibility?.toggle(sample.key, e)} onkeydown={e => visibility?.keydown(sample.key, e)}><i style:background={color(sample.name)}></i>{sample.name}</button>
 {/each}</div>{/if}
 {#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
 <style>
-  .plot-toolbar{display:flex;align-items:center;gap:3px;height:28px;flex:none;min-width:0;white-space:nowrap;}
+  .plot-toolbar{display:flex;align-items:center;gap:3px;min-height:var(--control-height);flex:none;min-width:0;white-space:nowrap;}
   .compact-navigation{display:flex;align-items:center;margin-left:auto;flex:none;gap:0;}
-  .plot-overflow{padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);font-size:11px;gap:6px;}
+  .plot-overflow{padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);font-size:var(--font-label);gap:6px;}
   .plot-overflow:not(:popover-open){display:none;}
   .chart.compact{min-height:90px;}
   .spot-menu {background:var(--plot-bg);color:var(--text);gap:4px;padding:6px;border:1px solid var(--hairline);}
-  .spot-menu:not(:popover-open) {display:none;} .spot-menu .btn {white-space:normal;justify-content:space-between;text-align:left;font-size:0.78rem;}
+  .spot-menu:not(:popover-open) {display:none;} .spot-menu .btn {white-space:normal;justify-content:space-between;text-align:left;font-size:var(--font-label);}
   .chart { position:relative; flex:1; min-height:150px;min-width:0;border-radius:var(--radius-sm); background:var(--plot-bg); overflow:hidden; }
   .point-targets {position:absolute;inset:0;pointer-events:none;z-index:1;}
   .hover-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
@@ -778,10 +786,10 @@
   .navigation {gap:4px;flex:none;}
   .navigation-secondary {display:contents;}
   @container (max-width:760px) {.navigation-secondary {display:none;}}
-  .zoom-axis select {font-size:0.72rem;padding:2px 4px;}
+  .zoom-axis select {font-size:var(--font-label);padding:2px 4px;}
   .canvas { position:absolute; inset:0; }
   .legend { display:flex; flex-wrap:wrap; gap:4px 12px; padding:4px; overflow-wrap:anywhere; }
-  .legend .chip { gap:5px; padding:2px 6px; font-size:0.72rem; }
+  .legend .chip { gap:5px; padding:2px 6px; font-size:var(--font-label); }
   .legend .dimmed {opacity:0.45;}
   i { width:10px;height:10px;flex:none;border-radius:50%; }
   .band-tooltip{left:8px;bottom:8px;max-width:calc(100% - 16px)!important;max-height:calc(100% - 16px);overflow:hidden;}

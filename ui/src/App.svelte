@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon, { type IconName } from './components/ui/Icon.svelte';
   import IconButton from './components/ui/IconButton.svelte';
   import OutboxStatus from './components/OutboxStatus.svelte';
   import { outbox, currentOutboxScope } from './lib/outbox.svelte';
@@ -40,6 +41,7 @@
   import { shell, type View } from './lib/shell.svelte';
   import { desktopModules, isDesktop, logWarn } from './lib/platform';
 
+  const tabIcons: Partial<Record<View, IconName>> = {home:'home',sessions:'sessions',review:'review',compile:'compile',reduce:'reduce',tims:'tims',people:'person'};
   const shortcuts: View[] = ['home','sessions','review','reduce','tims','compile'];
   const fixedTabs: { id: View; label: string; hint: string }[] = [
     { id: 'home', label: 'Home', hint: 'Overview and links' },
@@ -232,7 +234,7 @@
           class="tab"
           aria-selected={shell.view === t.id}
           title={shortcuts.includes(t.id) ? `${t.hint} (Ctrl/⌘ ${shortcuts.indexOf(t.id) + 1})` : t.hint}
-          onclick={() => shell.show(t.id)}>{t.label}</button
+          onclick={() => shell.show(t.id)}><span class="tab-symbol"><Icon kind={tabIcons[t.id] ?? 'rows'} /></span>{t.label}</button
         >
       {/each}
     </div>
@@ -246,11 +248,12 @@
       <button
         class="tab account"
         class:signed-in={identity.signedIn}
+        aria-describedby={identity.signedIn ? 'account-connection' : undefined}
         aria-pressed={identity.signedIn ? shell.view === 'account' : undefined}
         title={identity.signedIn ? 'Open your account' : `Sign in to ${identity.target.server}`}
         onclick={() => identity.signedIn ? shell.show('account') : (identity.dialog = true)}
       >
-        {#if identity.signedIn}<span class="dot" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-name" title={identity.label}>{identity.label}</span>{:else}Sign in{/if}
+        {#if identity.signedIn}<span class="dot" aria-hidden="true" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-name" title={identity.label}>{identity.label}</span><span id="account-connection" hidden>{connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'Account offline or server unavailable' : 'Signed in'}</span>{:else}Sign in{/if}
       </button>
     {/if}
     <IconButton icon="settings" label="Settings" title="Settings (Ctrl/⌘ ,)" aria-pressed={shell.view === 'settings'}

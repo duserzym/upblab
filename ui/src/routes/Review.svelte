@@ -320,14 +320,14 @@
 {/snippet}
 <section id="review-data-pane" class="view review" class:hidden={!active} aria-label="Review results" data-testid="review-view">
   {#snippet methods()}<SegmentedControl label="Review method" size="small" options={[{value:'la',label:'LA-ICP-MS'},{value:'tims',label:'TIMS'}]} bind:value={method} />{/snippet}
-  {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} />{:else}<div class="method-bar">{@render methods()}</div>{/if}
+  {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} />{/if}
   {#if method === 'la'}
   <div class="la-review">
   <div class="toolbar glass">
-    <ScopePicker {active}>
+    <ScopePicker {active} {methods}>
       {#snippet actions()}
-        <button class="btn refresh-database" disabled={review.state !== 'ready' || !review.scope || reviewRefresh.state === 'loading'}
-          aria-busy={reviewRefresh.state === 'loading'} aria-describedby="review-refresh-status" onclick={() => void reviewRefresh.refresh()}>{reviewRefresh.state === 'loading' ? 'Refreshing…' : 'Refresh database'}</button>
+        <button class="btn refresh-database" aria-label={reviewRefresh.state === 'loading' ? 'Refreshing…' : 'Refresh database'} title="Refresh database" disabled={review.state !== 'ready' || !review.scope || reviewRefresh.state === 'loading'}
+          aria-busy={reviewRefresh.state === 'loading'} aria-describedby="review-refresh-status" onclick={() => void reviewRefresh.refresh()}><span aria-hidden="true">↻</span></button>
         <div class="layout-presets">{@render layoutButtons()}</div>
         <button class="chip layout-toggle" aria-expanded={layoutsOpen} aria-controls="review-layout-presets" onclick={() => layoutsOpen = !layoutsOpen}>Layout</button>
         <label class="split-toggle"><input type="checkbox" checked={settings.reviewSplit} onchange={e=>void settings.update({reviewSplit:e.currentTarget.checked})} /> SEM images</label>
@@ -354,7 +354,7 @@
                 <div class="sample-toggle">
                 <button class="chip sample-chip" aria-label={`${reference ? 'Standard' : 'Sample'} ${sample.name}`}
                   aria-pressed={samplesShown.includes(sample.key)}
-                  title={`${sample.name} (${plural(sample.count, 'spot')}) · Click to toggle · Shift-click to toggle a range · Alt/Option-click or Alt+Enter/Space to show only this sample`}
+                  title={`${sample.name} (${plural(sample.count, 'spot')}); Click to toggle; Shift-click to toggle a range; Alt/Option-click or Alt+Enter/Space to show only this sample`}
                   onclick={e=>showSample(sample.key,e)} onkeydown={e=>sampleKeydown(sample.key,e)}>
                   <i style:background={color(sample.name)}></i><span>{sample.name}</span><small>{sample.count}</small>
                 </button>
@@ -378,7 +378,7 @@
   <GrainAtlasLocalNotice {active} view="review" />
   <ReviewDock bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
     {#snippet imagesTitle()}
-      <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{' · '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{' · '}{imageHeading.samples}{/if}{/if}</span>
+      <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{'; '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{'; '}{imageHeading.samples}{/if}{/if}</span>
     {/snippet}
     {#snippet headerActions(pane)}
       {#if pane === 'images'}
@@ -392,10 +392,10 @@
     {#snippet detailsRail(expand)}
       <div class="details-summary">
         {#if review.region}
-          <button class="summary-name region-rail" title="Region summary: expand Spot metadata to see sessions and counts" onclick={expand}>{review.mounts.find(mount => mount.id === review.region?.mount)?.label ?? review.region.mountLabel}{' · '}{review.region.kind === 'mount' ? 'whole mount' : regionLabel(review.region)}</button>
+          <button class="summary-name region-rail" title="Region summary: expand Spot metadata to see sessions and counts" onclick={expand}>{review.mounts.find(mount => mount.id === review.region?.mount)?.label ?? review.region.mountLabel}{'; '}{review.region.kind === 'mount' ? 'whole mount' : regionLabel(review.region)}</button>
         {:else if selectedSpot}
-          <span class="summary-name" title={selectedSpot.label}>{selectedSpot.label}</span><span aria-hidden="true">·</span>
-          <span class="summary-date" title="Preferred date">{dateLabel(selectedSpot)}{selectedSpot.date ? ' Ma' : ''}</span><span aria-hidden="true">·</span>
+          <span class="summary-name" title={selectedSpot.label}>{selectedSpot.label}</span>
+          <span class="summary-date" title="Preferred date">{dateLabel(selectedSpot)}{selectedSpot.date ? ' Ma' : ''}</span>
           <button class="btn edit-action" aria-label="Edit in grainatlas" disabled={!!oversight.viewAs || !imageTarget.project} title={oversight.viewAs ? READ_ONLY_REASON : editTitle}
             onclick={() => void editInAtlas(imageTarget, 'review')}><span class="edit-long">Edit in grainatlas</span><span class="edit-short">✎ Edit</span></button>
           <button class="btn edit-action" aria-label="Edit in UPbRPy Studio" disabled={!!oversight.viewAs || !selectedSpot.runId && !selectedSpot.sessionId}
@@ -438,55 +438,54 @@
   {/if}
 </section>
 <style>
-  .method-bar{height:32px;flex:none;padding:2px 12px;border-bottom:1px solid var(--hairline)}
   .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
-  .image-heading {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:0.73rem;}
+  .image-heading {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:var(--font-label);}
   .mount-title {display:inline;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
   .mount-title:hover {text-decoration:underline;}
-  .mount-title:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}
-  .atlas-edit {font-size:0.72rem;padding:2px 8px;gap:4px;white-space:nowrap;border-radius:var(--radius-sm);}
+  .mount-title:focus-visible {outline:2px solid var(--focus);outline-offset:1px;}
+  .atlas-edit {font-size:var(--font-label);padding:2px 8px;gap:4px;white-space:nowrap;border-radius:var(--radius-sm);}
   .edit-short {display:none;}
-  .details-summary {display:flex;align-items:center;gap:5px;min-width:0;height:100%;padding:0 4px;background:var(--accent-soft);font-size:0.73rem;white-space:nowrap;}
+  .details-summary {display:flex;align-items:center;gap:5px;min-width:0;height:100%;padding:0 4px;background:var(--accent-soft);font-size:var(--font-label);white-space:nowrap;}
   .summary-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
   .region-rail {border:0;background:transparent;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer;}
   .region-rail:hover {text-decoration:underline;}
-  .region-rail:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}
+  .region-rail:focus-visible {outline:2px solid var(--focus);outline-offset:1px;}
   .summary-date,.details-summary .btn {flex:none;}
-  .details-summary .btn {font-size:0.7rem;padding:1px 4px;border-radius:var(--radius-sm);}
+  .details-summary .btn {min-height:var(--control-compact);height:var(--control-compact);font-size:var(--font-label);padding:1px 4px;border-radius:var(--radius-sm);}
   @container (max-width:360px) {
     .details-summary .edit-long {display:none;}
     .details-summary .edit-short {display:inline;}
     .atlas-edit .edit-long {display:none;}
     .atlas-edit .edit-short {display:inline;}
   }
-  .refresh-database {font-size:0.75rem;white-space:nowrap;}
+  .refresh-database {font-size:var(--font-title);width:var(--control-height);padding:0;justify-content:center;white-space:nowrap;}
   .refresh-feedback {margin:0;overflow-wrap:anywhere;}
   .refresh-feedback:empty {position:absolute;}
-  .layout-presets {display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
-  .layout-toggle,.layout-drawer {display:none;}
-  .layout-presets .chip {font-size:0.72rem;padding:3px 7px;}
+  .layout-presets {display:none;align-items:center;gap:4px;flex-wrap:wrap;}
+  .layout-toggle {display:inline-flex;} .layout-drawer {display:flex;gap:6px;align-items:center;}
+  .layout-presets .chip {font-size:var(--font-label);padding:3px 7px;}
   .toolbar {display:flex;flex-direction:column;gap:8px;padding:8px 12px 7px;border-radius:0;flex:none;min-width:0;border:0;border-bottom:1px solid var(--hairline);box-shadow:none;}
-  label {display:flex;align-items:center;gap:4px;font-size:0.75rem;min-width:0;}
+  label {display:flex;align-items:center;gap:4px;font-size:var(--font-label);min-width:0;}
   .selection-bar {display:flex;align-items:flex-start;gap:5px 12px;flex-wrap:wrap;max-height:86px;overflow:auto;min-width:0;padding:4px;}
   .sample-bar,.selection-actions {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;}
-  .selection-bar .chip {padding:2px 7px;font-size:0.75rem;border-radius:var(--radius-sm);}
+  .selection-bar .chip {padding:2px 7px;font-size:var(--font-label);border-radius:var(--radius-sm);}
   .sample-toggle {position:relative;min-width:0;max-width:100%;}
   .selection-bar .sample-chip {max-width:240px;width:100%;padding-right:42px;}.sample-chip span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.sample-chip i {width:9px;height:9px;border-radius:50%;flex:none;}.sample-chip small {color:var(--text-muted);}
-  .selection-bar .sample-only {position:absolute;right:3px;top:50%;transform:translateY(-50%);padding:0 4px;font-size:0.65rem;opacity:0;pointer-events:none;}
-  .spot-filters {flex-wrap:wrap;gap:4px;} .spot-filters input {min-width:0;flex:1 1 100px;width:100%;font-size:0.78rem;}
+  .selection-bar .sample-only {position:absolute;right:3px;top:50%;transform:translateY(-50%);padding:0 4px;font-size:var(--font-label);opacity:0;pointer-events:none;}
+  .spot-filters {flex-wrap:wrap;gap:4px;} .spot-filters input {min-width:0;flex:1 1 100px;width:100%;font-size:var(--font-label);}
   .spot-filters .chip {border-radius:var(--radius-sm);}
   .sample-toggle:hover .sample-only,.sample-toggle:focus-within .sample-only {opacity:1;pointer-events:auto;}
-  .sample-chip:focus-visible,.sample-only:focus-visible,.section-label:focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
-  .section-label {font-size:0.67rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);}
+  .sample-chip:focus-visible,.sample-only:focus-visible,.section-label:focus-visible {outline:2px solid var(--focus);outline-offset:2px;}
+  .section-label {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);}
   .section-label[aria-pressed='mixed'] {background:var(--accent-soft);border-style:dashed;}
   .tree,.plots,.details {flex:1;padding:8px;min-height:0;min-width:0;gap:8px;}
   .tree .error {overflow-wrap:anywhere;}
-  .group-option {font-size:0.68rem;align-items:flex-start;}
+  .group-option {font-size:var(--font-label);align-items:flex-start;}
   .plots {overflow:auto;background:var(--glass);}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}
   .notice {margin:0;padding:4px 12px;}
   :global(.review .wrap) {flex-wrap:wrap;}
-  :global(.review .plots label) {display:inline-flex;align-items:center;gap:4px;font-size:0.8rem;min-width:0;max-width:100%;}
+  :global(.review .plots label) {display:inline-flex;align-items:center;gap:4px;font-size:var(--font-label);min-width:0;max-width:100%;}
   :global(.review .plots select) {max-width:175px;min-width:0;}
   :global(.review .plots p) {margin:0;}
   @media (max-width:1100px) {

@@ -46,7 +46,7 @@ for (const [width, height] of [[1512, 982], [1280, 800]]) {
       const panel = page.getByTestId('geochem-panel').first();
       await panel.getByRole('button', { name: 'Choose Y axis', exact: true }).click();
       await expect(panel).toHaveAttribute('aria-current', 'true');
-      await expect(page.locator('#geochem-quantity-picker')).toContainText('Y axis · panel 1 ·');
+      await expect(page.locator('#geochem-quantity-picker')).toContainText('Y axis; panel 1;');
       await measure('Geochemistry-Y-quantity', '#geochem-quantity-picker');
       await page.keyboard.press('Escape');
       await expect(panel).not.toHaveAttribute('aria-current', 'true');

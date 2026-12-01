@@ -30,8 +30,10 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
     await home(page);
     await expect(page.getByRole('button', { name: 'Upload LA-ICP-MS session…', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Upload image set…', exact: true })).toBeVisible();
+    await page.getByLabel('More Home actions', { exact:true }).click();
     await expect(page.getByRole('button', { name: 'Open folder…', exact: true })).toBeVisible();
     expect(await problems(page, 'Home uploads')).toEqual([]);
+    await page.getByLabel('More Home actions', { exact:true }).click();
     await page.clock.install();
     await page.getByRole('button', { name: 'Upload LA-ICP-MS session…', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Sessions', exact: true })).toHaveAttribute('aria-selected', 'true');

@@ -12,7 +12,7 @@
 </div>
 <style>
   .progress { min-width: 0; }
-  .caption { font-size: 11px; color: var(--text-muted); }
+  .caption { font-size:var(--font-label); color: var(--text-muted); }
   .track { height: 5px; border-radius: var(--radius-sm); overflow: hidden; background: var(--hairline); }
   .fill { display: block; height: 100%; background: var(--accent); }
 </style>

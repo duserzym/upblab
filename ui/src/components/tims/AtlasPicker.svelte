@@ -239,7 +239,7 @@
 <section class="stack atlas-picker" aria-label="GrainAtlas picker">
   <div class="picker-scroll stack" use:stableScroll={`${batch}:picker`}>
   <div class="row heading"><h3>GrainAtlas</h3><button class="btn small" type="button" onclick={close}>Back to capsule</button></div>
-  {#if replacing}{@const names = sourceNames(replacing)}<p class="small">Replacing {names.grain} · spot {names.spot}</p>{/if}
+  {#if replacing}{@const names = sourceNames(replacing)}<p class="small">Replacing {names.grain}; spot {names.spot}</p>{/if}
   <MountPicker {mounts} {recent} selected={mounts.find(m => m.id === mountId)} busy={mountBusy} hasMore={!!mountsPage?.nextCursor}
     onchoose={mount => { if (!mounts.some(m => m.id === mount.id)) mounts = [...mounts, mount]; void openMount(mount.id); }}
     onmore={() => void loadMounts(true)} onsearch={query => void loadMounts(false, query)} />
@@ -260,7 +260,7 @@
       {#each findResult.matches as found (found.mount.id)}
         {@const names = [...new Set(found.matches.flatMap(match => match.spotNames))]}
         <button class="btn mount-match" type="button" onclick={() => chooseFound(found, grainQuery.trim())} title={names.join(', ')}>
-          {found.mount.label} · {names.slice(0, 5).join(', ')}{names.length > 5 ? ` · and ${names.length - 5} more` : ''}
+          {found.mount.label}; {names.slice(0, 5).join(', ')}{names.length > 5 ? `; and ${names.length - 5} more` : ''}
         </button>
       {/each}
       {#if !findBusy && !findResult.matches.length}<p class="small muted" role="status">No matching spots in the checked mounts. Include the sample name, or choose a mount.</p>{/if}
@@ -365,7 +365,7 @@
   .action-note { flex-basis: 100%; }
   .save-row { height: 88px; overflow: auto; scrollbar-gutter: stable; margin-top: auto; flex-shrink: 0; display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; justify-content: end; padding: var(--space-2); border-top: 1px solid var(--hairline); background: var(--bg); }
   .gallery { max-height: min(300px, 32vh); min-height: 90px; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
-  .gallery .grain { height: 124px; overflow: hidden; display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; padding: 5px; border-radius: var(--radius-sm); white-space: normal; font-size: .78rem; overflow-wrap: anywhere; }
+  .gallery .grain { height: 124px; overflow: hidden; display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; padding: 5px; border-radius: var(--radius-sm); white-space: normal; font-size:var(--font-label); overflow-wrap: anywhere; }
   .gallery .grain strong { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   fieldset { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
   .warning { color: var(--warning); }

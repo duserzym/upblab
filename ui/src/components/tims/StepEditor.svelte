@@ -106,11 +106,11 @@
       {#if spiking}
         <fieldset class="stack">
           <legend>Session spike bottles</legend>
-          {#if session.before || session.after}<p class="small">Earlier session record · {session.before || '—'} g begin · {session.after || '—'} g end</p>{/if}
+          {#if session.before || session.after}<p class="small">Earlier session record; {session.before || '—'} g begin; {session.after || '—'} g end</p>{/if}
           {#each bottles as bottle (bottle.bottleId)}
             {@const inUse = !!latestBottleReading(spikes, sessionStepIds, bottle, knownVersions)}
             <div class="row heading">
-              <MassInput label={`${bottle.label} · Beginning weight (g)`} value={bottle.before} disabled={!editable || busy || inUse}
+              <MassInput label={`${bottle.label}; Beginning weight (g)`} value={bottle.before} disabled={!editable || busy || inUse}
                 onchange={before => bottles = bottles.map(row => row === bottle ? { ...row, before } : row)} />
               {#if !inUse}<button class="btn small" type="button" disabled={!editable || busy} aria-label={`Remove ${bottle.label}`} onclick={() => bottles = bottles.filter(row => row !== bottle)}>Remove</button>{/if}
             </div>
@@ -128,7 +128,7 @@
     </form>
   {:else}
     {#if spiking}<SpikePicker value={String(step.parameters.spike_version ?? '')} {lab} {knownVersions} disabled={!editable || busy} onchange={(id, version, spikeType) => { toggleEdit(); addBottle(id, version, spikeType); }} />{/if}
-    <p class="small muted">{spiking ? 'Spiking date' : 'Performed on'} · {step.performed_on ?? 'Not recorded'}</p>
+    <p class="small muted">{spiking ? 'Spiking date' : 'Performed on'}; {step.performed_on ?? 'Not recorded'}</p>
     {#if parameterDefinitions(definitions).length}
       <ul>{#each parameterDefinitions(definitions) as d}
         <li>{parameterSummary(d, step.parameters[parameterKey(d)], knownVersions)}</li>
@@ -139,15 +139,15 @@
         <ul class="stack">
           {#each session.bottles as bottle (bottle.bottleId)}
             {@const latest = latestBottleReading(spikes, sessionStepIds, bottle, knownVersions)}
-            <li><strong>{bottle.label}</strong><br /><span class="small">{bottle.before} g beginning{latest ? ` · ${latest.bottle_after_g} g latest recorded` : ''}</span></li>
+            <li><strong>{bottle.label}</strong><br /><span class="small">{bottle.before} g beginning{latest ? `; ${latest.bottle_after_g} g latest recorded` : ''}</span></li>
           {/each}
         </ul>
       {:else}<p class="small">Open Edit step to set the beginning weight for each bottle.</p>{/if}
-      {#if session.before || session.after}<p class="small">Earlier session record · {session.before || '—'} g begin · {session.after || '—'} g end</p>{/if}
+      {#if session.before || session.after}<p class="small">Earlier session record; {session.before || '—'} g begin; {session.after || '—'} g end</p>{/if}
     {/if}
     {@const summary = spiking ? session.notes : column ? columnNotes.notes : step.notes}
     {#if summary}<p>{summary}</p>{/if}
-    {#if column}<ColumnProtocol reference={columnProtocol(step.parameters.scheme)} loadError={labProtocols.state(lab).error} labProtocol={labProtocol(lab, columnProtocol(step.parameters.scheme)?.scheme)} value={columnNotes.protocol} saved={!!columnNotes.protocol} context={`Batch step ${step.ordinal} · ${step.performed_on ?? 'Date unrecorded'}`} />{/if}
+    {#if column}<ColumnProtocol reference={columnProtocol(step.parameters.scheme)} loadError={labProtocols.state(lab).error} labProtocol={labProtocol(lab, columnProtocol(step.parameters.scheme)?.scheme)} value={columnNotes.protocol} saved={!!columnNotes.protocol} context={`Batch step ${step.ordinal}; ${step.performed_on ?? 'Date unrecorded'}`} />{/if}
   {/if}
   {#if error}<p class="error" role="status">{error}</p>{/if}
 </article>
@@ -160,5 +160,5 @@
   label { display: grid; gap: 4px; }
   textarea { width: 100%; }
   input { width: 100%; min-width: 0; }
-  fieldset { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
+  fieldset { min-width:0; border:0; border-top:1px solid var(--hairline); padding:var(--space-2) 0; }
 </style>

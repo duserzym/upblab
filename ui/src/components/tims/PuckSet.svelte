@@ -3,7 +3,7 @@
   import { capsulePucks, isLooseGrain, sourceNames, sourceSpotNames, type MountGeometry } from '../../lib/tims-geometry';
   import { capsulePreparations, readCapsulePreparation } from '../../lib/tims-capsule-intake';
   import { batchReadiness } from '../../lib/tims-readiness';
-  import { puckBoardLayout, miniaturePuckBoard, puckLabel, type Box } from '../../lib/tims-puck-layout';
+  import { puckBoardLayout, miniaturePuckBoard, type Box } from '../../lib/tims-puck-layout';
   import GrainImage from './GrainImage.svelte';
 
   let { batch, geometry, geometryError, selected, selection = [], onselect, ongesture, compact = false, statusColour = false, miniature = false }: {
@@ -59,7 +59,7 @@
 
 <svelte:window bind:innerWidth={viewportWidth} />
 <div class="puck-set" class:compact class:miniature bind:clientWidth={width} bind:clientHeight={height}>
-  <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--label-font:${puckLabel.nameFont}px;--mark-font:${puckLabel.markFont}px;--loose-font:${puckLabel.looseFont}px`}>
+  <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--label-font:var(--font-label);--mark-font:var(--font-label);--loose-font:var(--font-label)`}>
   {#each pucks as puck, index (puck[0])}
     <section class="puck" aria-label={`Puck ${index + 1}`} style={boxStyle({ ...layout.offsets[index], width: layout.puck.width, height: layout.puck.height })}>
       <div class="positions" style={boxStyle(layout.puck.disc)} class:ring={batch.capsule_set.positions_per_puck <= 6} class:bsu={batch.capsule_set.positions_per_puck === 5}>
@@ -77,10 +77,10 @@
           {@const state = fraction ? statusWords(fraction.status) : 'empty'}
           {@const spotNames = fraction ? sourceSpotNames(fraction.sources, geometry).join(', ') : ''}
           {@const preparation = fraction ? readCapsulePreparation(fraction.notes).preparation : null}
-          {@const detail = fraction ? [preparation && capsulePreparations[preparation], looseDetail, fraction.sample.name, spotNames, state, ...(outcomes.get(fraction.id) ?? []).map(r => r.outcome === 'fully_dissolved' && methods.get(r.step_id) === 'SP-TIMS-CA' ? 'dissolved during CA' : statusWords(r.outcome)), ...(fraction.sources.some(s => !s.retired_at && s.is_fragment) ? ['fragment'] : [])].filter(Boolean).join(' · ') : 'Prepare this capsule'}
+          {@const detail = fraction ? [preparation && capsulePreparations[preparation], looseDetail, fraction.sample.name, spotNames, state, ...(outcomes.get(fraction.id) ?? []).map(r => r.outcome === 'fully_dissolved' && methods.get(r.step_id) === 'SP-TIMS-CA' ? 'dissolved during CA' : statusWords(r.outcome)), ...(fraction.sources.some(s => !s.retired_at && s.is_fragment) ? ['fragment'] : [])].filter(Boolean).join('; ') : 'Prepare this capsule'}
           <button class="capsule" class:filled={!!fraction} type="button" data-testid="tims-capsule"
             use:looseLabelFit={`${layout.puck.wellSize}:${looseLabel}`}
-            aria-label={`${label} ${fraction?.name ?? 'empty'}${looseDetail ? ' · ' + looseDetail : ''}${preparation ? ' · ' + capsulePreparations[preparation] : ''}${spotNames ? ' · ' + spotNames : ''}`} aria-pressed={selection.length ? selection.includes(position) : selected === position}
+            aria-label={`${label} ${fraction?.name ?? 'empty'}${looseDetail ? '; ' + looseDetail : ''}${preparation ? '; ' + capsulePreparations[preparation] : ''}${spotNames ? '; ' + spotNames : ''}`} aria-pressed={selection.length ? selection.includes(position) : selected === position}
             title={detail} style={`${boxStyle(slotLayout.well)};--capsule-ink:${statusColour ? fraction?.status === 'measured' ? 'var(--ok)' : ['lost','dissolved_in_ca'].includes(fraction?.status??'') ? 'var(--warning)' : 'var(--accent)' : 'var(--accent)'}`} onclick={e => ongesture ? ongesture(position, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one') : onselect(position)}
             onkeydown={e => {
               if (!ongesture) return;
@@ -100,7 +100,7 @@
             </span>
             <span class="capsule-label" style={boxStyle({ ...slotLayout.label, x: slotLayout.label.x - slotLayout.well.x, y: slotLayout.label.y - slotLayout.well.y })}>
             <strong title={label}>{label}</strong>
-            <span class="readiness-mark" title={`${label}: grain ${readinessByPosition.get(position)?.grain ? 'complete' : 'pending'} · spike ${readinessByPosition.get(position)?.spike ? 'complete' : 'pending'}`}>G {readinessByPosition.get(position)?.grain ? '✓' : '·'} S {readinessByPosition.get(position)?.spike ? '✓' : '·'}</span>
+            <span class="readiness-mark" title={`${label}: grain ${readinessByPosition.get(position)?.grain ? 'complete' : 'pending'}; spike ${readinessByPosition.get(position)?.spike ? 'complete' : 'pending'}`}>G{readinessByPosition.get(position)?.grain ? '✓' : '·'} S{readinessByPosition.get(position)?.spike ? '✓' : '·'}</span>
             {#if looseSource}<span class="loose-label" title={looseDetail}>{looseLabel}</span>{/if}
             </span>
           </button>
@@ -112,18 +112,18 @@
 </div>
 
 <style>
-  .miniature .capsule-label{grid-template-rows:13px;}
+  .miniature .capsule-label{grid-template-rows:17px;}
   .miniature .readiness-mark,.miniature .loose-label,.miniature .caption span{display:none;}
-  .miniature h4{font-size:11px;line-height:14px;}
-  .miniature .fraction-mark{font-size:8px;}
+  .miniature h4{font-size:var(--font-label);line-height:14px;}
+  .miniature .fraction-mark{font-size:var(--font-label);}
   .puck-set { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; }
   .puck-canvas { position: relative; }
   .puck, .positions, .caption { position: absolute; }
   .positions { border-radius: var(--radius); background: var(--row-hover); }
   .positions.ring { isolation: isolate; background: none; }
-  .capsule-label { position: absolute; display: grid; grid-template-rows: 13px 11px 13px; justify-items: center; line-height: 13px; }
-  .capsule-label strong { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--label-font); line-height: 13px; }
-  .readiness-mark { display: block; width: 100%; height: 11px; font-size: var(--mark-font); line-height: 11px; white-space: nowrap; }
+  .capsule-label { position: absolute; display: grid; grid-template-rows: repeat(3, 17px); justify-items: center; line-height: 17px; }
+  .capsule-label strong { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--label-font); line-height: 17px; }
+  .readiness-mark { display: block; width: 100%; height: 17px; font-size: var(--mark-font); line-height: 17px; white-space: nowrap; }
   .ring::before {
     content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     z-index: -1;
@@ -142,7 +142,7 @@
   }
   .capsule {
     position: absolute; display: block; min-width: 0; padding: 0; background: transparent;
-    border: 0; box-shadow: none; color: var(--text-muted); font-size: .72rem; line-height: 1;
+    border: 0; box-shadow: none; color: var(--text-muted); font-size:var(--font-label); line-height: 1;
   }
   .well {
     position: relative; overflow: hidden; display: grid; place-items: center; width: var(--well-size, 38px); aspect-ratio: 1; border-radius: 50%;
@@ -151,15 +151,15 @@
   }
   .filled .well { background: var(--plot-bg); border-color: var(--capsule-ink,var(--accent)); box-shadow: inset 0 0 0 2px var(--accent-soft), 0 2px 4px var(--glass-edge); }
   .capsule:hover .well, .capsule[aria-pressed=true] .well { background: var(--accent-soft); border-color: var(--accent); }
-  .capsule[aria-pressed=true] .well { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .capsule[aria-pressed=true] .well { outline: 2px solid var(--focus); outline-offset: 2px; }
   .capsule[aria-pressed=true] strong { color: var(--accent); }
-  .empty-mark { font-size: 1rem; font-weight: 400; }
+  .empty-mark { font-size:var(--font-body); font-weight: 400; }
   .fraction-mark { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .caption { display: flex; justify-content: center; align-items: center; gap: 4px; white-space: nowrap; }
-  .loose-grain-mark { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; font-size: var(--loose-font); line-height: 13px; }
-  .loose-label { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--loose-font); line-height: 13px; visibility: hidden; }
+  .loose-grain-mark { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; font-size: var(--loose-font); line-height: 17px; }
+  .loose-label { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--loose-font); line-height: 17px; visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-grain-mark { visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-label { visibility: visible; }
-  .caption span { font-size: 12px; line-height: 16px; }
-  h4 { margin: 0; font-size: 12px; line-height: 16px; }
+  .caption span { font-size:var(--font-label); line-height: 16px; }
+  h4 { margin: 0; font-size:var(--font-label); line-height: 16px; }
 </style>

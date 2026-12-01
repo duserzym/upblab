@@ -1,3 +1,4 @@
+import { referenceBand } from '../../lib/chart-colors';
 import { envelopeForX } from '../../lib/concordia-envelope';
 import type { ConcordiaMode } from '../../lib/concordia';
 import type { Mark } from './plot-data';
@@ -20,5 +21,5 @@ export function mainClusterBounds(marks: Mark[], mode: ConcordiaMode, band: bool
   const span = Math.max(bounds.x[1]-bounds.x[0], slope > 0 ? thickness * 4 / slope : 0);
   const centre = (bounds.x[0]+bounds.x[1])/2;
   const expanded = envelopeForX(mode, [Math.max(Number.EPSILON,centre-span/2),centre+span/2]);
-  return expanded ? markBounds(main, [{...expanded,color:"#009E73"}], false, false, undefined, true) : bounds;
+  return expanded ? markBounds(main, [{...expanded,color:referenceBand}], false, false, undefined, true) : bounds;
 }

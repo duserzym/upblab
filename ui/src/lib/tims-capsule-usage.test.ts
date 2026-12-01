@@ -77,5 +77,5 @@ it('keeps unloaded, partial, empty and legacy summary wording truthful', () => {
   expect(usageSummary(undefined, true, false)).toBe('0 recorded active days');
   expect(usageSummary(undefined, true, true)).toBe('0 loaded active days');
   const days = usageBySet([row('a', 'mixed'), row('b', 'mixed', [use(9)])], date, date).get('mixed');
-  expect(usageSummary(days, true, true)).toBe('1 loaded active day · 1 batch-start day');
+  expect(usageSummary(days, true, true)).toBe('1 loaded active day; 1 batch-start day');
 });

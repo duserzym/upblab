@@ -40,7 +40,7 @@
 </div>
 <style>
   .picker {flex:none;min-width:0;max-height: min(300px, 45%);overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);}
-  strong {display:block;font-size:0.8rem;margin-bottom:8px;}
-  .row {gap:8px;} input {flex:1;width:0;} h3 {font-size:0.69rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin:12px 0 6px;}
-  .chips {display:flex;flex-wrap:wrap;gap:5px;} .chip {font-size:0.76rem;} .ree {background:var(--accent-soft);} .pattern {margin-top:8px;}
+  strong {display:block;font-size:var(--font-label);margin-bottom:8px;}
+  .row {gap:8px;} input {flex:1;width:0;} h3 {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);margin:12px 0 6px;}
+  .chips {display:flex;flex-wrap:wrap;gap:5px;} .chip {font-size:var(--font-label);} .ree {background:var(--accent-soft);} .pattern {margin-top:8px;}
 </style>

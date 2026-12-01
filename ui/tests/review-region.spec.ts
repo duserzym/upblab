@@ -23,7 +23,7 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     const tile = page.locator('[data-review-panel="images"]'), header = tile.locator('header');
     const title = header.getByRole('button', { name: `Summarise mount ${mount.label}`, exact: true });
     await expect(title).toBeVisible();
-    await expect(header).toContainText(`SEM images · ${mount.label}`);
+    await expect(header).toContainText(`SEM images; ${mount.label}`);
     await expect(header.locator('.image-heading')).toHaveAttribute('title', /Mount Demo zircon mount: Sample A, Sample B; standards Demo reference/);
     for (const name of ['Edit in grainatlas', 'Maximise SEM images', 'Move SEM images']) {
       const button = header.getByRole('button', { name, exact: true });

@@ -9,7 +9,7 @@
   import { review } from '../../lib/review.svelte';
   import { settings } from '../../lib/settings.svelte';
   import { completeRuns, formatRunTime, listboxMove, resolvedRun, runBadge, scopeRows, sessionStatus } from '../../lib/review-header';
-  let { active, actions }: { active: boolean; actions: Snippet } = $props();
+  let { active, actions, methods }: { active: boolean; actions: Snippet; methods: Snippet } = $props();
   let open = $state<'scope' | 'run' | null>(null);
   let query = $state('');
   let drawer = $state<HTMLDivElement>();
@@ -21,15 +21,15 @@
   const name = $derived(session?.session_key ?? mount?.label ?? 'Choose a session or mount');
   const matching = $derived(scopeRows(review.sessions, review.mounts, query));
   const columns = $derived([
-    matching.sessions.map(s => ({ id: s.id, kind: 'session' as const, name: s.session_key, facts: [ownerName(s) ? `Owner: ${ownerName(s)}` : '', s.material, plural(s.acquisition_count, 'spot'), sessionStatus(s)].filter(Boolean).join(' · ') })),
-    matching.mounts.map(m => ({ id: m.id, kind: 'mount' as const, name: m.label, facts: [ownerName(m) ? `Owner: ${ownerName(m)}` : '', plural(m.spot_count, 'spot')].filter(Boolean).join(' · ') })),
+    matching.sessions.map(s => ({ id: s.id, kind: 'session' as const, name: s.session_key, facts: [ownerName(s) ? `Owner: ${ownerName(s)}` : '', s.material ? `Material: ${s.material}` : '', plural(s.acquisition_count, 'spot'), sessionStatus(s)].filter(Boolean).join('; ') })),
+    matching.mounts.map(m => ({ id: m.id, kind: 'mount' as const, name: m.label, facts: [ownerName(m) ? `Owner: ${ownerName(m)}` : '', plural(m.spot_count, 'spot')].filter(Boolean).join('; ') })),
   ]);
   const runs = $derived(completeRuns(review.runs));
   const resolved = $derived(resolvedRun(runs, review.scope?.kind === 'session' ? review.scope.run : undefined));
   const preferred = $derived(resolvedRun(runs));
   const runChoices = $derived(preferred ? [{ value: 'preferred', run: preferred, alias: true }, ...runs.map(run => ({ value: run.id, run, alias: false }))] : []);
   const lengths = $derived(open === 'scope' ? columns.map(c => c.length) : [runChoices.length]);
-  const runValue = $derived(resolved ? `${formatRunTime(resolved.started_at)} · ${resolved.id.slice(0, 8)}` : 'No complete runs');
+  const runValue = $derived(resolved ? `${formatRunTime(resolved.started_at)}; ${resolved.id.slice(0, 8)}` : 'No complete runs');
   $effect(() => {
     if (active && settings.loaded && review.state === 'ready' && !review.scope && !prompted) {
       prompted = true;
@@ -88,8 +88,9 @@
 <svelte:window onpointerdown={outside} onblur={() => close()} onkeydown={escape} />
 {#snippet icon(path: string, cls = '')}<svg class={cls} viewBox="0 0 20 20" aria-hidden="true"><path d={path} /></svg>{/snippet}
 <div class="picker-header">
-  <div class="scope-row">
+  <div class="scope-row" data-design-header="review">
     <h1>Review</h1>
+    {@render methods()}
     {#if review.sessionCursor || review.mountCursor}<button class="btn small" disabled={review.listsLoading} onclick={() => void review.loadMoreLists()}>{review.listsLoading ? 'Loading…' : 'Load more sessions and mounts'}</button>{/if}
     <div class="fields">
       <button class="btn picker-field session-field" class:primary={!review.scope} class:open={open === 'scope'}
@@ -97,7 +98,7 @@
         title={name} bind:this={sessionField} onclick={() => void toggle('scope')}>
         {@render icon('m2 6 8-4 8 4-8 4zm0 4 8 4 8-4M2 14l8 4 8-4', 'leading')}
         <span class="field-text"><small>{review.scope?.kind === 'mount' ? 'Mount' : 'Session'}</small><span class="value">{name}</span></span>
-        {#if review.scope}<span class="facts">{session ? `${session.material} · ${plural(session.acquisition_count, 'spot')}` : plural(mount?.spot_count ?? review.rows.length, 'spot')}</span>{/if}
+        {#if review.scope}<span class="facts">{session ? `Material: ${session.material}; ${plural(session.acquisition_count, 'spot')}` : plural(mount?.spot_count ?? review.rows.length, 'spot')}</span>{/if}
         {@render icon('m5 7 5 5 5-5', 'chevron')}
       </button>
       {#if review.scope?.kind === 'session'}
@@ -119,7 +120,7 @@
         <div class="search-row">
           <input type="search" aria-label="Search scopes" placeholder="Zircon_demoB, Demo_XS…" bind:value={query} bind:this={search}
             oninput={() => cursor = { column: 0, index: 0 }} onkeydown={searchKey} />
-          <small class="muted key-hint">↑↓ move · Enter open · Esc close</small>
+          <small class="muted key-hint">↑↓ move; Enter open; Esc close</small>
         </div>
         <div class="scope-columns">
           {#each columns as rows, column}
@@ -141,7 +142,7 @@
         </div>
         {#if !columns.some(c => c.length)}<p class="muted empty">No session or mount matches “{query}”</p>{/if}
       {:else}
-        <div class="run-heading"><h2>Runs, newest first</h2><small class="muted key-hint">↑↓ move · Enter open · Esc close</small></div>
+        <div class="run-heading"><h2>Runs, newest first</h2><small class="muted key-hint">↑↓ move; Enter open; Esc close</small></div>
         <div role="listbox" aria-label="Runs">
           {#each runChoices as choice, index (choice.value)}
             {@const r = choice.run}
@@ -149,8 +150,8 @@
               tabindex={cursor.index === index ? 0 : -1} data-column="0" data-index={index} data-run={choice.value}
               onfocus={() => cursor = { column: 0, index }} onkeydown={e => navigate(e, 0, index)} onclick={() => chooseRun(choice.value)}>
               <span class="run-description">
-                <span>{choice.alias ? (r.is_preferred_for_session ? 'Preferred run' : 'Newest run, not preferred') : `${formatRunTime(r.started_at)} · ${r.id.slice(0, 8)}`}</span>
-                <small class="muted">{choice.alias ? `${formatRunTime(r.started_at)} · ${r.id.slice(0, 8)} · ` : ''}{[r.run_by, r.upbrpy_version || r.pipeline_version].filter(Boolean).join(' · ')} · {plural(r.result_count, 'spot')}</small>
+                <span>{choice.alias ? (r.is_preferred_for_session ? 'Preferred run' : 'Newest run, not preferred') : `${formatRunTime(r.started_at)}; ${r.id.slice(0, 8)}`}</span>
+                <small class="muted">{choice.alias ? `${formatRunTime(r.started_at)}; ${r.id.slice(0, 8)}; ` : ''}{[r.run_by, r.upbrpy_version || r.pipeline_version].filter(Boolean).join('; ')}; {plural(r.result_count, 'spot')}</small>
                 {#if r.parsing_changed_at}<small class="warning">made before spot names were re-parsed</small>{/if}
               </span>
               <span class="run-badges">{#if r.is_preferred_for_session}<span class="badge success">Preferred</span>{/if}{#if r.id === runs[0]?.id}<span class="badge warning">Newest</span>{/if}</span>
@@ -165,47 +166,48 @@
 </div>
 <style>
   .picker-header {container-type:inline-size;min-width:0;}
-  .scope-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;}
-  h1 {font-size:1rem;flex:none;}
-  .fields {display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;flex:1 1 580px;}
-  .picker-field {height:40px;padding:3px 8px;gap:8px;border-radius:var(--radius-sm);min-width:0;max-width:100%;flex:1 1 260px;text-align:left;}
+  .scope-row {display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;}
+  h1 {font-size:var(--font-title);flex:none;}
+  .fields {display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 0;}
+  .picker-field {height:var(--control-height);padding:3px 8px;gap:8px;border-radius:var(--radius-sm);min-width:0;max-width:100%;flex:1 1 0;text-align:left;}
   .session-field {background:var(--accent-soft);border-color:var(--accent);}
   .session-field.primary {background:var(--accent);color:var(--accent-contrast);}
   .picker-field.open {border-color:var(--accent);background:var(--accent-soft);color:var(--text);}
   .picker-field:hover {background:var(--row-hover);border-color:var(--accent);}
   .session-field.primary:hover {background:var(--accent);filter:brightness(1.08);}
-  .picker-field:focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
-  .field-text {display:flex;flex-direction:column;min-width:16ch;flex:1;line-height:1.15;}
-  .field-text small {font-size:0.64rem;opacity:0.85;}
-  .value {font-size:0.83rem;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .facts {font-size:0.7rem;white-space:nowrap;}
+  .picker-field:focus-visible {outline:2px solid var(--focus);outline-offset:2px;}
+  .field-text {display:flex;min-width:0;flex:1;line-height:1.25;gap:6px;}
+  .field-text small {font-size:var(--font-label);opacity:0.85;}
+  .value {font-size:var(--font-label);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .facts {font-size:var(--font-label);white-space:nowrap;}
   svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none;}
   .chevron {width:14px;height:14px;transition:transform var(--motion);}
   .open .chevron {transform:rotate(180deg);}
-  .breadcrumb {color:var(--text-muted);font-size:1.2rem;}
-  .header-actions {display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;min-width:0;}
+  .breadcrumb {color:var(--text-muted);font-size:var(--font-heading);}
+  .header-actions {display:flex;align-items:center;gap:6px;flex:none;min-width:0;}
   .drawer {margin-top:6px;padding:10px;max-height:300px;overflow:auto;overscroll-behavior:contain;border-color:var(--accent);border-top-left-radius:0;}
   .search-row,.run-heading {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
-  .search-row input {flex:1 1 250px;width:0;min-width:0;font-size:0.8rem;}
-  .key-hint {font-size:0.68rem;}
+  .search-row input {flex:1 1 250px;width:0;min-width:0;font-size:var(--font-label);}
+  .key-hint {font-size:var(--font-label);}
   .scope-columns {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;}
   section {min-width:0;}
-  h2 {font-size:0.75rem;font-weight:550;color:var(--text-muted);margin:0 0 5px;}
-  .option {display:flex;align-items:center;gap:8px;width:100%;min-width:0;text-align:left;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;padding:7px 8px;font-size:0.8rem;cursor:pointer;}
+  h2 {font-size:var(--font-label);font-weight:550;color:var(--text-muted);margin:0 0 5px;}
+  .option {display:flex;align-items:center;gap:8px;width:100%;min-width:0;text-align:left;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;padding:7px 8px;font-size:var(--font-label);cursor:pointer;}
   .option:hover {background:var(--row-hover);}
   .option[aria-selected='true'] {background:var(--accent-soft);}
-  .option:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+  .option:focus-visible {outline:2px solid var(--focus);outline-offset:-2px;}
   .option-name {overflow-wrap:anywhere;min-width:0;}
-  .option-facts {margin-left:auto;text-align:right;font-size:0.7rem;}
+  .option-facts {margin-left:auto;text-align:right;font-size:var(--font-label);}
   .check {color:var(--accent);flex:none;width:1em;margin-left:auto;}
   .run-description {display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;}
-  .run-description small {font-size:0.7rem;}
+  .run-description small {font-size:var(--font-label);}
   .run-badges {display:flex;gap:5px;margin-left:auto;flex-wrap:wrap;}
   .success {color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent);}
   .warning {color:var(--warning);}
   .badge.warning {background:color-mix(in srgb,var(--warning) 10%,transparent);}
   .neutral {color:var(--text-muted);}
-  .empty {font-size:0.8rem;margin:8px 0;}
+  .empty {font-size:var(--font-label);margin:8px 0;}
+  @container (max-width:1100px) {.field-text small {display:none;}.run-field {max-width:180px;}}
   @container (max-width:1200px) {.picker-field .facts {display:none;}}
   @container (max-width:1000px) {.leading {display:none;}}
   @container (max-width:700px) {.scope-columns {grid-template-columns:minmax(0,1fr);}.option {flex-wrap:wrap;}.run-badges {margin-left:0;}}

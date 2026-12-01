@@ -61,7 +61,7 @@ test('Home TIMS queue recognizes duplicate bytes and retries a failed upload',as
  await card.getByLabel('TIMS files',{exact:true}).setInputFiles(file);await expect(queue).toContainText('Invented upload outage');await page.evaluate(({upload,blob})=>{(window as unknown as {__fake:{apiReplies:Record<string,unknown>}}).__fake.apiReplies[`PUT /v1/tims/reduction/uploads/${upload}/bytes`]={status:201,body:blob};},{upload,blob});await queue.getByRole('button',{name:'Retry demo.raw',exact:true}).click();await expect(queue.getByTestId('tims-upload-row').nth(1)).toHaveAttribute('data-state','stored');await expect(queue.getByRole('button',{name:'Retry demo.raw',exact:true})).toHaveCount(0);
  const puts=(await writes(page)).filter(w=>w.method==='PUT');expect(puts).toHaveLength(2);expect((puts[1].body as {range:string}).range).toBe(`bytes 4-${blob.size_bytes-1}/${blob.size_bytes}`);
  const cardFrame=await card.boundingBox();
- for(const [view,id] of [['Records · Samples and Projects','home-records'],['Overview','home-columns']]) {
+ for(const [view,id] of [['Records; Samples and Projects','home-records'],['Overview','home-columns']]) {
   await page.getByRole('radio',{name:view,exact:true}).click();
   const bounds=(await page.getByTestId(id).boundingBox())!;
   expect(bounds.y+bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height+2);

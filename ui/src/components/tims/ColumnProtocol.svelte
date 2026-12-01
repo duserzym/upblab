@@ -25,7 +25,7 @@
 
 {#if current || reference || onchange}
 <details class="protocol">
-  <summary>Column protocol{resolved.source === 'lab' ? ` · lab protocol rev ${labProtocol?.revision}` : resolved.source ? ' · edited' : ''}</summary>
+  <summary>Column protocol{resolved.source === 'lab' ? `; lab protocol rev ${labProtocol?.revision}` : resolved.source ? '; edited' : ''}</summary>
   {#if resolved.source === 'lab'}<p class="small screen-only provenance">From {#if sourceLink}<a href={sourceLink} target="_blank" rel="noreferrer" onclick={event => {
     if (isDesktop) { event.preventDefault(); void openExternal(sourceLink); }
   }}>{sourceTitle}</a>{:else}{sourceTitle}{/if}</p>{/if}
@@ -67,7 +67,7 @@
 {/if}
 
 <style>
-  .protocol { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-2); min-width: 0; }
+  .protocol { border:0; border-top:1px solid var(--hairline); border-radius:0; padding:var(--space-2) 0; min-width:0; }
   summary { cursor: pointer; font-weight: 600; }
   .actions { flex-wrap: wrap; margin-block: var(--space-2); }
   label { display: grid; gap: 4px; }
@@ -88,9 +88,9 @@
     :global(body:has(.column-protocol[data-print]) *:has(.column-protocol[data-print])) {
       display: block !important; position: static !important; height: auto !important;
       max-height: none !important; overflow: visible !important; padding: 0 !important;
-      border: 0 !important; background: white !important; box-shadow: none !important;
+      border: 0 !important; background: var(--print-paper) !important; box-shadow: none !important;
     }
-    :global(.column-protocol[data-print]) { display: block; color: black; font-size: 10.5pt; }
+    :global(.column-protocol[data-print]) { display: block; color: var(--print-ink); font-size: var(--font-print); }
     .print-context { display: block; margin-bottom: .5em; }
     h4, h5 { break-after: avoid; }
     p { break-inside: avoid; }

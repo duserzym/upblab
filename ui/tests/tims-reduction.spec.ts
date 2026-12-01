@@ -21,7 +21,7 @@ async function start(page: Page, options: Partial<FakeOptions> = {}, expectedRow
   await page.route('**/modules/manifest.json', route => route.fulfill({json:{modules:[]}}));
   await page.addInitScript(installFakeTauri, { signedIn:true, ...options, store:{mode:'server',serverUrl:'http://localhost:8000',lastTab:'tims',...options.store}, fixtures:{...fixtures,...api,...options.fixtures} });
   await page.goto('./');
-  await page.getByRole('region',{name:'Batch list',exact:true}).getByRole('button',{name:'Krogh · 2026-11-06',exact:true}).click();
+  await page.getByRole('region',{name:'Batch list',exact:true}).getByRole('button',{name:'Krogh; 2026-11-06',exact:true}).click();
   await page.getByRole('radio',{name:'Reduction',exact:true}).click();
   await expect(page.getByTestId('reduction-row')).toHaveCount(expectedRows);
 }
@@ -47,7 +47,7 @@ for (const size of [{width:1280,height:800},{width:1440,height:900}]) test(`Redu
   await expect(page.getByTestId('reduction-row')).toHaveCount(2);
   expect((await overviewCalls(page)).map(([,args])=>String(args?.path))).toContain('/v1/tims/reduction/fractions?limit=500&sample_id=sample-a');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await expect(view.getByRole('columnheader',{name:'Capsule · Fraction',exact:true})).toBeVisible();
+  await expect(view.getByRole('columnheader',{name:'Capsule; Fraction',exact:true})).toBeVisible();
   await expect(view.getByText('Current',{exact:true}).first()).toBeVisible();
   await expect(view.getByText('Draft',{exact:true}).first()).toBeVisible();
   await expect(view.getByText('Avery Example',{exact:true}).first()).toBeVisible();
@@ -62,7 +62,7 @@ test('Fraction detail compares immutable documents and queues hash-pinned approv
   await start(page,{apiReplies:{[`POST /v1/tims/reduction/fractions/${fractionId}/current`]:{status:409,body:{code:'current_conflict',detail:'Current ratio changed; review the latest pointer.',current_id:draftRatio.id,parent_id:null}}}});
   await page.getByTestId('reduction-row').first().getByRole('button',{name:'Open fraction z1',exact:true}).click();
   const detail=page.getByTestId('reduction-detail');
-  await expect(detail.getByRole('region',{name:'Fraction sample weight',exact:true}).getByText('0.01 mg · estimated',{exact:true})).toBeVisible();
+  await expect(detail.getByRole('region',{name:'Fraction sample weight',exact:true}).getByText('0.01 mg; estimated',{exact:true})).toBeVisible();
   await expect(detail.getByText('invented-run.xls',{exact:false})).toBeVisible();
   await expect(detail.getByText(`SHA-256 ${'a'.repeat(64)}`)).toBeVisible();
   await detail.getByLabel('Inspect revision',{exact:true}).selectOption(unapprovedRatio.id);
@@ -136,8 +136,8 @@ test('Table header remains visible when a large loaded page scrolls',async({page
   await start(page,{fixtures:{'/v1/tims/reduction/fractions?limit=500&batch_id=batch-synthetic':rows}},60);
   const view=page.getByTestId('tims-reduction');
   await view.evaluate(element=>{element.scrollTop=element.scrollHeight;});
-  await expect(view.getByRole('columnheader',{name:'Capsule · Fraction',exact:true})).toBeVisible();
-  const header=await view.getByRole('columnheader',{name:'Capsule · Fraction',exact:true}).boundingBox(), box=await view.boundingBox();
+  await expect(view.getByRole('columnheader',{name:'Capsule; Fraction',exact:true})).toBeVisible();
+  const header=await view.getByRole('columnheader',{name:'Capsule; Fraction',exact:true}).boundingBox(), box=await view.boundingBox();
   expect(header!.y).toBeGreaterThanOrEqual(box!.y-1); expect(header!.y).toBeLessThan(box!.y+40);
   expect(await view.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await capture(page,info,'reduction-sticky-header');
@@ -169,7 +169,7 @@ test('completed batch Reduction loads the weight editor progressively and refres
   await expect.poll(async()=>(await writes()).filter(w=>w.path===path).length).toBe(1);
   expect((await writes()).find(w=>w.path===path)).toMatchObject({method:'PATCH',body:{sample_weight_mg:'0.000001',sample_weight_estimated:false}});
   expect(Object.keys(((await writes()).find(w=>w.path===path)!).body as object).sort()).toEqual(['sample_weight_estimated','sample_weight_mg']);
-  await expect(weights.getByText('0.000001 mg · measured',{exact:true})).toBeVisible();
+  await expect(weights.getByText('0.000001 mg; measured',{exact:true})).toBeVisible();
   await expect.poll(async()=>(await calls(page)).filter(([cmd,args])=>cmd==='api_get'&&args?.path===path).length).toBe(before+1);
   await expect(input).toHaveValue('0.000001');
   await expect(weights.getByRole('checkbox',{name:'Estimated',exact:true})).not.toBeChecked();
@@ -182,7 +182,7 @@ test('completed batch Reduction loads the weight editor progressively and refres
   await expect(weights.getByRole('checkbox',{name:'Estimated',exact:true})).toBeChecked();
   await input.fill('0.03');
   await detail.getByRole('button',{name:'Refresh',exact:true}).click();
-  await expect(weights.getByText('0.02 mg · estimated',{exact:true})).toBeVisible();
+  await expect(weights.getByText('0.02 mg; estimated',{exact:true})).toBeVisible();
   await expect(input).toHaveValue('0.03');
   await capture(page,info,'completed-reduction-sample-weight');
 });

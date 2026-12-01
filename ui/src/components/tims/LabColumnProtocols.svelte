@@ -70,7 +70,7 @@
     {@const protocol = labProtocol(lab, item)}
     <article class="panel stack" aria-label={`${item} lab protocol`}>
       <div class="row"><h4>{item}</h4>
-        {#if protocol}<span>{protocol.title} · Revision {protocol.revision} · Last updated {protocol.updated_at}</span><History kind="column-protocol" id={protocol.id} />
+        {#if protocol}<span>{protocol.title}; Revision {protocol.revision}; Last updated {protocol.updated_at}</span><History kind="column-protocol" id={protocol.id} />
         {:else}<span>{protocolState.busy ? 'Loading lab protocol…' : 'No lab protocol saved.'}</span>{/if}
         {#if editable}<button class="btn" type="button" disabled={!protocolState.loaded || protocolState.busy || saving || !!onlineOnlyReason()} title={onlineOnlyReason()} onclick={() => edit(item)}>{protocol ? 'Edit' : 'Create'} {item} lab protocol</button>{/if}
       </div>
@@ -80,7 +80,7 @@
   {#if protocolState.page?.nextCursor}<button class="btn" type="button" disabled={protocolState.busy} onclick={() => void labProtocols.load(lab, false, true)}>Load more lab protocols</button>{/if}
   {#if scheme}
     <form class="panel stack" aria-label="Lab protocol editor" onsubmit={event => { event.preventDefault(); void save(); }}>
-      <div class="row"><h4>{scheme} · {selected ? `Revision ${selected.revision}` : 'New lab protocol'}</h4><button class="btn" type="button" onclick={close}>Close lab protocol</button></div>
+      <div class="row"><h4>{scheme}; {selected ? `Revision ${selected.revision}` : 'New lab protocol'}</h4><button class="btn" type="button" onclick={close}>Close lab protocol</button></div>
       <label>Protocol title <input required bind:value={title} disabled={!editable || saving || stale} /></label>
       <label>Lab protocol text <textarea rows="14" required bind:value={text} disabled={!editable || saving || stale}></textarea></label>
       <label>Protocol attribution <input bind:value={attribution} disabled={!editable || saving || stale} /></label>

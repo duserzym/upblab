@@ -74,11 +74,11 @@
     {#each MINERALS as m}<button class="btn preset-action" aria-label={`Apply ${m} preset`} aria-pressed={mineral===m} onclick={()=>{mineral=m;update(applyPreset(m));maximized=null;picker=null;presetPopup?.hidePopover();}}>{m}</button>{/each}
     <p class="small muted">Choose a preset to replace the current panels. You can change each axis afterwards.</p>
   </div>
-  <span class="small muted">{panels.length}/{MAX_PANELS} panels · read-only</span>
+  <span class="small muted">{panels.length}/{MAX_PANELS} panels; read-only</span>
 </div>
 {#if picker && editedPanel}
   {#key `${picker.panel}-${picker.axis}`}
-    <QuantityPicker {quantities} anchor={picker.anchor} axis={picker.axis.toUpperCase()} title={`${picker.axis.toUpperCase()} axis · panel ${panels.findIndex(p=>p.id===picker?.panel)+1} · ${axisLabel(resolveQuantity(editedPanel[picker.axis], quantities))}`} onpick={pick} onclose={()=>picker=null} />
+    <QuantityPicker {quantities} anchor={picker.anchor} axis={picker.axis.toUpperCase()} title={`${picker.axis.toUpperCase()} axis; panel ${panels.findIndex(p=>p.id===picker?.panel)+1}; ${axisLabel(resolveQuantity(editedPanel[picker.axis], quantities))}`} onpick={pick} onclose={()=>picker=null} />
   {/key}
 {/if}
 <div class="board" bind:this={host} data-testid="geochem-board" data-columns={columns} data-mineral={mineral} data-panel-count={panels.length}>
@@ -90,12 +90,12 @@
 </div>
 </div>
 <style>
-  .preset-action { border-radius: var(--radius-sm); margin: 3px; font-size: 12px; padding: 3px 7px; } .preset-action[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+  .preset-action { border-radius: var(--radius-sm); margin: 3px; font-size:var(--font-label); padding: 3px 7px; } .preset-action[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
   .geochemistry {display:flex;flex-direction:column;flex:1;gap:8px;min-height:0;min-width:0;}
-  .board-toolbar {flex-wrap:wrap;gap:8px;flex:none;min-width:0;} .section-label {font-size:0.68rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);} label {font-size:0.75rem;display:flex;align-items:center;gap:4px;}select {font-size:0.75rem;padding:3px 6px;max-width:120px;}
-  .preset-menu {position:fixed;margin:0;max-width:min(360px,calc(100vw - 24px));padding:12px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);box-shadow:var(--glass-shadow);}.preset-menu h3 {font-size:0.8rem;margin-bottom:8px;}.preset-menu p {font-size:0.7rem;margin-top:8px;}
+  .board-toolbar {flex-wrap:wrap;gap:8px;flex:none;min-width:0;} .section-label {font-size:var(--font-label);letter-spacing:normal;text-transform:none;color:var(--text-muted);} label {font-size:var(--font-label);display:flex;align-items:center;gap:4px;}select {font-size:var(--font-label);padding:3px 6px;max-width:120px;}
+  .preset-menu {position:fixed;margin:0;max-width:min(360px,calc(100vw - 24px));padding:12px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);box-shadow:var(--glass-shadow);}.preset-menu h3 {font-size:var(--font-label);margin-bottom:8px;}.preset-menu p {font-size:var(--font-label);margin-top:8px;}
   .board {flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;container-type:size;}
   .grid {display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:max(275px,calc((100cqh - 8px) / 2));gap:8px;min-width:0;}
   .grid.maximized {grid-template-columns:minmax(0,1fr);grid-auto-rows:max(300px,100cqh);}
-  .add {min-height:100px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--text-muted);border:1px dashed var(--hairline);border-radius:var(--radius-sm);background:var(--glass);cursor:pointer;font-size:0.82rem;}.add:hover {color:var(--accent);border-color:var(--accent);}.add span {font-size:1.3rem;}.empty {padding:12px;font-size:0.85rem;}
+  .add {min-height:100px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--text-muted);border:1px dashed var(--hairline);border-radius:var(--radius-sm);background:var(--glass);cursor:pointer;font-size:var(--font-label);}.add:hover {color:var(--accent);border-color:var(--accent);}.add span {font-size:var(--font-title);}.empty {padding:12px;font-size:var(--font-label);}
 </style>

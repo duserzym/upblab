@@ -196,7 +196,7 @@
       <div class="row legend small muted" role="group" aria-label="Daily capsule-step records">
         <span>Capsule-step records:</span>{#each ['No loaded records', '0–4', '5–9', '10–14', '15+'] as label, level}<span class="legend-band"><i style:background={level ? `var(--heat-${level})` : 'var(--plot-grid)'} aria-hidden="true"></i>{label}</span>{/each}
       </div>
-      {#if !usageError}<p class="small muted usage-help">Capsules count again at each step. Arrows: day/week · Enter: details · Esc: close.</p>{/if}
+      {#if !usageError}<p class="small muted usage-help">Capsules count again at each step. Arrows: day/week; Enter: details; Esc: close.</p>{/if}
       {#if usageBusy}<p class="small muted" role="status">{usagePage ? 'Loading more usage…' : 'Loading usage…'}</p>{/if}
       {#if usageError}<div class="row controls"><p class="error" role="status">{usageError}</p><button class="btn small" onclick={() => void loadUsage(!!usagePage)}>Retry usage</button></div>{/if}
       {#if usagePage?.nextCursor}<div class="row controls"><p class="small muted">Partial history: {usageRows.length} batches loaded.</p><button class="btn small" disabled={usageBusy} onclick={() => void loadUsage(true)}>Load more usage</button></div>{/if}
@@ -263,11 +263,11 @@
   .set-toolbar h2{margin-bottom:3px}
   .controls{gap:6px;align-items:center}
   .usage-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;margin:0;border:1px solid var(--hairline);border-radius:var(--radius);background:var(--glass)}
-  .usage-help{flex-basis:100%;font-size:11px}
-  .usage-toolbar .error{padding:2px 6px;font-size:11px}
-  .range{font-size:12px}
-  .period-label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted)}
-  .period-label select{height:28px;padding:3px 6px;font-size:12px}
+  .usage-help{flex-basis:100%;font-size:var(--font-label)}
+  .usage-toolbar .error{padding:2px 6px;font-size:var(--font-label)}
+  .range{font-size:var(--font-label)}
+  .period-label{display:flex;align-items:center;gap:5px;font-size:var(--font-label);color:var(--text-muted)}
+  .period-label select{height:var(--control-height);padding:3px 6px;font-size:var(--font-label)}
   .legend{gap:3px;align-items:center}
   .legend span{margin:0 3px}
   .legend-band{display:inline-flex;align-items:center;gap:4px}
@@ -278,15 +278,15 @@
     --set-3:light-dark(var(--set-light-3),var(--set-dark-3));--set-4:light-dark(var(--set-light-4),var(--set-dark-4))}
   .set-row:last-child{border-bottom:0}
   .set-heading{display:grid;align-content:center;justify-items:start;gap:5px;min-width:0}
-  .usage-summary{font-size:10px}
-  .set-edit{background:transparent;border-color:transparent;padding:2px 5px;margin-left:32px;font-size:11px}
+  .usage-summary{font-size:var(--font-label)}
+  .set-edit{background:transparent;border-color:transparent;padding:2px 5px;margin-left:32px;font-size:var(--font-label)}
   .set-edit:hover{background:var(--row-hover);border-color:var(--hairline)}
   .empty-sets{padding:12px}
   .set-name{display:flex;min-width:0;align-items:center;gap:9px}
-  .set-name h3{font-size:13px}
-  .set-name p{font-size:11px;line-height:1.4}
-  .set-code{flex:none;display:grid;place-items:center;min-width:28px;min-height:28px;padding:0 4px;color:var(--plot-bg);background:var(--set-4);border-radius:var(--radius-sm);font-size:12px;font-weight:700}
-  .archive-filter{display:flex;align-items:center;gap:6px;font-size:12px}
+  .set-name h3{font-size:var(--font-label)}
+  .set-name p{font-size:var(--font-label);line-height:1.4}
+  .set-code{flex:none;display:grid;place-items:center;min-width:28px;min-height:28px;padding:0 4px;color:var(--plot-bg);background:var(--set-4);border-radius:var(--radius-sm);font-size:var(--font-label);font-weight:700}
+  .archive-filter{display:flex;align-items:center;gap:6px;font-size:var(--font-label)}
   form label{display:grid;gap:4px}
   form input:not([type=checkbox]),textarea{min-width:0;width:100%}
   @media(max-width:700px){

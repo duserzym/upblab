@@ -34,7 +34,7 @@ test('TIMS method, capsule/plot/table selection and every inspector tab are read
   await expect(table.locator('tr[aria-selected=true]')).toContainText(second.name);
   await expect(page.locator('.tims-review [data-panel=right] .identity')).toContainText(second.name);
   await expect(page.getByTestId('tims-capsule').and(page.getByRole('button',{name:new RegExp(second.name)}))).toHaveAttribute('aria-pressed','true');
-  const puck=page.getByTestId('tims-capsule').and(page.getByRole('button',{name:new RegExp(`^${batch.fractions[0].capsule_label} ${batch.fractions[0].name}(?: ·|$)`)}));await puck.click();await expect(table.locator('tr[aria-selected=true]')).toContainText(batch.fractions[0].name);
+  const puck=page.getByTestId('tims-capsule').and(page.getByRole('button',{name:new RegExp(`^${batch.fractions[0].capsule_label} ${batch.fractions[0].name}(?:;|$)`)}));await puck.click();await expect(table.locator('tr[aria-selected=true]')).toContainText(batch.fractions[0].name);
   const ranked=page.locator('[data-panel=ranked] [data-point-key]').first();await ranked.click();const rankedKey=await ranked.getAttribute('data-point-key');await expect(table.locator('tr[aria-selected=true]')).toHaveAttribute('data-key',rankedKey!);
   await expect(page.locator('[data-panel=left] [data-testid=tims-capsule][aria-pressed=true]')).toHaveCount(1);
   const before=await panelBoxes(page);
@@ -62,7 +62,7 @@ test('one TIMS workspace retains current and newer draft states with detail navi
   await expect(states.getByText('Draft',{exact:true})).toBeVisible();
   await expect(states.getByText('Stale',{exact:true})).toBeVisible();
   await expect(page.getByTestId('review-tims-reduction')).toHaveCount(0);
-  await expect(page.getByRole('tabpanel',{name:'Capsule'})).toContainText('0.01 mg · estimated');
+  await expect(page.getByRole('tabpanel',{name:'Capsule'})).toContainText('0.01 mg; estimated');
   await states.getByRole('button',{name:`Review fraction ${reviewBatch.fractions[0].name}`,exact:true}).click();
   await expect(page.getByTestId('reduction-detail')).toBeVisible();
   expect(await writes(page)).toEqual([]);

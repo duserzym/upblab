@@ -79,7 +79,7 @@ export function groupPreview(batch: BatchDetail, fractions: FractionOut[], targe
 export interface GroupSection { key: string; label: string; target: BulkTarget; step?: StepOut }
 export function groupSections(batch: BatchDetail): GroupSection[] {
   return [...[...batch.steps].sort((a,b) => a.ordinal - b.ordinal).map(step => ({ key: step.id,
-    label: `${step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name}${batch.steps.filter(s => s.method_code === step.method_code).length > 1 ? ` · ${step.ordinal}` : ''}`,
+    label: `${step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name}${batch.steps.filter(s => s.method_code === step.method_code).length > 1 ? `; ${step.ordinal}` : ''}`,
     target: (step.method_code === 'SP-TIMS-SPIKE' ? 'spike' : 'step_record') as BulkTarget, step })),
     { key: 'fraction', label: 'Fraction info', target: 'fraction' as BulkTarget }];
 }

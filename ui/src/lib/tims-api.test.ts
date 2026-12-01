@@ -141,9 +141,9 @@ it('uses loaded spike names in parameter summaries and never a raw version id', 
   const { parameterSummary } = await import('./tims-api');
   const { batch, version } = await import('../../tests/fixtures/tims');
   const def = { name: 'spike_version', type: 'spike_version' };
-  expect(formatParameter(def, version.id, batch.spike_versions)).toBe('Synthetic spike · Master · v1 (superseded)');
+  expect(formatParameter(def, version.id, batch.spike_versions)).toBe('Synthetic spike; Master; v1 (superseded)');
   expect(formatParameter(def, 'unknown-version')).toBe('Registered spike version (details unavailable)');
-  expect(parameterSummary(def, version.id, batch.spike_versions)).toBe('spike version: Synthetic spike · Master · v1 (superseded)');
+  expect(parameterSummary(def, version.id, batch.spike_versions)).toBe('spike version: Synthetic spike; Master; v1 (superseded)');
 });
 
 it('reads bounded lab protocols and details through identity, including history', async () => {

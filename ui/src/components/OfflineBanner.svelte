@@ -15,7 +15,7 @@
       {#if connectivity.offlineCopy && connectivity.asOf}(saved from the read-only copy){/if}
       {connectivity.retrying ? 'Retrying…' : `Retrying in ${connectivity.retryIn} s`}
     </span>
-    <span aria-hidden="true">·</span><button class="btn small" disabled={connectivity.retrying} onclick={() => void connectivity.retryNow()}>Retry now</button>
+    <button class="btn small" disabled={connectivity.retrying} onclick={() => void connectivity.retryNow()}>Retry now</button>
   </div>
 {/if}
 <style>

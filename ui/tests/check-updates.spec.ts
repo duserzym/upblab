@@ -42,7 +42,7 @@ test('idle button has a version tooltip, no badge and an exact accessible name',
   await preview(page, 'idle');
   const button = page.getByTestId('check-updates');
   await expect(button).toHaveAccessibleName('Check for updates');
-  await expect(button).toHaveAttribute('title', new RegExp(`Check for updates · UPb Lab v${version.replaceAll('.', '\\.')}`));
+  await expect(button).toHaveAttribute('title', new RegExp(`Check for updates; UPb Lab v${version.replaceAll('.', '\\.')}`));
   await expect(button).not.toHaveAttribute('data-badge');
   await expect(button.locator('.dot')).toHaveCount(0);
   await expect(page.locator('header').getByTestId('app-version')).toHaveText(`v${version}`);

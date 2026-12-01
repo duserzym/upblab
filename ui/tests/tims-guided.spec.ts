@@ -20,7 +20,7 @@ async function start(page: Page, options: Partial<FakeOptions> = {}) {
   await page.route('**/modules/manifest.json', route => route.fulfill({ json: { modules: [] } }));
   await page.addInitScript(installFakeTauri, { signedIn: true, ...options, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims', ...options.store }, fixtures: { ...fixtures, [`/v1/tims/column-protocols?limit=2&lab=${lab}`]: [], ...options.fixtures } });
   await page.goto('./');
-  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Krogh (K)', exact: true })).toBeVisible();
 }
 async function step(page: Page, number: number) { await rail(page).getByRole('list').getByRole('button').nth(number - 1).click(); }
@@ -53,7 +53,7 @@ test('guided navigation, next incomplete, persistence and browsing without write
   await page.reload();
   // The shell may also restore the batch itself.
   await expect(page.getByRole('region', { name: 'Batch list', exact: true }).or(rail(page))).toBeVisible();
-  if (await page.getByRole('region', { name: 'Batch list', exact: true }).isVisible()) await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+  if (await page.getByRole('region', { name: 'Batch list', exact: true }).isVisible()) await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(rail(page).getByRole('button', { name: /^Chemistry,/ })).toHaveAttribute('aria-current', 'step');
   expect(await writes(page)).toEqual([]);
 });
@@ -64,7 +64,7 @@ test('required spike records weighing metadata, pinned version, calculation and 
   await step(page, 3);
   const card = page.getByRole('region', { name: 'Required capsule spike' });
   await expect(card).toContainText('Required'); await expect(inspector(page).getByRole('button', { name: 'Save spike here' })).toBeDisabled();
-  await selectVersion(card); await card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true }).fill('01');
+  await selectVersion(card); await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('01');
   await expect(card.getByLabel('Tracer calculation')).toContainText("Save the weighing to see the server's tracer calculation.");
   await expect(card.getByLabel('Tracer calculation').getByText('²³⁵U', { exact: true })).toHaveCount(0);
   await reply(page, batchPath, 200, { ...batch, spikes: [row] });
@@ -81,10 +81,10 @@ test('required spike records weighing metadata, pinned version, calculation and 
   await calculation.getByLabel('Full precision').check();
   await expect(calculation).toContainText('2.3 ± 0.01 pmol');
   await expect(card).toContainText('Weighed by Invented account analyst');
-  await card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true }).fill('02');
+  await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('02');
   await expect(calculation).toContainText("Save the weighing to see the server's tracer calculation.");
   await expect(calculation.locator('p[title]')).toHaveCount(0);
-  await card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true }).fill('01');
+  await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('01');
   await expect(calculation).toContainText('Stored server calculation');
   await card.getByLabel('Balance readability (g)').fill('0.00002');
   await expect(calculation).toContainText("Save the weighing to see the server's tracer calculation.");
@@ -96,7 +96,7 @@ test('stale 409 compares both values and requires an explicit choice before retr
   await start(page, { fixtures: { [batchPath]: { ...batch, spikes: [addition] } }, apiReplies: { [`PUT ${path}`]: { status: 409, body: { code: 'spike_changed', current } } } });
   await step(page, 3); await page.getByTestId('tims-capsule').nth(1).click(); const card = page.getByRole('region', { name: 'Required capsule spike' });
   await expect(card.getByLabel('Tracer calculation')).toContainText("Save the weighing to see the server's tracer calculation.");
-  await card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true }).fill('02'); await inspector(page).getByRole('button', { name: 'Save spike here' }).click();
+  await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('02'); await inspector(page).getByRole('button', { name: 'Save spike here' }).click();
   const conflict = card.getByLabel('Spike conflict'); await expect(conflict).toContainText('0.02 g'); await expect(conflict).toContainText('0.03 g'); await expect(conflict).toContainText('Invented other account');
   expect((await writes(page))[0].body.expected_updated_at).toBe(addition.updated_at);
   await expect(inspector(page).getByRole('button', { name: 'Save spike here' })).toBeDisabled();
@@ -231,10 +231,10 @@ test('take server keeps the current weighing without another write and history h
   } });
   await step(page, 3); await page.getByTestId('tims-capsule').nth(1).click();
   const card = page.getByRole('region', { name: 'Required capsule spike' });
-  await card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true }).fill('02'); await inspector(page).getByRole('button', { name: 'Save spike here' }).click();
+  await card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true }).fill('02'); await inspector(page).getByRole('button', { name: 'Save spike here' }).click();
   await reply(page, batchPath, 200, { ...batch, spikes: [current] });
   await card.getByRole('button', { name: 'Take server’s', exact: true }).click();
-  await expect(card.getByRole('textbox', { name: 'Recorded spike weight (g) · Decimal digits', exact: true })).toHaveValue('04');
+  await expect(card.getByRole('textbox', { name: 'Recorded spike weight (g); Decimal digits', exact: true })).toHaveValue('04');
   await card.getByText('Spike edit history', { exact: true }).click();
   await expect(card.getByText('Spike edit history', { exact: true })).toHaveCount(0);
   expect(await writes(page)).toHaveLength(1);
@@ -250,7 +250,7 @@ async function pasteMass(input: Locator, text: string) {
   }, text)).toBe(true);
 }
 const massPart = (card: Locator, label: string, part: 'Whole grams' | 'Decimal digits') =>
-  card.getByRole('textbox', { name: `${label} · ${part}`, exact: true });
+  card.getByRole('textbox', { name: `${label}; ${part}`, exact: true });
 
 test('split direct mass requires digits, rejects invalid text and pastes exact full readings into either part', async ({ page }) => {
   const path = `${batchPath}/fractions/${batch.fractions[0].id}/steps/spike-step/spike`;

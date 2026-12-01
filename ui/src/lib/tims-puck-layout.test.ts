@@ -98,10 +98,10 @@ it.each([7, 12, 30, 60])('contains each of %i grid labels beneath its own well',
 });
 
 it('reserves fixed readable text boxes independently of the wells', () => {
-  expect(puckLabel).toEqual({ width: 44, height: 37, nameFont: 11, markFont: 10, looseFont: 11 });
-  // Real system-font measurements: K15 bold at 11 px; G ✓ S ✓ at 10 px.
+  expect(puckLabel).toEqual({ width: 44, height: 51, nameFont: 13, markFont: 13, looseFont: 13 });
+  // The compact readiness marks and name share the 13 px label scale.
   expect(puckLabel.width).toBeGreaterThan(40.42);
-  expect(puckLabel.height).toBe(13 + 11 + 13);
+  expect(puckLabel.height).toBe(17 * 3);
   expect(puckWellLimits).toEqual({ min: 28, max: 60 });
   expect(puckBoardLayout({ pucks: 1, perPuck: 5, width: 700, height: 700 }).puck.wellSize).toBe(60);
 });

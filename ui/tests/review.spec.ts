@@ -3,7 +3,7 @@ import { installFakeTauri } from './fake-tauri';
 import { problems } from './problems';
 import { reviewFixtures, session, runs } from './fixtures/review';
 import type { ReviewSpotsCommand } from '@lab/bridge';
-import { calls, openReview } from './review-helpers';
+import { calls, openReview, chooseReviewLayout } from './review-helpers';
 const emit = (page: Page, spot: string, via = 'user') => page.evaluate(({ spot, via }) => (window as unknown as {
   __emit: (e: string, p: unknown) => void;
 }).__emit('lab-bridge://notify', { event: { type: 'lab.spot.selected', project: 'project-demo', spot, via }, source: 'grainatlas' }), { spot, via });
@@ -244,7 +244,7 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
       await page.getByRole('button', { name: 'Move Spot metadata', exact: true }).click();
       await page.getByRole('button', { name: 'Dock right of Age & plots', exact: true }).click();
       await expect.poll(async () => (await metadata.boundingBox())!.x).toBeGreaterThan((await plots.boundingBox())!.x);
-      await page.getByRole('radio', { name: 'Balanced', exact: true }).click();
+      await chooseReviewLayout(page, 'Balanced');
       await expect.poll(async () => (await metadata.boundingBox())!.x).toBe(original.x);
       await expect.poll(async () => (await metadata.boundingBox())!.y).toBeGreaterThan(original.y);
       await expect(page.getByTestId('review-details').getByRole('heading', { name: 'Zircon_1', exact: true })).toBeVisible();
@@ -503,7 +503,7 @@ for (const [width, height] of [[1512, 982], [1024, 640]]) {
     await field.click();
     const layoutToggle = page.getByRole('button', { name: 'Layout', exact: true });
     if (await layoutToggle.isVisible()) await layoutToggle.click();
-    await page.getByRole('radio', { name: 'Balanced', exact: true }).click();
+    await chooseReviewLayout(page, 'Balanced');
     await expect(drawer).toHaveCount(0);
     await field.click();
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -633,7 +633,7 @@ test('Quantity drawer spans the board, pushes plots down, and returns focus', as
   await button.click();
   const drawer = page.getByRole('group', { name: 'Choose Y quantity' });
   await expect(drawer.getByLabel('Filter quantities')).toBeFocused();
-  await expect(drawer).toContainText('Y axis · panel 1 ·');
+  await expect(drawer).toContainText('Y axis; panel 1;');
   await contained(drawer, page.getByRole('region', { name: 'Age & plots', exact: true }));
   const d = (await drawer.boundingBox())!, board = (await page.getByTestId('geochem-board').boundingBox())!;
   expect(Math.abs(d.width - board.width)).toBeLessThan(1);

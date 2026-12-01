@@ -341,20 +341,20 @@
 </script>
 
 <section class="stack batch" aria-label="Chemistry batch">
-  <p class="batch-status small" class:error={!!error} role="status">{error || (batch?.completed_at ? `Completed ${batch.completed_at} · ${batch.completed_by_name ?? 'Analyst not supplied'}` : '')}</p>
+  <p class="batch-status small" class:error={!!error} role="status">{error || (batch?.completed_at ? `Completed ${batch.completed_at}; ${batch.completed_by_name ?? 'Analyst not supplied'}` : '')}</p>
   {#if !batch}
     <button type="button" class="breadcrumb" aria-label="Back to batches" onclick={onback}><Icon kind="chevron-left" />Batches</button>
     <p>{busy ? 'Loading batch…' : 'Batch unavailable.'}</p>
   {:else}
     <header class="panel stack" use:stableScroll>
-      <button type="button" class="breadcrumb" aria-label="Back to batches" onclick={onback}><Icon kind="chevron-left" />Batches</button>
-      <div class="row heading">
+      <div class="row heading" data-design-header="batch">
+        <button type="button" class="breadcrumb" aria-label="Back to batches" onclick={onback}><Icon kind="chevron-left" />Batches</button>
         <div class="batch-facts">
           <h2 title={`${batch.capsule_set.name} (${batch.capsule_set.code})`}>{batch.capsule_set.name} ({batch.capsule_set.code})</h2>
           <time class="small muted" datetime={batch.started_on} title={batch.started_on}>{formatCalendarDate(batch.started_on)}</time>
-          <div class="metadata"><OperatorName {batch} chip />
-            <MetaChip text={recipeMeta.text} icon="flask" info={recipeMeta.info} infoLabel="About the recipe name" />
-            {#if labName}<MetaChip text={labName} icon="building" />{/if}
+          <div class="metadata"><span class="operator-meta"><OperatorName {batch} chip /></span>
+            <span class="recipe-meta"><MetaChip text={recipeMeta.text} icon="flask" info={recipeMeta.info} infoLabel="About the recipe name" /></span>
+            {#if labName}<span class="lab-meta"><MetaChip text={labName} icon="building" /></span>{/if}
           </div>
         </div>
         <div class="row batch-actions">
@@ -433,11 +433,11 @@
               {/key}
             {:else if selected !== null}
             <div class="row heading inspector-head">
-              <div class="stack title"><h3 title={fraction?.name}>{label}{fraction ? ` · ${fraction.name}` : ''}</h3>
+              <div class="stack title"><h3 title={fraction?.name}>{label}{fraction ? `; ${fraction.name}` : ''}</h3>
                 <span class="row capsule-progress"><StatusChip text={`grain ${capsuleReady?.grain ? '✓' : 'pending'}`} tone={capsuleReady?.grain ? 'success' : 'neutral'} /> <StatusChip text={`spike ${capsuleReady?.spike ? '✓' : 'pending'}`} tone={capsuleReady?.spike ? 'success' : 'neutral'} /></span>
                 {#if fraction}
                   <p class="muted small capsule-sample" title={fraction.sample.name} data-testid="capsule-sample">{fraction.sample.name}</p>
-                  <p class="muted small capsule-state">{[preparation && capsulePreparations[preparation], statusWords(fraction.status)].filter(Boolean).join(' · ')}</p>
+                  <p class="muted small capsule-state">{[preparation && capsulePreparations[preparation], statusWords(fraction.status)].filter(Boolean).join('; ')}</p>
                 {:else}<p class="muted small">Empty capsule</p>{/if}
               </div>
               <div class="row">
@@ -501,16 +501,16 @@
               <section class="panel stack matrix" aria-label="Capsule record matrix">
                 <h3>Step × capsule matrix</h3>
                 {#each batch.steps as step (step.id)}
-                  <section class="stack"><h4>{step.method_name}{spikingSessionId(step) !== step.id ? ' · additional entry' : ''}</h4><div class="row">
+                  <section class="stack"><h4>{step.method_name}{spikingSessionId(step) !== step.id ? '; additional entry' : ''}</h4><div class="row">
                     {#each batch.fractions.filter(f => f.capsule_number !== null) as f (f.id)}
                       {@const record = batch.fraction_step_records.find(r => r.step_id === step.id && r.fraction_id === f.id)}
                       {@const spike = batch.spikes.find(r => r.step_id === step.id && r.fraction_id === f.id)}
                       {@const kind = readCapsulePreparation(f.notes).preparation}
                       <button type="button" class="btn small matrix-cell" onclick={() => choose(f.capsule_number!, step.id)}>
-                        <span><strong>{f.capsule_label}</strong> · {spike ? `${spike.spike_weight_g} g` : record?.skipped ? 'skipped' : record?.outcome ? statusWords(record.outcome) : 'no outcome'}</span>
+                        <span><strong>{f.capsule_label}</strong>; {spike ? `${spike.spike_weight_g} g` : record?.skipped ? 'skipped' : record?.outcome ? statusWords(record.outcome) : 'no outcome'}</span>
                         {#if kind}<span class="small muted">{capsulePreparations[kind]}</span>{/if}
                         {#if Object.keys(record?.parameters ?? {}).length}<span class="small muted">Overridden</span>{/if}
-                        <span class="small">{effectiveParameters(step.parameters, record).map(p => `${parameterSummary(step.parameter_definitions.find(d => (d.config_key ?? d.name) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}${p.overridden ? ' (overridden)' : ''}`).join(' · ')}</span>
+                        <span class="small">{effectiveParameters(step.parameters, record).map(p => `${parameterSummary(step.parameter_definitions.find(d => (d.config_key ?? d.name) === p.key) ?? { name: p.key }, p.value, batch.spike_versions)}${p.overridden ? ' (overridden)' : ''}`).join('; ')}</span>
                       </button>
                     {/each}
                   </div></section>
@@ -550,8 +550,8 @@
 <style>
   .batch, section, header { min-width: 0; }
   h2,h3,h4,p { margin: 0; }
-  h2 { font-size: 1.25rem; }
-  h3 { font-size: 1rem; }
+  h2 { font-size:var(--font-title); }
+  h3 { font-size:var(--font-body); }
   .panel { padding: var(--space-3); }
   .row { flex-wrap: wrap; }
   .heading { justify-content: space-between; }
@@ -565,18 +565,19 @@
   .board { background: var(--glass); overflow: auto; }
   .board, .inspector, .picker-panel { padding: 8px; min-height: 0; min-width: 0; gap: 8px; }
   /* Inset edges keep every measured puck and inspector content box unchanged. */
-  .bench > .panel { box-shadow: inset 0 0 0 1px var(--hairline); border-radius: var(--radius-sm); }
+  .bench > .panel { box-shadow:none; border-radius:0; }
+  .bench > .panel + .panel { border-left:1px solid var(--hairline); }
   .batch :global(.btn) { border-radius: var(--radius-sm); }
   .bench > .board { gap: 4px; }
-  .board > .heading { height: 20px; flex: none; flex-wrap: nowrap; }
-  .board > .heading h3 { font-size: .8rem; white-space: nowrap; }
-  .board > .heading > span { font-size: .65rem; white-space: nowrap; }
-  .selection-actions { height:24px;flex:none;display:flex;align-items:center;gap:4px;overflow:hidden; }
-  .selection-actions > span { font-size:10px;white-space:nowrap; }
+  .board > .heading { height: var(--control-compact); flex: none; flex-wrap: nowrap; }
+  .board > .heading h3 { font-size:var(--font-label); white-space: nowrap; }
+  .board > .heading > span { font-size:var(--font-label); white-space: nowrap; }
+  .selection-actions { height:var(--control-height);flex:none;display:flex;align-items:center;gap:4px;overflow:hidden; }
+  .selection-actions > span { font-size:var(--font-label);white-space:nowrap; }
   .selection-count { display:block;width:140px;flex:none;min-width:0;overflow:hidden;text-overflow:ellipsis; }
-  .board-status { flex: none; height: 14px; line-height: 14px; font-size: .65rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board-status { flex: none; height: 14px; line-height: 14px; font-size:var(--font-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .board-status.quiet { visibility: hidden; }
-  .legend { flex: none; height: 12px; line-height: 12px; flex-wrap: nowrap; gap: 6px; font-size: .6rem; }
+  .legend { flex: none; height: 18px; line-height: 18px; flex-wrap: nowrap; gap: 6px; font-size:var(--font-label); }
   .legend span { white-space: nowrap; display: flex; gap: var(--space-1); align-items: center; }
   .legend i { width: 10px; height: 10px; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 50%; }
   .legend .empty { border-color: var(--hairline); background: var(--glass-edge); }
@@ -588,28 +589,28 @@
   .step-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
   .step-list { display: grid; flex: none; gap: 4px; max-height: 62vh; overflow: auto; }
   .step-list .btn { display: flex; width: 100%; gap: var(--space-2); text-align: left; white-space: normal; }
-  .matrix-cell { display: grid; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--radius-sm); text-align: left; white-space: normal; font-size: .8rem; line-height: 1.3; }
+  .matrix-cell { display: grid; gap: 2px; width: 100%; padding: 6px 8px; border-radius: var(--radius-sm); text-align: left; white-space: normal; font-size:var(--font-label); line-height: 1.3; }
   label { display: grid; gap: 4px; }
   .check { display: flex; }
   textarea, select, input:not([type=checkbox]) { width: 100%; min-width: 0; }
   /* Integer row heights keep the bench and puck sizing stable in WebKit. */
   .batch > header { flex: none; padding: 6px 8px; gap: 4px; overflow-anchor: none; background: var(--glass); border-radius: var(--radius-sm); }
-  .breadcrumb { display: inline-flex; align-items: center; align-self: flex-start; height: 16px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; line-height: 16px; cursor: pointer; }
+  .breadcrumb { display: inline-flex; align-items: center; align-self: flex-start; height: var(--control-height); padding: 0; border: 0; background: transparent; color: var(--accent); font-size:var(--font-label); line-height: 16px; cursor: pointer; }
   .breadcrumb:hover { text-decoration: underline; }
   .breadcrumb:active { background-image: linear-gradient(var(--press), var(--press)); }
   .breadcrumb :global(svg) { width: 14px; height: 14px; }
-  .batch > header > .heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 32px; }
+  .batch > header > .heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; height: var(--control-height); }
   .batch-facts { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .batch-facts h2 { flex: 0 1 auto; font-size: 15px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .batch-facts time { flex: none; font-size: 12px; white-space: nowrap; }
-  .metadata { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+  .batch-facts h2 { flex: 0 1 auto; font-size:var(--font-body); line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .batch-facts time { flex: none; font-size:var(--font-label); white-space: nowrap; }
+  .metadata { display: flex; overflow:visible; align-items: center; gap: 4px; flex: 1; min-width: 0; }
   .batch-status { flex: none; max-height: 60px; overflow: auto; }
   .batch-status:empty { display: none; }
   .batch > header > .heading > .row { flex-wrap: nowrap; gap: 4px; }
   .batch-actions { position: relative; }
   .batch-actions :global(section[aria-label=History]) { position: absolute; top: calc(100% + 4px); right: 0; width: 320px; z-index: 5; margin: 0; background: var(--bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
   .guide-actions { display: flex; align-items: center; gap: 4px; }
-  .guide-actions button { height: 28px; padding: 2px 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); font-size: 12px; white-space: nowrap; cursor: pointer; transition: background var(--motion); }
+  .guide-actions button { height: var(--control-height); padding: 2px 6px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); font-size:var(--font-label); white-space: nowrap; cursor: pointer; transition: background var(--motion); }
   .guide-actions button:hover:not(:disabled) { border-color: var(--accent); }
   .guide-actions button:active:not(:disabled) { background-image: linear-gradient(var(--press), var(--press)); }
   .guide-actions button:disabled { opacity: .5; cursor: default; }
@@ -619,8 +620,8 @@
   .batch:has(header form) .bench :global(.btn.primary),
   .bench:has(.steps :global(.btn.primary), .grain-selection:not(.inactive) .review-summary .btn.primary, .grain-selection:not(.inactive) .picker-content:not(.inactive) :global(.btn.primary)) .inspector :global(.btn.primary),
   .steps:has(> form) :global(article .btn.primary) { background: var(--glass-strong); color: var(--text); border-color: var(--hairline); }
-  .inspector-head { min-height: 88px; max-height: 40%; overflow-y: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 4px; }
-  .inspector-head .title { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; min-width: 0; }
+  .inspector-head { height: 128px; min-height: 128px; overflow: hidden; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 4px; }
+  .inspector-head .title { flex: 1; min-height: 0; overflow-y: auto; padding-block: 2px; scroll-padding-block: 2px; align-content: start; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; width: 100%; min-width: 0; }
   .inspector-head h3 { line-height: 20px; }
   .inspector-head p { grid-column: 1 / -1; line-height: 17px; }
   .inspector-head h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -633,9 +634,12 @@
   .picker-content { height: 100%; min-height: 0; }
   .picker-placeholder, .review-summary { height: 100%; overflow: auto; scrollbar-gutter: stable; padding: 2px; }
   .review-capsule { min-height: 34px; flex: none; white-space: normal; }
+  .recipe-meta { display:flex; min-width:0; flex:1; }
+  .recipe-meta :global(.meta) { flex:1; }
+  @media (max-width: 1400px) { .batch-facts time,.operator-meta,.lab-meta { display:none; } }
   @media (max-width: 1100px) {
-    .batch > header > .heading { grid-template-columns: minmax(0, 1fr); height: auto; }
-    .batch-facts { height: 32px; }
+    .batch > header > .heading { grid-template-columns: auto minmax(0,1fr) auto; height: var(--control-height); }
+    .batch-facts { height: var(--control-height); }
     .batch-actions { justify-content: flex-end; }
   }
   @media (max-width: 1279px) {

@@ -22,5 +22,5 @@ export function sampleWeightChanges(fractions: SampleWeightFields[], value: stri
 }
 export function sampleWeightLabel(fraction?: Pick<FractionOut,'sample_weight_mg'|'sample_weight_estimated'> | null): string {
   if (!fraction?.sample_weight_mg) return 'Not recorded';
-  return `${sampleWeightKey(fraction)} mg · ${(fraction.sample_weight_estimated ?? true) ? 'estimated' : 'measured'}`;
+  return `${sampleWeightKey(fraction)} mg; ${(fraction.sample_weight_estimated ?? true) ? 'estimated' : 'measured'}`;
 }

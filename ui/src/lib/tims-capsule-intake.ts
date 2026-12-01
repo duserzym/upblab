@@ -20,7 +20,7 @@ export function preparationSamples(samples: CapsuleSample[], preparation: Capsul
 }
 
 export function capsuleSampleLabel(sample: CapsuleSample) {
-  return [sample.name, sample.project?.code, sample.igsn].filter(Boolean).join(' · ');
+  return [sample.name, sample.project?.code, sample.igsn].filter(Boolean).join('; ');
 }
 
 const preparationLine = /^\[UPb Lab capsule: (tims-only|lab-blank)\](?:\n\n|$)/;

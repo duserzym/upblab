@@ -39,7 +39,7 @@ export function batchEvents(rows: BatchOut[], filters: BatchFilters, window: { s
   });
 }
 export function scheduleTitle(item: BatchEvent, name: string) {
-  return `${name} · ${item.step_name} · ${item.date} · ${item.capsule_count} capsules${item.temperature_c == null ? '' : ` · ${item.temperature_c} °C`}`;
+  return `${name}; ${item.step_name}; ${item.date}; ${item.capsule_count} capsules${item.temperature_c == null ? '' : `; ${item.temperature_c} °C`}`;
 }
 /** Reserve label width on each track so events on adjacent dates cannot overlap. */
 export function packScheduleLane(items: BatchEvent[], dayWidth: number) {

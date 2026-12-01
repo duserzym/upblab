@@ -40,7 +40,7 @@
   <input type="checkbox" checked={settings.updateAuto} onchange={(e) => { void settings.update({ updateAuto: e.currentTarget.checked }); if (e.currentTarget.checked) void download(); }} />
   Download updates automatically
 </label>
-<p class="faint small">Last check: {settings.updateLastCheck ? new Date(settings.updateLastCheck).toLocaleString() : 'Never'}{updater.lastResult ? ` · ${updater.lastResult}` : ''}</p>
+<p class="faint small">Last check: {settings.updateLastCheck ? new Date(settings.updateLastCheck).toLocaleString() : 'Never'}{updater.lastResult ? `; ${updater.lastResult}` : ''}</p>
 <a href={RELEASES_PAGE} target="_blank" rel="noreferrer" onclick={(e) => { if (isDesktop) { e.preventDefault(); void openExternal(RELEASES_PAGE); } }}>Release notes on GitHub</a>
 {#if isDesktop}
   <h4>UPb Standards</h4>
@@ -65,7 +65,7 @@
     {#if !versions?.modules.some((m) => m.name === 'grainatlas')}<tr><th scope="row">grainatlas</th><td>not bundled</td></tr>{/if}
     <tr><th scope="row">UPbDB service</th><td>{versions?.service ?? 'not bundled'}</td></tr>
     <tr><th scope="row">PostgreSQL</th><td>{versions?.postgres ?? 'not available'}</td></tr>
-    <tr><th scope="row">UPbRPy Studio</th><td>{versions?.studio.found ? `${versions.studio.kind ?? 'installed'} · ${versions.studio.path ?? ''}` : 'not found'}</td></tr>
+    <tr><th scope="row">UPbRPy Studio</th><td>{versions?.studio.found ? `${versions.studio.kind ?? 'installed'}; ${versions.studio.path ?? ''}` : 'not found'}</td></tr>
   </tbody>
 </table>
 <p class="faint small">Modules update with UPb Lab; UPbRPy Studio updates itself from its own Settings.</p>

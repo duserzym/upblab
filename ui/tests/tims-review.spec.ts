@@ -21,10 +21,10 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
       await expect(section).toContainText('Temperature: 180 °C'); await expect(section).toContainText('Duration: 12 h');
       await expect(section).toContainText('Dissolution'); await expect(section).toContainText('Acid: 29 M HF'); await expect(section).toContainText('Duration: 48 h');
       await expect(section).toContainText('dissolved during CA'); await expect(section).toContainText('Synthetic recorded outcome');
-      await expect(section).toContainText('Synthetic fragment A'); await expect(section).toContainText('Synthetic spike · Master · v1 · superseded');
+      await expect(section).toContainText('Synthetic fragment A'); await expect(section).toContainText('Synthetic spike; Master; v1; superseded');
       await expect(section).toContainText('from this grain');
       const tree = page.getByRole('tree', { name: 'Result spots', exact: true });
-      await expect(tree.getByText(/z1 · K1/).first()).toBeAttached();
+      await expect(tree.getByText(/z1; K1/).first()).toBeAttached();
       const plucked = page.getByRole('button', { name: 'Plucked 3', exact: true });
       await expect(plucked).toHaveAttribute('aria-pressed', 'false'); await plucked.click();
       await expect(page.locator('[data-spot-key]')).toHaveCount(3);

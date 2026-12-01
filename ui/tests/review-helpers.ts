@@ -32,3 +32,24 @@ export async function intersection(element: Locator, owner: Locator) {
   return Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 }
+
+/** Layout presets live in the single-header Layout disclosure. */
+export async function reviewLayoutChoices(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Layout', exact: true });
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  const drawer = page.getByRole('group', { name: 'Layout presets', exact: true });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+export async function expectReviewLayout(page: Page, name: string) {
+  const drawer = await reviewLayoutChoices(page);
+  await expect(drawer.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Layout', exact: true }).click();
+}
+
+export async function chooseReviewLayout(page: Page, name: string) {
+  const drawer = await reviewLayoutChoices(page);
+  await drawer.getByRole('radio', { name, exact: true }).click();
+  await expectReviewLayout(page, name);
+}

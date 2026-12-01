@@ -63,7 +63,7 @@
 
 {#snippet pinChip(pin: HomePin, measuring = false)}
   <span class="chip pinned-chip" data-testid={measuring ? undefined : 'pinned-item'}>
-    <button class="linkish pin-label" title={pin.label} onclick={() => open(pin)}>{pin.label}{#if !loaded(pin)} <span class="muted">· not loaded</span>{/if}</button>
+    <button class="linkish pin-label" title={pin.label} onclick={() => open(pin)}>{pin.label}{#if !loaded(pin)} <span class="muted">; not loaded</span>{/if}</button>
     <button class="unpin" aria-label="Unpin {pin.label}" onclick={() => togglePin(pin)}>×</button>
   </span>
 {/snippet}
@@ -74,8 +74,8 @@
       {#if latest}<button class="linkish mono latest" title={latest.session.session_key} onclick={() => void shell.handleLink(`upbdb://session/${latest.session.id}`, 'home')}>{latest.session.session_key}</button><span class="small muted">{day(latest.session.started_at)}</span>
       {:else}<span class="small muted">No loaded sessions</span>{/if}
     </div>
-    <div class="summary-cell"><span class="small muted" title="Pending reductions among loaded sessions">Pending reductions</span><strong>{pending}</strong><button class="linkish small" onclick={showPending}>Show not reduced →</button></div>
-    <div class="summary-cell"><span class="small muted" title="Mounts without atlas among loaded mounts">Mounts without atlas</span><strong>{withoutAtlas}</strong><button class="linkish small" onclick={showWithoutAtlas}>Show without atlas →</button></div>
+    <div class="summary-cell"><span class="small muted" title="Pending reductions among loaded sessions">Pending reductions</span><strong>{pending}</strong><button class="linkish small" onclick={showPending}>Show not reduced</button></div>
+    <div class="summary-cell"><span class="small muted" title="Mounts without atlas among loaded mounts">Mounts without atlas</span><strong>{withoutAtlas}</strong><button class="linkish small" onclick={showWithoutAtlas}>Show without atlas</button></div>
   </div>
   {#if canPin}
     <div class="pinned-row" data-testid="home-pins">
@@ -105,22 +105,22 @@
   .summary-cell { min-width: 0; padding: 0 var(--space-3); border-right: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; }
   .summary-cell:first-child { padding-left: 0; }
   .summary-cell:last-child { border: 0; }
-  .summary-cell strong { font-size: 1.1rem; font-weight: 550; font-variant-numeric: tabular-nums; }
-  .summary-cell strong span { font-size: 0.78rem; font-weight: 400; }
-  .small { font-size: 0.74rem; }
+  .summary-cell strong { font-size:var(--font-heading); font-weight: 550; font-variant-numeric: tabular-nums; }
+  .summary-cell strong span { font-size:var(--font-label); font-weight: 400; }
+  .small { font-size:var(--font-label); }
   .linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-align: left; min-width: 0; }
-  .linkish.small { font-size: 0.74rem; }
+  .linkish.small { font-size:var(--font-label); }
   .linkish:hover { text-decoration: underline; }
-  .latest { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .latest { font-size:var(--font-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pinned-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-top: var(--space-2); border-top: 1px solid var(--hairline); padding-top: var(--space-1); }
   .pinned-row > strong, .pinned-row > button, .pinned-row > span { flex: none; white-space: nowrap; }
   .pin-area { position: relative; display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1; }
   .pin-overflow { flex: none; white-space: nowrap; }
   .pin-measure { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--space-2); overflow: hidden; visibility: hidden; pointer-events: none; }
-  .pin-strip { height: 26px; overflow: hidden; min-width: 0; flex: 1; display: flex; gap: var(--space-2); align-items: center; }
-  .pin-strip.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 26px; gap: 0 var(--space-2); overflow-y: auto; }
+  .pin-strip { height: var(--control-height); overflow: hidden; min-width: 0; flex: 1; display: flex; gap: var(--space-2); align-items: center; }
+  .pin-strip.expanded { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--control-height); gap: 0 var(--space-2); overflow-y: auto; }
   .pinned-chip { display: inline-flex; flex: none; align-items: center; min-width: 0; max-width: 20rem; padding: 0 var(--space-1) 0 var(--space-2); }
   .pin-strip.expanded .pinned-chip { max-width: 100%; }
-  .pin-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; }
-  .unpin { flex: none; min-width: 24px; min-height: 24px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+  .pin-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size:var(--font-label); }
+  .unpin { flex: none; min-width: var(--control-compact); min-height: var(--control-compact); border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
 </style>

@@ -125,13 +125,13 @@
   .channel-picker {display:flex;flex-direction:column;gap:8px;flex:0 0 240px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);}
   .channel-picker > * {flex-shrink:0;}
   .channel-picker input[type="search"] {width:100%;min-width:0;}
-  .picker-heading {display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:0.8rem;}
+  .picker-heading {display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:var(--font-label);}
   fieldset {margin:0;padding:4px 8px;border:1px solid var(--hairline);min-width:0;}
-  legend {font-size:0.74rem;color:var(--text-muted);}
+  legend {font-size:var(--font-label);color:var(--text-muted);}
   fieldset label {display:flex;align-items:center;gap:6px;padding:3px 0;overflow-wrap:anywhere;width:100%;}
-  .group-toggle {font-size:0.72rem;margin-bottom:4px;}
+  .group-toggle {font-size:var(--font-label);margin-bottom:4px;}
   .active-channels {gap:4px;max-height:80px;overflow:auto;flex:none;}
-  .active-channels .chip {font-size:0.72rem;padding:2px 6px;gap:4px;max-width:100%;overflow-wrap:anywhere;}
+  .active-channels .chip {font-size:var(--font-label);padding:2px 6px;gap:4px;max-width:100%;overflow-wrap:anywhere;}
   i {display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;}
   @container depth (max-width:620px) {
     .depth-layout {flex-direction:column;}

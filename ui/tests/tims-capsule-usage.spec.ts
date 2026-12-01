@@ -135,7 +135,7 @@ test('shows aligned usage per set, hover and keyboard details, and exact batch/s
   await expect(day(page, latest, 'Lumen L')).toHaveAccessibleName(/No recorded activity/);
   await expect(history(page).getByRole('button', { name: /Usage calendar/ })).toHaveCount(0);
   const ca = day(page, '2026-11-10');
-  await expect(ca).toHaveAccessibleName(/45 capsule-step records · 3 step entries/);
+  await expect(ca).toHaveAccessibleName(/45 capsule-step records; 3 step entries/);
   await expect(day(page, '2026-11-10', 'Fable F')).toHaveAccessibleName(/2 capsule-step records/);
   await expect(ca).toHaveAttribute('data-level', '4');
   await ca.hover();
@@ -154,7 +154,7 @@ test('shows aligned usage per set, hover and keyboard details, and exact batch/s
   await day(page, '2026-11-12').press('Enter');
   const detail = card(page).getByRole('region', { name: /Usage on.*November 12/ });
   await expect(detail.getByRole('button', { name: /Z1.*9 capsules/ })).toHaveCount(3);
-  await expect(detail).toContainText('Dissolution · SP-TIMS-DISS');
+  await expect(detail).toContainText('Dissolution; SP-TIMS-DISS');
   await detail.getByRole('button', { name: 'Close details' }).focus();
   await detail.getByRole('button', { name: 'Close details' }).press('Escape');
   await expect(detail).toHaveCount(0);
@@ -229,7 +229,7 @@ test('legacy records show only a striped batch start, never inferred capsule cou
   await expect(marker).toHaveAttribute('data-level', 'legacy');
   await expect(marker).toHaveAccessibleName(/1 batch start only/);
   await expect(day(page, '2026-11-07')).toHaveAccessibleName(/No activity in loaded records/);
-  await expect(card(page)).toContainText('0 loaded active days · 1 batch-start day');
+  await expect(card(page)).toContainText('0 loaded active days; 1 batch-start day');
   await marker.click();
   await expect(card(page).getByRole('button', { name: /Batch start.*2026-11-06/ })).toBeVisible();
   expect(state.details).toHaveLength(0);

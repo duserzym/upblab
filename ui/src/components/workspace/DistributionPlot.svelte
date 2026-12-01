@@ -14,5 +14,5 @@
 </script>
 {#snippet distributionControls()}<div class="row"><label><input type="checkbox" bind:checked={histogram} />Histogram</label><label>{histogram?'Bin width':'Bandwidth'} (Ma)<input type="number" min="0.0001" step="0.1" bind:value={bandwidth} /></label></div>{/snippet}
 <Plot compact overflow={distributionControls} {marks} {fitBounds} {selected} {onselect} guidesForBounds={() => [{path:curve}]} bind:viewport onbox={b=>{const row=rows.find(r=>r.date&&r.date.value>=b.x[0]&&r.date.value<=b.x[1]);if(row)onselect(row);}} legend={false} xLabel="206Pb/238U date (Ma)" yLabel={histogram?'Count':'Density (Ma⁻¹)'} emptyBounds={{x:[0,1],y:[0,1]}} />
-<div class="density-note">{histogram&&!curve.length&&rows.some(r=>r.date)?'Increase bin width to stay within 500 bins.':'Descriptive distribution · no fitted date'}</div>
-<style>.row{flex:none;flex-wrap:wrap;font-size:11px;gap:6px}label{display:flex;align-items:center;gap:4px}input[type=number]{width:70px;min-width:0;padding:2px}.density-note{height:16px;flex:none;overflow:hidden;font-size:11px;color:var(--text-muted)}</style>
+<div class="density-note">{histogram&&!curve.length&&rows.some(r=>r.date)?'Increase bin width to stay within 500 bins.':'Descriptive distribution; no fitted date'}</div>
+<style>.row{flex:none;flex-wrap:wrap;font-size:var(--font-label);gap:6px}label{display:flex;align-items:center;gap:4px}input[type=number]{width:70px;min-width:0;padding:2px}.density-note{height:16px;flex:none;overflow:hidden;font-size:var(--font-label);color:var(--text-muted)}</style>

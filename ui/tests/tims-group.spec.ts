@@ -19,7 +19,7 @@ async function start(page: Page, detail: BatchDetail = batch) {
   await page.route('**/modules/manifest.json', route => route.fulfill({ json: { modules: [] } }));
   await page.addInitScript(installFakeTauri, { signedIn: true, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims' }, fixtures: { ...fixtures, [path]: detail, [`/v1/tims/column-protocols?limit=2&lab=${lab}`]: [] } });
   await page.goto('./');
-  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(capsules(page).first()).toBeVisible();
 }
 async function selectTwo(page: Page) {
@@ -34,7 +34,7 @@ function multi(input: SingleBulkInput): MultiBulkInput {
 async function openSection(page: Page, id: string) {
   const step = batch.steps.find(s => s.id === id)!;
   const name = step.method_code === 'SP-TIMS-SPIKE' ? 'Spike' : step.method_name;
-  const summary = editor(page).locator('summary').filter({ hasText: new RegExp(`^${name}( · edited)?$`) });
+  const summary = editor(page).locator('summary').filter({ hasText: new RegExp(`^${name}(; edited)?$`) });
   if (!await summary.evaluate(e => e.parentElement?.hasAttribute('open'))) await summary.click();
 }
 function stepResult(input: SingleBulkInput): BulkResult {
@@ -138,8 +138,8 @@ test('group spike version and weighing metadata, then Tab/Enter weights and Shif
   for (const addition of additions) await reply(page, `PUT ${path}/fractions/${addition.fraction_id}/steps/${step.id}/spike`, addition);
   await card.getByRole('button', { name: 'Enter weights', exact: true }).click();
   const entry = card.getByLabel('Selected capsule weight entry');
-  const decimal = entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true });
-  const whole = entry.getByRole('textbox', { name: 'Spike weight (g) · Whole grams', exact: true });
+  const decimal = entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true });
+  const whole = entry.getByRole('textbox', { name: 'Spike weight (g); Whole grams', exact: true });
   await expect(whole).toHaveValue('0');
   await expect(decimal).toBeFocused();
   await decimal.press('Enter');
@@ -153,15 +153,15 @@ test('group spike version and weighing metadata, then Tab/Enter weights and Shif
   await decimal.press('ArrowLeft');
   await expect(whole).toBeFocused();
   await whole.press('Tab'); await expect(decimal).toBeFocused();
-  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Tab');
+  await entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true }).press('Tab');
   await expect(entry).toContainText('K2');
-  await expect(entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true })).toBeFocused();
-  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Shift+Tab');
+  await expect(entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true })).toBeFocused();
+  await entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true }).press('Shift+Tab');
   await expect(entry).toContainText('K1');
-  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Enter');
+  await entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true }).press('Enter');
   await expect(entry).toContainText('K2');
-  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).fill('002');
-  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Enter');
+  await entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true }).fill('002');
+  await entry.getByRole('textbox', { name: 'Spike weight (g); Decimal digits', exact: true }).press('Enter');
   await expect(card).toContainText('Selected capsule weights saved.');
   const requests = await writes(page);
   expect(requests[1].body).toMatchObject({ spike_weight_g: '0.001', expected_updated_at: '2026-11-27T12:00:00Z', expected_absent: true });
@@ -171,7 +171,7 @@ test('group spike version and weighing metadata, then Tab/Enter weights and Shif
 
 test('completed batch group editor stays read only', async ({ page }) => {
   await start(page, { ...batch, completed_at: '2026-11-27T12:00:00Z' }); await selectTwo(page);
-  await expect(editor(page)).toContainText('Completed batch · sample weight only');
+  await expect(editor(page)).toContainText('Completed batch. Only sample weight can be edited.');
   await expect(editor(page).getByLabel('Fraction notes')).toBeDisabled();
   await expect(editor(page).getByRole('button', { name: 'Preview group edit', exact: true })).toBeDisabled();
   expect(await writes(page)).toEqual([]);
@@ -205,7 +205,7 @@ for (const viewport of [{ width:1440,height:900 }, { width:1280,height:800 }, { 
 test('opening a section and editing before native toggle delivery keeps it open', async ({ page }) => {
   await start(page); await selectTwo(page);
   const spike = batch.steps.find(s => s.method_code === 'SP-TIMS-SPIKE')!;
-  const summary = editor(page).locator('summary').filter({ hasText: /^Spike( · edited)?$/ });
+  const summary = editor(page).locator('summary').filter({ hasText: /^Spike(; edited)?$/ });
   // Synthetic timing stress: input runs before the activation render or queued toggle delivery.
   // Normal mouse and keyboard interaction is covered separately below.
   await editor(page).getByLabel('Weighed by', { exact: true }).evaluate(element => {
@@ -227,14 +227,14 @@ test('opening a section and editing before native toggle delivery keeps it open'
 for (const activation of ['mouse', 'Enter', 'Space'] as const) {
   test(`opening a section with ${activation} and typing immediately keeps it open`, async ({ page }) => {
     await start(page); await selectTwo(page);
-    const summary = editor(page).locator('summary').filter({ hasText: /^Spike( · edited)?$/ });
+    const summary = editor(page).locator('summary').filter({ hasText: /^Spike(; edited)?$/ });
     const input = editor(page).getByLabel('Weighed by', { exact: true });
     const activate = () => activation === 'mouse' ? summary.click() : summary.press(activation);
     await activate();
     await input.pressSequentially('Synthetic analyst');
     await expect(input).toBeVisible();
     await expect(input).toHaveValue('Synthetic analyst');
-    await expect(summary).toHaveText('Spike · edited');
+    await expect(summary).toHaveText('Spike; edited');
     // Edited sections must still close and reopen with the same activation method.
     await activate();
     await expect(input).toBeHidden();

@@ -31,12 +31,16 @@ async function expectMatchingActionTiles(page: Page) {
   // Move off the row so a hovered tile's accent border does not affect comparison.
   await page.getByRole('heading', { name: 'UPb Lab', exact: true }).hover();
   const tiles = page.locator('button.action-tile[aria-label]');
-  await expect(tiles).toHaveCount(5);
+  await expect(tiles).toHaveCount(4);
   await expect.poll(() => tiles.evaluateAll(elements => new Set(elements.map(el => {
     const style = getComputedStyle(el);
     return JSON.stringify({ background: style.background, border: style.border });
   })).size)).toBe(1);
-  for (const tile of await tiles.all()) {
+  const more = page.getByTestId('open-panel');
+  await more.click();
+  const openers = ['Open folder…', 'Open files…'].map(name => page.getByRole('button', { name, exact: true }));
+  for (const opener of openers) await expect(opener).toBeVisible();
+  for (const tile of [...await tiles.all(), ...openers]) {
     const icon = tile.locator('svg');
     await expect(icon).toHaveCount(1);
     await expect(icon).toBeVisible();
@@ -46,6 +50,7 @@ async function expectMatchingActionTiles(page: Page) {
     // A blue outline against the old blue primary background was effectively empty.
     expect(await icon.evaluate(el => getComputedStyle(el).color)).not.toBe(await tile.evaluate(el => getComputedStyle(el).backgroundColor));
   }
+  await more.click();
 }
 
 /** grainatlas opens: desktop `grainatlas_launch` projects, web `window.open` URLs (recorded, not followed). */
@@ -224,7 +229,7 @@ for (const theme of ['light', 'dark']) {
       const hint = page.getByTestId('offline-banner');
       await expect(hint).toBeVisible();
       await expect(hint).toContainText('Offline: showing data saved on this computer');
-      await expect(page.getByTestId('status-pills')).toContainText('Offline · saved data');
+      await expect(page.getByTestId('status-pills')).toContainText('Offline; saved data');
       await expectMatchingActionTiles(page);
       const tiles = page.locator('button.action-tile[aria-label]');
       for (const tile of await tiles.all()) {
@@ -260,7 +265,7 @@ test('eight sessions and eight mounts leave the first row of every section in vi
     expect(box.y).toBeGreaterThanOrEqual(48);
     expect(box.y + box.height).toBeLessThanOrEqual(900);
   }
-  const box = (await page.getByRole('button', { name: /Sessions · UPbDB/ }).boundingBox())!;
+  const box = (await page.getByRole('button', { name: /Sessions; UPbDB/ }).boundingBox())!;
   expect(box.y + box.height).toBeLessThan(900);
 });
 
@@ -293,7 +298,7 @@ for (const desktop of [true, false]) {
       await expect(page.getByRole('button', { name: 'Show all', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Load the rest', exact: true })).toHaveCount(0);
       await expect(mounts.getByRole('status')).toHaveCount(0);
-      await expect(mounts.locator('.toolbar')).toContainText(`Mounts 40 · ${homeAtlasMounts.length} with atlas`);
+      await expect(mounts.locator('.toolbar')).toContainText(`Mounts 40; ${homeAtlasMounts.length} with atlas`);
       for (const mount of homeMounts) {
         const card = page.getByTestId('mount-card').filter({ has: page.getByText(mount.label, { exact: true }) });
         const published = homeAtlasMounts.includes(mount);

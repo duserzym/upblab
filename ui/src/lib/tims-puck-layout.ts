@@ -5,18 +5,16 @@ export interface PuckLayout {
   width: number; height: number; wellSize: number; ringRadius: number;
   disc: Box; caption: Box; slots: { well: Box; label: Box }[];
 }
-// Fixed text metrics: 11 px bold capsule name (13 px line), 10 px G/S marks
-// (11 px line), plus a reserved 11 px loose-grain line (13 px). On macOS the
-// system font measures K15 at 21 px and G ✓ S ✓ at 40.5 px; 44 px leaves room
-// for fallback fonts. The third line never changes geometry when it appears.
-export const puckLabel = { width: 44, height: 37, nameFont: 11, markFont: 10, looseFont: 11 } as const;
+// Display-only label slots reserve three 17 px lines at the shared 13 px
+// label scale. Readiness uses compact G✓ S✓ marks; full states stay in titles.
+export const puckLabel = { width: 44, height: 51, nameFont: 13, markFont: 13, looseFont: 13 } as const;
 export const puckWellLimits = { min: 28, max: 60 } as const;
 const clearance = 2;
 
 /** Display geometry only. All boxes use the puck footprint's top-left as origin. */
 export function puckLayout(perPuck: number, wellSize: number, miniature = false): PuckLayout {
-  const labelWidth = miniature ? 22 : puckLabel.width, labelHeight = miniature ? 13 : puckLabel.height;
-  const centreLabelWidth = labelWidth - 2, captionHeight = miniature ? 14 : 18;
+  const labelWidth = miniature ? 22 : puckLabel.width, labelHeight = miniature ? 17 : puckLabel.height;
+  const centreLabelWidth = labelWidth - 2, captionHeight = 18;
   const s = wellSize;
   const ring = perPuck <= 6;
   const radius = perPuck === 1 ? 0 : perPuck === 6

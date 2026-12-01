@@ -219,7 +219,7 @@ export function formatParameter(def: ParameterDefinition, value: unknown, versio
   if (value === undefined || value === null || value === '') return 'Not recorded';
   if (def.type === 'spike_version' || (def.config_key ?? def.name) === 'spike_version') {
     const version = versions[String(value)];
-    return version ? `${version.solution_name} · ${version.subfraction_name} · ${version.version} (${version.status})` : 'Registered spike version (details unavailable)';
+    return version ? `${version.solution_name}; ${version.subfraction_name}; ${version.version} (${version.status})` : 'Registered spike version (details unavailable)';
   }
   const unit = displayUnit(def.unit);
   if (Array.isArray(value)) return value.map(v => formatParameter({ ...def, unit: null }, v, versions)).join(', ') + (unit ? ` ${unit}` : '');

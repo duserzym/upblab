@@ -13,7 +13,7 @@ async function openHeader(page: Page, theme: 'light' | 'dark') {
       [`/v1/tims/reduction/fractions?limit=500&batch_id=${batch.id}`]: [],
       [`/v1/tims/batches/${batch.id}`]: { ...batch, recipe_name: null, recipe_id: recipe.id } } });
   await page.goto('./');
-  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh · 2026-11-06', exact: true }).click();
+  await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Krogh (K)', exact: true })).toBeVisible();
 }
 

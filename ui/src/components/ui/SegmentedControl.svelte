@@ -22,15 +22,15 @@
 </div>
 <style>
   .segments { display: inline-flex; flex: none; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); }
-  button { border: 0; border-radius: 0; padding: 5px 12px; background: transparent; cursor: pointer; white-space: nowrap; }
+  button { border: 0; border-radius: 0; height: calc(var(--control-height) - 2px); padding: 2px 10px; font-size: var(--font-label); background: transparent; cursor: pointer; white-space: nowrap; }
   button + button { border-left: 1px solid var(--hairline); }
   button:first-child { border-radius: calc(var(--radius-sm) - 1px) 0 0 calc(var(--radius-sm) - 1px); }
   button:last-child { border-radius: 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0; }
   button[aria-checked=true] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   button:hover { background-color: var(--row-hover); }
   button:active { background-image: linear-gradient(var(--press), var(--press)); }
-  button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
-  .small button { height: 28px; padding: 2px 8px; font-size: 12px; }
+  button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--focus); outline-offset: 2px; }
+  .small button { height: calc(var(--control-height) - 2px); padding: 2px 8px; font-size:var(--font-label); }
   .wrap { flex-wrap: wrap; width: fit-content; min-width: 0; max-width: 100%; }
   .wrap button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
   button:disabled { opacity: .5; cursor: default; }

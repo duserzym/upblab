@@ -58,9 +58,9 @@ for everything. The shared components live in `ui/src/components/ui/`.
 | Component | Purpose and props |
 | --- | --- |
 | `SegmentedControl` | Switch views inside one bordered group with dividers. `options: {value, label, title?, ariaLabel?}[]`, bindable `value: string`, `label: string`, optional `onchange(value)` and `size: 'small' \| 'normal'` (normal by default), `wrap` (bounded, wrapping labels) and `disabled` (all options). The selected radio uses `--accent-soft` and `--accent`. |
-| `Stepper` | Navigate a workflow. `steps: {label, fullName, detail, state: 'done' \| 'current' \| 'pending', hint?}[]`, `onselect(index)`, `label`, optional `trailing` snippet for actions. Short labels and counts appear below 22 px circles; full names and details form accessible names. Current hints are exposed in titles and accessible descriptions. Its row is 54 px high. |
+| `Stepper` | Navigate a workflow. `steps: {label, fullName, detail, state: 'done' \| 'current' \| 'pending', hint?}[]`, `onselect(index)`, `label`, optional `trailing` snippet for actions. Short labels and counts appear below 20 px circles; full names and details form accessible names. Current hints are exposed in titles and accessible descriptions. Its row is 54 px high. |
 | `MetaChip` | Display a quiet neutral fact. `text: string`, optional `icon` (an `IconName` or snippet), `info: string` and `infoLabel: string`. Long text truncates with its complete value in `title`. An info button describes provenance without adding it to the fact. |
-| `IconButton` | A rare action with a named icon. `icon: IconName`, `label: string`, optional `title`, `disabled`, and standard button attributes and handlers, including `aria-expanded`, optional `size: 'small' \| 'normal'` (24 px or 30 px) and bindable `element` for popover anchors. The label is its accessible name; the title defaults to that label. |
+| `IconButton` | A rare action with a named icon. `icon: IconName`, `label: string`, optional `title`, `disabled`, and standard button attributes and handlers, including `aria-expanded`, optional `size: 'small' \| 'normal'` (28 px or 34 px) and bindable `element` for popover anchors. The label is its accessible name; the title defaults to that label. |
 | `StatusChip` | A short state fact. `text: string`, optional `tone: 'neutral' \| 'warning' \| 'success'` (neutral by default). Warning and success tints mix the existing `--warning` and `--ok` tokens; the text also names the state. |
 | `ProgressBar` | A 5 px progress bar and an “n of m noun” caption. `value?: number \| null`, `total: number`, `noun: string`. Missing values show “— of m noun”, omit `aria-valuenow` and leave the bar empty. Zero totals have no fill. Values outside the range are clamped. `hideCaption` hides the visible count when existing status text already describes progress; accessible values stay present. |
 | `Icon` | Decorative inline SVG. `kind: 'refresh' \| 'edit' \| 'history' \| 'person' \| 'flask' \| 'building' \| 'info' \| 'check' \| 'chevron-left' \| 'calendar' \| 'rows' \| 'lanes' \| 'chevron-right' \| 'close' \| 'more' \| 'maximize' \| 'restore' \| 'zoom-in' \| 'zoom-out' \| 'fit' \| 'hide' \| 'show' \| 'pin' \| 'settings'`. Uses a 24 × 24 viewBox, currentColor stroke, 1.6 px stroke width and round caps and joins; the default display is 18 × 18 px. |
@@ -156,9 +156,9 @@ page ten loaded sets. Browser fit checks for these changes are authored at
 1440 × 900, 1280 × 800 and 1024 × 640 in both themes; execution is pending the
 supervisor's Chromium/WebKit run.
 
-Home's upload strip is three equal 72 px cards at the pinned 1512 × 982,
-1440 × 900 and 1280 × 800 sizes. Each has a small icon/title, one accepted-format
-line, neutral primary action and a reserved one-line status slot. LA keeps
+Home's upload strip uses three equal 142 px groups at the pinned 1512 × 945,
+1440 × 900 and 1280 × 800 sizes. Each has a distinct icon/title, accepted-format
+line, full-size neutral action and reserved readable status slot. LA keeps
 its matching primary action and small Laser log action. TIMS silently uses a
 sole lab; multiple labs use a compact selector. Sign-in, no-lab and read errors
 stay in the status slot, with inline Sign in or Retry actions. Detail belongs
@@ -173,3 +173,98 @@ Upload cards stack below 1001 px to avoid cramping their actions.
 Closed spot legends have no layout box. Reduce discards records on every access
 scope change, including while its tab is hidden. Studio guidance and the
 reduction-list status have distinct accessible names.
+
+
+### Shared type and control scale (2026-12-01)
+
+The shell owns these tokens in `ui/src/tokens.css`. They are identical in
+Light, Dark and System. Component styles reference tokens instead of choosing
+smaller type for a crowded panel.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--font-body` | 15 px | Body text and ordinary form controls |
+| `--font-label` | 13 px | Labels, facts, table cells, captions and plot ticks |
+| `--font-heading` | 17 px | Panel headings |
+| `--font-title` | 22 px | Page titles |
+| `--control-height` | 34 px | Buttons, inputs, selects and segmented groups |
+| `--control-compact` | 28 px | Compact icon actions and inline auxiliary actions |
+| `--stepper-height` | 54 px | Workflow row, including labels and details |
+
+Segment interiors are 32 px inside their 1 px group border. Steppers retain
+22 px circles within a larger target; the whole step is clickable. Puck labels
+use 13 px type in three reserved 17 px lines. Measured wells, calendar heatmap
+cells, plot point targets and splitters keep their spatial geometry; their
+labels, titles, focus states and alternate list navigation remain available.
+Plot axes and reference labels read the label token too.
+
+Use one page header row: title, method/view switch, current scope and common
+actions belong together. Filters, sample selections and workflow steps are
+content controls below that row. Review's LA-ICP-MS/TIMS switch is in the scope
+header, with shrinking text fields and fixed chevrons. TIMS keeps its lab
+context in the section navigation, rather than adding another row above the
+workspace. A batch breadcrumb shares its title/view row. Secondary metadata
+and edit forms may take their own content space.
+
+Do not show the same current name or entry action twice in the header. Compile
+combines inline name editing and an attached saved-list disclosure; Save applies
+a rename. Save as, sharing, destination lab, Archive and Studio handoff live in
+More. Its basis strip appears only when there are notes or differences. Home
+keeps uploads visible and moves generic Open folder/Open files and Reset Home
+layout into More. Overview/Records and refresh sit beside the page title.
+Upload pairs use parallel wording; Images, LA-ICP-MS and TIMS have distinct
+outline symbols. Status reflects existing handoff state, never invented history.
+
+Home's inventory is bounded to 1800 px on a large display; plots and data tables
+continue using available workspace space. Small screens keep internal vertical
+scrolling. Do not solve a crowded header with tiny type, sideways scrolling or
+clipped controls. Long current names truncate with their full title available.
+View switches remain instant and motion respects `prefers-reduced-motion`.
+
+`ui/tests/design-round.spec.ts` checks the scale, header centers and fit at
+1512 × 945, 1440 × 900, 1280 × 800, 1024 × 640 and 2560 × 1440, in both themes
+and both configured browser engines. Hosted Sessions is owned by UPbDB: the
+shell provides its complete viewport, and its internal scale requires an UPbDB
+change. `docs-design-round-shots.spec.ts` uses invented fixtures only, with
+`SHOTS_DIR` opting in. Copy that spec into v0.1.22 for matching before shots;
+unavailable version-specific states skip with a reason. Set `UPBDB_DIST` if the
+UPbDB bundle is outside `~/Github/upbdb/ui/dist`. Run
+`node scripts/design-round-page.mjs [stage-directory]` after captures to refresh
+the offline comparison page. Browser execution remains the supervisor's check.
+
+
+### Presentation audit discipline
+
+Audit the current screen before changing it; record the issue and the resolution
+per tab. Keep content, handlers, routes, IDs, registered values and saved layouts.
+The design-round comparison builder places `AUDIT.md` above the before/after shots.
+A source audit does not substitute for the Chromium/WebKit screenshot review.
+
+Colours and font sizes belong in shared tokens. Components use `tokens.css`;
+canvas resolves CSS colour tokens at draw time. Stable scientific series palettes
+live in `lib/chart-colors.ts` and capsule palette definitions; saved dataset style
+colours remain stored values. Fixed light/dark palette preview plates and printed
+protocols have named tokens too.
+
+Use sentence-case, untracked labels and table headings. Scientific abbreviations
+and identifiers keep their case. Write metadata as labelled fields or plain
+sentences, using semicolons between compact fields when appropriate. Do not join
+UI metadata with middle dots or append decorative arrows to action text. Existing
+saved compilation names and lab protocol attribution are records and stay verbatim.
+Status marks must encode a state with visible text or an accessible description;
+heatmap cells, spot targets and readiness marks carry data and keep their meaning.
+
+Use one containing surface per area, then whitespace and dividing rules inside it.
+Home records, Reduce lanes and capsule forms must not become nested cards. Chips,
+form fields and scientific diagrams retain their functional boundaries.
+
+Every focusable control, link, disclosure and scrolling surface gets an immediate
+`:focus-visible` outline. `--focus` is `#245fc9` in light and `#a5c3ff` in dark;
+filled primary actions also get a contrasting inner ring. Respect reduced motion
+at the shared layer: animations and transitions stop and scrolling becomes instant.
+Do not use `transition: all` or animate width, height, top or left.
+
+`--content-max: 1800px` caps Home and Reduce; `--workspace-max: 2200px` caps
+Review, Compile and TIMS. Centre these surfaces so wide screens grow gutters.
+Settings and Account retain their narrower measures. Sessions retains the full
+native/hosted module content box. These caps do not alter stored pane proportions.
