@@ -7,7 +7,8 @@
   import { oversight, READ_ONLY_REASON } from '../lib/oversight.svelte';
   import { timsRights } from '../lib/tims-rights.svelte';
   import { firstPage, tims, read, statusWords, type BatchOut, type CapsuleOut, type RecipeOut, type ListPage } from '../lib/tims-api';
-  import { onlineOnlyReason } from '../lib/outbox.svelte';
+  import { uniqueRecords } from '../lib/tims-capsule-palette';
+  import { outbox, onlineOnlyReason } from '../lib/outbox.svelte';
   import { clearTimsNames, OnlineAction, ReplyScope } from '../lib/tims-requests';
   import { emptyBatchFilters, preferenceKey, fractionStatuses, minerals, type BatchFilters, type MethodCode } from '../lib/tims-model';
   import BatchEditor from '../components/tims/BatchEditor.svelte';
@@ -36,12 +37,14 @@
   const eligibleLabs = $derived(labs.filter(l => !!l.my_role || identity.account?.is_superuser || oversight.viewAs));
   const ready = $derived(!!shell.serverUrl && identity.signedIn && !!lab);
   const editable = $derived(timsRights.canEdit(lab));
+  const effectiveSets = $derived(sets.map(row => ({ ...row, ...Object.assign({}, ...outbox.pending(`capsule_set:${row.id}`).map(e => e.body)) }) as CapsuleOut));
+  $effect(() => { if (effectiveSets.some(set => set.id === capsuleSetId && !set.active)) capsuleSetId = ''; });
   $effect(() => { void source; untrack(() => { clearTimsNames(); batchMonths.clear(); sets = []; recipes = []; methods = []; labs = []; lab = ''; loadedSource = ''; labPage = null; error = ''; labError = ''; methodError = ''; catalogError = ''; prefLoaded = false; creating = false; if (!active) shell.timsBatch = null; }); });
   $effect(() => { if (active && identity.signedIn && shell.serverUrl && loadedSource !== source) { const owner = source; untrack(() => { loadedSource = owner; void loadLabs(); void loadMethods(); }); } });
   $effect(() => { void shell.timsRequest; if (shell.timsBatch) untrack(() => section = 'Batches'); });
   $effect(() => { void lab; void source; untrack(() => { listReplies.invalidate(); formReplies.invalidate(); if (lab) { creating = false; capsuleSetId = ''; spikeVersion = ''; recipe = ''; operator = ''; notes = ''; setPage = null; recipePage = null; void catalogs(); void loadBatches(); } }); });
   $effect(() => { if (!prefLoaded || !identity.account?.id || !identity.target) return; const body = JSON.stringify({ lab, filters }); const key = preferenceKey(identity.target.server, identity.account.id); untrack(() => { try { localStorage.setItem(key, body); } catch { /* Settings may be unavailable in a private window. */ } }); });
-  onMount(() => { const saved = (event: Event) => { const key = (event as CustomEvent<{ objectKey: string }>).detail?.objectKey; if (ready && section === 'Batches' && !shell.timsBatch && key?.startsWith('batch:')) void loadBatches(); }; window.addEventListener('tims-saved', saved); return () => { window.removeEventListener('tims-saved', saved); }; });
+  onMount(() => { const saved = (event: Event) => { const key = (event as CustomEvent<{ objectKey: string }>).detail?.objectKey; if (ready && section === 'Batches' && !shell.timsBatch) { if (key?.startsWith('batch:')) void loadBatches(); if (key?.startsWith('capsule_set:')) void catalogs('sets'); } }; window.addEventListener('tims-saved', saved); return () => { window.removeEventListener('tims-saved', saved); }; });
   async function loadLabs(more = false) {
     const gen = ++labsGeneration, current = replies.capture(); labBusy = true; labError = '';
     try { const next = more ? await labPage?.more() : await firstPage<Lab>('/v1/labs'); if (gen !== labsGeneration || !current() || !next) return; labs = more ? [...labs, ...next.items] : next.items; labPage = next; timsRights.rememberLabs(next.items);
@@ -52,14 +55,14 @@
     } catch (e) { if (gen === labsGeneration && current()) labError = String(e); } finally { if (gen === labsGeneration && current()) labBusy = false; }
   }
   async function loadMethods() { const gen = ++methodsGeneration, current = replies.capture(); methodError = ''; try { const result = await read<MethodCode[]>('/v1/method-codes?q=SP-TIMS'); if (gen === methodsGeneration && current()) methods = result.filter(m => m.level === 'code' && ['active', 'proposed'].includes(m.status)); } catch (e) { if (gen === methodsGeneration && current()) methodError = String(e); } }
-  async function catalogs(kind?: 'sets' | 'recipes') {
+  async function catalogs(kind?: 'sets' | 'recipes', more = false) {
     const current = listReplies.capture(), owner = lab; catalogError = '';
     const load = async (which: 'sets' | 'recipes') => {
       const gen = which === 'sets' ? ++setsGeneration : ++recipesGeneration;
       const latest = () => current() && gen === (which === 'sets' ? setsGeneration : recipesGeneration);
       try {
-        if (which === 'sets') { const p = kind ? await setPage?.more() : await tims.capsuleSets({ lab: owner }); if (latest() && p) { sets = kind ? [...sets, ...p.items] : p.items; setPage = p; } }
-        else { const p = kind ? await recipePage?.more() : await tims.recipes({ lab: owner }); if (latest() && p) { recipes = kind ? [...recipes, ...p.items] : p.items; recipePage = p; } }
+        if (which === 'sets') { const p = more ? await setPage?.more() : await tims.capsuleSets({ lab: owner }); if (latest() && p) { sets = uniqueRecords((more ? [...sets, ...p.items] : p.items).filter(row => row.lab_id === owner)); setPage = p; } }
+        else { const p = more ? await recipePage?.more() : await tims.recipes({ lab: owner }); if (latest() && p) { recipes = more ? [...recipes, ...p.items] : p.items; recipePage = p; } }
       } catch (e) { if (latest()) catalogError = String(e); }
     };
     await Promise.allSettled((kind ? [kind] : ['sets', 'recipes'] as const).map(load));
@@ -67,6 +70,7 @@
   function loadBatches() { batchMonths.clear(); refresh++; }
   async function createBatch() {
     if (formBusy || spikeLoading) return;
+    if (!effectiveSets.some(set => set.id === capsuleSetId && set.active)) { error = 'Choose an active capsule set before creating a batch.'; return; }
     const settled = formReplies.capture(), current = formReplies.capture(() => [shell.view, capsuleSetId, started, useAccount, operator, recipe, mineral, notes, spikeVersion]); formBusy = true; error = '';
     try {
       const row = await creation.send('/v1/tims/batches', 'POST', { capsule_set_id: capsuleSetId, started_on: started, operator_id: useAccount ? identity.account?.id : null, operator_name: useAccount ? identity.account?.display_name || identity.account?.username || '' : operator, recipe_id: recipe || null, notes, ...(spikeVersion ? { spike_version_id: spikeVersion } : {}) });
@@ -92,12 +96,12 @@
     {:else if section === 'Batches'}
       {#if shell.timsBatch}{#key source + shell.timsBatch}<BatchEditor id={shell.timsBatch} initialStep={shell.timsStep} {methods} {recipes} labName={labs.length === 1 ? labs.find(l => l.id === lab)?.name || labs.find(l => l.id === lab)?.handle || lab : ''} onback={() => { shell.timsBatch = null; void loadBatches(); void catalogs(); }} onlab={owner => { if (eligibleLabs.some(l => l.id === owner)) lab = owner; }} />{/key}{:else}
       <div class="row batch-heading"><h2>Batches</h2><button class="btn small" class:primary={!creating} disabled={!editable || !!onlineOnlyReason()} title={onlineOnlyReason()} onclick={() => { formGeneration++; formBusy = false; creating = !creating; if (creating) spikeVersion = ''; void catalogs(); }}>New batch</button></div>
-      {#if setPage?.nextCursor}<button class="btn" onclick={() => void catalogs('sets')}>Load more set choices</button>{/if}
-      {#if creating}<form class="panel stack" aria-label="New batch" onsubmit={e => { e.preventDefault(); void createBatch(); }}><h3>New batch</h3><label>Active capsule set <select required bind:value={capsuleSetId}><option value="">Choose capsule set</option>{#each sets.filter(s => s.active) as s}<option value={s.id}>{s.name} {s.code}</option>{/each}</select></label><label>Started date <input type="date" required bind:value={started} /></label><label><input type="checkbox" bind:checked={useAccount} /> Use my account as operator</label><label>Operator name <input bind:value={operator} disabled={useAccount} /></label><label>Mineral <select bind:value={mineral} onchange={() => recipe = ''}>{#each minerals as m}<option value={m}>{m}</option>{/each}</select></label><label>Active recipe <select bind:value={recipe}><option value="">No recipe</option>{#each recipes.filter(r => r.active && r.mineral === mineral) as r}<option value={r.id}>{r.name}</option>{/each}</select></label>{#if recipePage?.nextCursor}<button class="btn" type="button" onclick={() => void catalogs('recipes')}>Load more recipe choices</button>{/if}<DefaultSpike value={spikeVersion} {lab} disabled={!editable || formBusy} onchange={id => spikeVersion = id} onloading={loading => spikeLoading = loading} /><label>Notes <textarea bind:value={notes}></textarea></label><button class="btn primary" disabled={!editable || formBusy || spikeLoading || !!onlineOnlyReason()}>Create batch</button></form>{/if}
-      {#key source + lab}<BatchList {lab} {filters} {sets} {recipes} {refresh} viewer={{ server: identity.target?.server ?? shell.serverUrl, account: oversight.viewAs?.username ?? identity.account?.id ?? identity.account?.username ?? '' }}>
+      {#if setPage?.nextCursor}<button class="btn" onclick={() => void catalogs('sets', true)}>Load more set choices</button>{/if}
+      {#if creating}<form class="panel stack" aria-label="New batch" onsubmit={e => { e.preventDefault(); void createBatch(); }}><h3>New batch</h3><label>Active capsule set <select required bind:value={capsuleSetId}><option value="">Choose capsule set</option>{#each effectiveSets.filter(s => s.active) as s}<option value={s.id}>{s.name} {s.code}</option>{/each}</select></label><label>Started date <input type="date" required bind:value={started} /></label><label><input type="checkbox" bind:checked={useAccount} /> Use my account as operator</label><label>Operator name <input bind:value={operator} disabled={useAccount} /></label><label>Mineral <select bind:value={mineral} onchange={() => recipe = ''}>{#each minerals as m}<option value={m}>{m}</option>{/each}</select></label><label>Active recipe <select bind:value={recipe}><option value="">No recipe</option>{#each recipes.filter(r => r.active && r.mineral === mineral) as r}<option value={r.id}>{r.name}</option>{/each}</select></label>{#if recipePage?.nextCursor}<button class="btn" type="button" onclick={() => void catalogs('recipes', true)}>Load more recipe choices</button>{/if}<DefaultSpike value={spikeVersion} {lab} disabled={!editable || formBusy} onchange={id => spikeVersion = id} onloading={loading => spikeLoading = loading} /><label>Notes <textarea bind:value={notes}></textarea></label><button class="btn primary" disabled={!editable || formBusy || spikeLoading || !!onlineOnlyReason()}>Create batch</button></form>{/if}
+      {#key source + lab}<BatchList {lab} {filters} sets={effectiveSets} {recipes} {refresh} viewer={{ server: identity.target?.server ?? shell.serverUrl, account: oversight.viewAs?.username ?? identity.account?.id ?? identity.account?.username ?? '' }}>
         {#snippet filterControls()}
           <form class="filters row" aria-label="Batch filters" onsubmit={e => e.preventDefault()}>
-            <label><span class="sr-only">Capsule set</span><select aria-label="Capsule set" bind:value={filters.capsule_set}><option value="">All sets</option>{#each sets as s}<option value={s.id}>{s.name} {s.code}</option>{/each}</select></label>
+            <label><span class="sr-only">Capsule set</span><select aria-label="Capsule set" bind:value={filters.capsule_set}><option value="">All sets</option>{#each effectiveSets as s}<option value={s.id}>{s.name} {s.code}</option>{/each}</select></label>
             <label>After <input aria-label="Started after" title="After: batch start in Rows; step date in Calendar and Lanes" type="date" bind:value={filters.started_after} /></label>
             <label>Before <input aria-label="Started before" title="Before: batch start in Rows; step date in Calendar and Lanes" type="date" bind:value={filters.started_before} /></label>
             <label><span class="sr-only">Fraction status</span><select aria-label="Fraction status" bind:value={filters.status}><option value="">All statuses</option>{#each fractionStatuses as s}<option value={s}>{statusWords(s)}</option>{/each}</select></label>

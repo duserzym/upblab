@@ -11,6 +11,7 @@
   import ColumnProtocol from './ColumnProtocol.svelte';
   import DefaultSpike from './DefaultSpike.svelte';
   import SpikePicker from './SpikePicker.svelte';
+  import MassInput from './MassInput.svelte';
 
   let { step, batch, lab, editable, index, total, move, refresh, knownVersions = {}, spikes = [], sessionStepIds }: {
     step: StepOut; batch: string; lab: string; editable: boolean; index: number; total: number;
@@ -64,7 +65,7 @@
     const errors = validateParameters(parameterDefinitions(step.parameter_definitions), storedParameters, true);
     if (errors.length) { error = errors.join(' '); return; }
     if (spiking && bottles.some(bottle => !validMass(bottle.before))) {
-      error = 'Enter a positive beginning weight for each bottle, with up to 12 decimal places.';
+      error = 'Enter a positive beginning weight for each bottle, with decimal digits and up to 8 whole and 12 decimal digits.';
       return;
     }
     const settled = replies.capture(() => formGeneration);
@@ -109,11 +110,8 @@
           {#each bottles as bottle (bottle.bottleId)}
             {@const inUse = !!latestBottleReading(spikes, sessionStepIds, bottle, knownVersions)}
             <div class="row heading">
-              <label>{bottle.label}
-                <span class="small">Beginning weight (g)</span>
-                <input type="text" inputmode="decimal" value={bottle.before} required disabled={!editable || busy || inUse}
-                  oninput={e => { const before = e.currentTarget.value.trim(); bottles = bottles.map(row => row === bottle ? { ...row, before } : row); }} />
-              </label>
+              <MassInput label={`${bottle.label} · Beginning weight (g)`} value={bottle.before} disabled={!editable || busy || inUse}
+                onchange={before => bottles = bottles.map(row => row === bottle ? { ...row, before } : row)} />
               {#if !inUse}<button class="btn small" type="button" disabled={!editable || busy} aria-label={`Remove ${bottle.label}`} onclick={() => bottles = bottles.filter(row => row !== bottle)}>Remove</button>{/if}
             </div>
           {/each}

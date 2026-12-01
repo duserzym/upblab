@@ -8,6 +8,8 @@
   import { timsError } from '../../lib/tims-readiness';
   import { WriteError } from '../../lib/oversight.svelte';
   import GroupSection from './GroupSection.svelte';
+  import MassInput from './MassInput.svelte';
+  import { validMass } from '../../lib/tims-protocol';
   let { batch, fractions, editable, weightEditable = editable, undo, onbegin, onresult, onundo, onweight }: {
     batch: BatchDetail; fractions: FractionOut[]; editable: boolean; weightEditable?: boolean; undo: UndoEdit | null;
     onbegin: () => () => boolean;
@@ -18,7 +20,7 @@
   let busy = $state(false), error = $state(''), message = $state(''), stale = $state(false);
   let versionNames = $state.raw<Record<string, string>>({});
   let expanded = $state.raw<Record<string, boolean>>({ fraction: true });
-  let weightIndex = $state<number | null>(null), weight = $state(''), weightInput = $state<HTMLInputElement>();
+  let weightIndex = $state<number | null>(null), weight = $state(''), weightInput = $state<MassInput>();
   const groupAction = new OnlineAction<BulkResult>(), weightAction = new OnlineAction<import('../../lib/tims-api').SpikeAddition>();
   let alive = true;
   onDestroy(() => { alive = false; });
@@ -55,11 +57,11 @@
     weightIndex = index; error = ''; message = '';
     const fraction = active[index];
     weight = batch.spikes.find(r => r.fraction_id === fraction?.id && r.step_id === step?.id)?.spike_weight_g ?? '';
-    await tick(); weightInput?.focus(); weightInput?.select();
+    await tick(); weightInput?.focusDecimal();
   }
   async function saveWeight(direction = 1) {
     if (!weightFraction || !step || disabled) return;
-    if (!Number.isFinite(Number(weight)) || Number(weight) <= 0) { error = 'Enter a positive weight in grams.'; return; }
+    if (!validMass(weight)) { error = 'Enter a positive weight in grams, with decimal digits and up to 8 whole and 12 decimal digits.'; return; }
     const addition = batch.spikes.find(r => r.fraction_id === weightFraction.id && r.step_id === step.id);
     const metadata = groupValue(batch, weightFraction, 'spike', step);
     const version = metadata.spike_version_id || step.parameters.spike_version;
@@ -93,8 +95,9 @@
     {#if weightFraction}
       <section class="panel stack" aria-label="Selected capsule weight entry">
         <h4>{weightFraction.capsule_label} · {weightFraction.name} · {weightIndex! + 1} of {active.length}</h4>
-        <label>Spike weight (g) <input bind:this={weightInput} bind:value={weight} inputmode="decimal" disabled={disabled} onkeydown={e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); if (e.shiftKey && e.key === 'Tab') void startWeights(Math.max(0, weightIndex! - 1)); else void saveWeight(); } }} /></label>
-        <p class="small muted">Tab or Enter saves and advances. Shift+Tab goes back.</p>
+        <MassInput bind:this={weightInput} label="Spike weight (g)" value={weight} onchange={value => weight = value} {disabled}
+          ondecimalkeydown={e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); if (e.shiftKey && e.key === 'Tab') void startWeights(Math.max(0, weightIndex! - 1)); else void saveWeight(); } }} />
+        <p class="small muted">Decimal digits: Tab or Enter saves and advances. Shift+Tab goes back. Left arrow at the start edits whole grams.</p>
         <button class="btn primary" type="button" disabled={disabled} onclick={() => void saveWeight()}>Save weight and next</button>
         <button class="btn" type="button" disabled={busy} onclick={() => weightIndex = null}>Close weight entry</button>
       </section>
@@ -121,8 +124,7 @@
   .group-editor { height:100%;min-height:0;min-width:0;gap:4px; }
   .group-heading { height:88px;flex:none;border-bottom:1px solid var(--hairline);overflow:hidden; }
   .group-content { flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:2px; }
-  label { display:grid;gap:4px; }
-  input { width:100%;min-width:0; } p { margin:0;overflow-wrap:anywhere; }
+  p { margin:0;overflow-wrap:anywhere; }
   .combined-preview { white-space:pre-line; } .group-section { flex:none; } .section-fields { padding-top:8px; }
   .group-status { min-height:40px; } section.panel { padding:8px; }
 </style>

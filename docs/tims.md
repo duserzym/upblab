@@ -227,6 +227,30 @@ action lists missing sets in a confirmation and creates them with separate keys.
 Load the remaining capsule-set pages before checking defaults. Existing names,
 codes and inactive sets are kept; an occupied code is not overwritten.
 
+Capsule sets use compact rows with aligned daily usage heatmaps for 13, 26 or
+52 weeks. One paged, ETag-revalidated date query supplies usage for every set;
+partial history and older batch-start-only records are labelled. Select a day
+with the pointer or arrow keys and Enter to open its stored batch details.
+Members can choose Edit set to rename a set or change its code, positions and
+notes. New capsule set requires a connection and uses an idempotency key for
+retries. Metadata edits use the audited outbox.
+
+The Set color picker offers ten named palettes, light and dark previews, and
+Automatic / reset. Both the heatmap and set code use the chosen palette.
+Automatic assignments and overrides follow immutable set IDs across renames,
+dates and catalog pages. Colors are local to this device, account, server and
+lab; they do not change UPbDB or another user's colors. A color-only save sends
+no PATCH. If local storage is unavailable, colors last for the mounted screen.
+View-as keeps the editor and color picker read-only.
+
+Archive set asks for confirmation and queues only `active: false`. Archived
+sets disappear from the default list and new batch choices; Show archived sets
+reveals their names, colors, usage and History, with Restore set for members.
+Restoring queues `active: true`. Historical batch links and batch filters keep
+archived sets. Pending metadata edits overlay catalog reads so an offline rename
+or archive is respected until sent or discarded. BSU defaults still inspect
+the entire loaded catalog, including archived sets, before adding missing ones.
+
 Spikes has a compact solution list and a detail view, with the published master
 calibration selected first when present. Current calibrations appear first;
 earlier versions are disclosed on request. Composition tables show reference
@@ -699,3 +723,26 @@ runs cannot promise the globally newest analysis date), absent capsule-use blank
 history, and absent dedicated basis/operator metadata when no canonical field is
 stored. These remain explicit in the UI. Shared sign-in decisions for external
 apps are informational for this integration; no new authentication is added here.
+
+## Split spike weighing controls (2026-11-27)
+
+Spike weights and bottle readings have separate Whole grams and Decimal digits
+fields, with a dot between them. Readability remains a separate balance setting.
+A new bottle after reading starts with that bottle’s current whole grams; enter
+its decimal digits, and change the whole grams yourself when a weighing crosses
+a gram boundary. For example, an invented reading of 27.0041 g followed by
+26.9984 g requires changing the whole grams to 26. The next capsule uses the
+saved after reading as its before reading. Switching bottles resets the draft
+to the selected bottle.
+
+A whole part alone is not a new reading. Enter decimal digits, including zeros
+for an intentional whole mass, or paste a complete reading such as 27.0041 into
+either field. A paste without a dot edits only that field. Existing whole-only
+readings remain unchanged until edited. Up to 8 whole and 12 decimal digits are
+accepted; all entered zeros are preserved.
+
+Group weight entry starts at Whole grams 0 and selects Decimal digits. In that
+field, Tab or Enter saves and advances, and Shift+Tab returns to the previous
+capsule without saving. Left arrow at the start moves to Whole grams; Tab from
+Whole grams returns to Decimal digits. Weighing controls are Desktop only;
+UPb Mobile continues to read the stored mass.

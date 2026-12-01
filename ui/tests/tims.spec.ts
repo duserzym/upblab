@@ -8,7 +8,7 @@ import { expectPuckBoardFits, expectTimsBenchFills } from './tims-layout';
 import { fractionStatuses, statusWords } from '../src/lib/tims-model';
 import { inventedElements } from './fixtures/tims-atlas';
 import { writeCapsulePreparation } from '../src/lib/tims-capsule-intake';
-import { writeSpikingSession } from '../src/lib/tims-spiking';
+import { readSpikingSession, writeSpikingSession } from '../src/lib/tims-spiking';
 import { writeColumnNotes } from '../src/lib/tims-protocol';
 import type { ColumnProtocolOut, SourceOut } from '../src/lib/tims-api';
 // Preserve the stack in the supervisor's run if a Svelte runtime error recurs.
@@ -154,7 +154,8 @@ test('opens the Spiking pane for a source-free lab blank and saves its measured 
   await expect(capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true })).toHaveCount(1);
   await expect(capsule.getByRole('radiogroup', { name: 'Capsule navigation', exact: true }).locator('[role=radio][value="spike-step"]')).toHaveAttribute('aria-checked', 'true');
   await expect(capsule.getByRole('heading', { name: 'Spiking', exact: true })).toBeVisible();
-  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g)' }).fill('24.9920');
+  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g) · Whole grams', exact: true }).fill('24');
+  await capsule.getByRole('textbox', { name: 'Bottle after this capsule (g) · Decimal digits', exact: true }).fill('9920');
   await capsule.getByRole('textbox', { name: 'Spike comment' }).fill('Process blank');
   await reply(page, batchPath, 200, { ...batch, steps, spike_versions: { ...batch.spike_versions, [version.id]: { ...version, status: 'current', is_current: true } }, fractions: [...batch.fractions, added], capsule_map: { ...batch.capsule_map, 3: added.id }, spikes: [...batch.spikes, addition] });
   await capsule.getByRole('button', { name: 'Save spike here' }).click();
@@ -614,11 +615,68 @@ test('servers without column protocols retain the link-only fallback', async ({ 
   await expect(step.locator('.column-protocol')).toHaveCount(0);
 });
 
+// Intentionally malformed server reply repeats an ID for distinct creations.
+// The catalog must merge records by identity without crashing its keyed rows.
 test('BSU defaults need an explicit confirm and create only missing sets with separate keys', async ({ page }) => {
   await start(page, { apiReplies: { 'POST /v1/tims/capsule-sets': { status: 200, body: { ...batch.capsule_set, id: 'invented-created' } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Capsule sets', exact: true }).click(); await page.getByRole('button', { name: 'Add BSU-IGL defaults' }).click(); const dialog = page.getByRole('dialog', { name: 'Add BSU-IGL defaults' }); await expect(dialog).toContainText('Becquerel B'); await expect(dialog).not.toContainText('Krogh K'); expect(await writes(page)).toHaveLength(0);
   await page.evaluate(() => (window as unknown as { __emit(event: string, payload: unknown): Promise<void> }).__emit('shell://menu', 'tab:home'));
   await expect(dialog).toHaveCount(0); await page.getByRole('tab', { name: 'TIMS', exact: true }).click(); await expect(dialog).toBeVisible(); expect(await writes(page)).toHaveLength(0);
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect.poll(() => writes(page)).toHaveLength(9); const calls = await writes(page); expect(new Set(calls.map(w => w.idempotencyKey)).size).toBe(9); expect(calls.map(w => w.body.name)).toEqual(['Becquerel', 'Curie', 'Holmes', 'Wilson', 'Aston', 'Nier', 'Ussher', 'Rutherford', 'Soddy']);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Capsule sets', exact: true }).getByRole('article')).toHaveCount(1);
+});
+test('queued capsule edits retain names and colors, exclude archived sets from new batches and allow offline restore', async ({ page }) => {
+  await start(page, { cached: { asOf: '2026-11-06T10:00:00Z', reason: 'unreachable' } });
+  const nav = page.getByRole('navigation', { name: 'TIMS sections' });
+  await nav.getByRole('button', { name: 'Capsule sets', exact: true }).click();
+  const area = page.getByRole('region', { name: 'Capsule sets', exact: true });
+  const form = area.getByRole('region', { name: 'Capsule set editor' });
+  await expect(area.getByRole('button', { name: 'New capsule set', exact: true })).toBeDisabled();
+  await area.getByRole('button', { name: 'Edit capsule set Krogh K' }).click();
+  await form.getByLabel('Set name').fill('Queued name'); await form.getByLabel('Set color').selectOption('teal');
+  await form.getByRole('button', { name: 'Save capsule set here' }).click();
+  await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toHaveAttribute('data-palette', 'teal');
+  await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click();
+  // Saving only a color must not append an unchanged metadata PATCH behind the rename.
+  await form.getByLabel('Set color').selectOption('rose'); await form.getByRole('button', { name: 'Save capsule set here' }).click();
+  const saved = page.getByRole('complementary', { name: 'Saved edits' }); await expect(saved).toContainText('1 edit not sent yet');
+  await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click();
+  await form.getByRole('button', { name: 'Archive set', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Archive capsule set' }).getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(area).toContainText('No active capsule sets'); await expect(saved).toContainText('2 edits not sent yet');
+  await nav.getByRole('button', { name: 'Batches', exact: true }).click();
+  await expect(page.getByLabel('Capsule set', { exact: true }).locator('option[value="set-k"]')).toHaveText('Queued name K');
+  await nav.getByRole('button', { name: 'Capsule sets', exact: true }).click(); await area.getByLabel('Show archived sets').check();
+  await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toHaveAttribute('data-palette', 'rose');
+  await area.getByRole('button', { name: 'Edit capsule set Queued name K' }).click(); await form.getByRole('button', { name: 'Restore set', exact: true }).click();
+  await expect(saved).toContainText('3 edits not sent yet'); await expect(area.getByRole('article', { name: 'Queued name K', exact: true })).toContainText('Active');
+  expect(await writes(page)).toHaveLength(0);
+  await reply(page, '/v1/accounts/me', 200, fixtures['/v1/accounts/me']);
+  const updated = { ...batch.capsule_set, name: 'Queued name' };
+  await reply(page, `PATCH /v1/tims/capsule-sets/${updated.id}`, 200, updated);
+  await reply(page, `/v1/tims/capsule-sets?limit=500&lab=${lab}`, 200, [updated]);
+  await page.evaluate(() => { (window as unknown as { __fake: { goOnline(): void } }).__fake.goOnline(); window.dispatchEvent(new Event('online')); });
+  await expect(saved).toHaveCount(0);
+  expect((await writes(page)).map(write => write.body)).toEqual([{ name: 'Queued name' }, { active: false }, { active: true }]);
+  await nav.getByRole('button', { name: 'Batches', exact: true }).click(); await page.getByRole('button', { name: 'New batch', exact: true }).click();
+  await expect(page.getByLabel('Active capsule set').locator('option[value="set-k"]')).toHaveText('Queued name K');
+});
+test('refused archive stays in Saved edits for retry and retains its history', async ({ page }) => {
+  const patch = `PATCH /v1/tims/capsule-sets/${batch.capsule_set_id}`;
+  await start(page, { apiReplies: { [patch]: { status: 422, body: { detail: 'Invented archive refusal.' } } } });
+  await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Capsule sets', exact: true }).click();
+  const area = page.getByRole('region', { name: 'Capsule sets', exact: true });
+  await area.getByRole('button', { name: 'Edit capsule set Krogh K' }).click(); await area.getByRole('button', { name: 'Archive set', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Archive capsule set' }).getByRole('button', { name: 'Confirm', exact: true }).click();
+  const saved = page.getByRole('complementary', { name: 'Saved edits' }); await expect(saved).toContainText('1 needs your attention');
+  await saved.getByText('1 needs your attention').click(); await expect(saved).toContainText('422'); await expect(saved).toContainText('Invented archive refusal.');
+  await area.getByLabel('Show archived sets').check(); await expect(area.getByRole('article')).toContainText('Archived');
+  const archived = { ...batch.capsule_set, active: false };
+  await reply(page, patch, 200, archived); await reply(page, `/v1/tims/capsule-sets?limit=500&lab=${lab}`, 200, [archived]);
+  await saved.getByRole('button', { name: 'Retry', exact: true }).click(); await expect(saved).toHaveCount(0);
+  await area.getByRole('button', { name: 'Edit capsule set Krogh K' }).click();
+  await expect(area.getByRole('button', { name: 'History', exact: true })).toBeVisible(); await expect(area.getByRole('button', { name: 'Restore set', exact: true })).toBeEnabled();
+  const calls = await writes(page); expect(calls).toHaveLength(2); expect(calls[0].body).toEqual({ active: false }); expect(calls[0].idempotencyKey).toBe(calls[1].idempotencyKey);
 });
 test('pick notes preview, then a separate confirmation imports the exact plan with a key', async ({ page }) => {
   await start(page, { apiReplies: { 'POST /v1/tims/pick-notes/preview': { status: 200, body: plan }, 'POST /v1/tims/pick-notes/import': { status: 200, body: { plan, created: { batches: [batch.id], fractions: ['invented-fraction'], sources: ['invented-source'] } } } } }); await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Import pick notes', exact: true }).click(); await page.getByLabel('Pick-note text', { exact: true }).fill('K1-z1:S 1'); await page.getByRole('button', { name: 'Preview pick notes' }).click(); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('1 batch, 1 fraction, 1 source'); await expect(page.getByRole('region', { name: 'Pick-note plan' })).toContainText('Sample Synthetic-A (DEMO-2026) · Set Krogh K · Mount Invented mount S · Spot S 1 · Grain Invented grain one'); expect((await writes(page)).map(w => w.path)).toEqual(['/v1/tims/pick-notes/preview']); await page.getByRole('button', { name: 'Import confirmed plan' }).click(); const confirm = page.getByRole('dialog', { name: 'Import pick notes' }); await expect(confirm).toContainText('1 batch, 1 fraction, 1 source'); await confirm.getByRole('button', { name: 'Confirm', exact: true }).click(); await expect(page.getByRole('region', { name: 'Imported batches' }).getByRole('button', { name: 'Open batch Krogh · 2026-11-06', exact: true })).toBeVisible(); expect((await writes(page))[1]).toMatchObject({ method: 'POST', path: '/v1/tims/pick-notes/import', body: { text: 'K1-z1:S 1', lab_id: lab } }); expect((await writes(page))[1].idempotencyKey).toBeTruthy();
@@ -1127,4 +1185,29 @@ test('lab owners Make default on Spikes and see the Default chip', async ({ page
   await detail.getByRole('button', { name: 'Make default', exact: true }).click();
   await expect(catalogue.getByRole('button', { name: solutions[0].name, exact: true })).toContainText('Default');
   expect((await writes(page))[0]).toMatchObject({ method: 'PUT', path: `/v1/tims/labs/${lab}/spike-default`, body: { default_spike_solution_id: publishedVersion.solution_id } });
+});
+
+
+test('split beginning bottle weight keeps legacy integers and requires decimal digits after editing', async ({ page }) => {
+  const bottle = { bottleId: publishedVersion.subfraction_id, versionId: publishedVersion.id, label: 'Invented setup bottle', before: '27' };
+  const steps = batch.steps.map(s => s.id === 'spike-step' ? { ...s, parameters: { ...s.parameters, spike_version: publishedVersion.id },
+    notes: writeSpikingSession('Invented session note', { before: '', after: '' }, [bottle]) } : s);
+  const detail = { ...batch, steps, spikes: [], spike_versions: { ...batch.spike_versions, [publishedVersion.id]: publishedVersion } };
+  await start(page, { fixtures: { [`/v1/tims/batches/${batch.id}`]: detail } });
+  await openBatch(page);
+  const card = await openStep(page, 'Spiking');
+  await card.getByRole('button', { name: 'Edit step', exact: true }).click();
+  const whole = card.getByRole('textbox', { name: 'Invented setup bottle · Beginning weight (g) · Whole grams', exact: true });
+  const decimal = card.getByRole('textbox', { name: 'Invented setup bottle · Beginning weight (g) · Decimal digits', exact: true });
+  await expect(whole).toHaveValue('27'); await expect(decimal).toHaveValue('');
+  await whole.fill('28');
+  await card.getByRole('button', { name: 'Save step here', exact: true }).click();
+  await expect(card.getByRole('status')).toContainText('Enter a positive beginning weight');
+  expect(await writes(page)).toHaveLength(0);
+  await decimal.fill('004100000000');
+  await card.getByRole('button', { name: 'Save step here', exact: true }).click();
+  await expect.poll(() => writes(page)).toHaveLength(1);
+  const request = (await writes(page))[0];
+  expect(request).toMatchObject({ method: 'PATCH', path: `/v1/tims/batches/${batch.id}/steps/spike-step` });
+  expect(readSpikingSession(String(request.body.notes))).toMatchObject({ notes: 'Invented session note', bottles: [{ ...bottle, before: '28.004100000000' }] });
 });

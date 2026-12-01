@@ -64,11 +64,12 @@
   --kind-reduction_run: #1d8a5b;
   --kind-maintenance: #7d8899;
 
-  /* Activity calendar shades (low -> high). */
-  --heat-1: #b9dcf3;
-  --heat-2: #6fb3e3;
-  --heat-3: #2f86c9;
-  --heat-4: #0b4f8a;
+  /* Neutral intensity key (low -> high); each contrasts >= 3:1 with plot-grid
+     and plot-bg. Numeric bands and day labels also convey the values. */
+  --heat-1: #777777;
+  --heat-2: #626262;
+  --heat-3: #4d4d4d;
+  --heat-4: #333333;
 
   color-scheme: light;
 }
@@ -105,10 +106,10 @@
     --kind-primary_standard: #ff8c42;
     --kind-secondary_standard: #3fd3a4;
     --kind-session: #7aa7ff;
-    --heat-1: #12345a;
-    --heat-2: #1d5d94;
-    --heat-3: #3b8fd0;
-    --heat-4: #8cc8f5;
+    --heat-1: #8d8d8d;
+    --heat-2: #aaaaaa;
+    --heat-3: #c5c5c5;
+    --heat-4: #e4e4e4;
     color-scheme: dark;
   }
 }
@@ -144,10 +145,10 @@
   --kind-primary_standard: #ff8c42;
   --kind-secondary_standard: #3fd3a4;
   --kind-session: #7aa7ff;
-  --heat-1: #12345a;
-  --heat-2: #1d5d94;
-  --heat-3: #3b8fd0;
-  --heat-4: #8cc8f5;
+  --heat-1: #8d8d8d;
+  --heat-2: #aaaaaa;
+  --heat-3: #c5c5c5;
+  --heat-4: #e4e4e4;
   color-scheme: dark;
 }
 

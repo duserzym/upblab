@@ -138,16 +138,30 @@ test('group spike version and weighing metadata, then Tab/Enter weights and Shif
   for (const addition of additions) await reply(page, `PUT ${path}/fractions/${addition.fraction_id}/steps/${step.id}/spike`, addition);
   await card.getByRole('button', { name: 'Enter weights', exact: true }).click();
   const entry = card.getByLabel('Selected capsule weight entry');
-  await entry.getByLabel('Spike weight (g)').fill('0.001');
-  await entry.getByLabel('Spike weight (g)').press('Tab');
-  await expect(entry).toContainText('K2');
-  await expect(entry.getByLabel('Spike weight (g)')).toBeFocused();
-  await entry.getByLabel('Spike weight (g)').press('Shift+Tab');
+  const decimal = entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true });
+  const whole = entry.getByRole('textbox', { name: 'Spike weight (g) · Whole grams', exact: true });
+  await expect(whole).toHaveValue('0');
+  await expect(decimal).toBeFocused();
+  await decimal.press('Enter');
+  await expect(card.getByRole('status')).toContainText('Enter a positive weight');
+  expect(await writes(page)).toHaveLength(1); // Only the metadata edit, no inferred mass.
+  await decimal.fill('1e2'); await decimal.press('Tab');
   await expect(entry).toContainText('K1');
-  await entry.getByLabel('Spike weight (g)').press('Enter');
+  expect(await writes(page)).toHaveLength(1);
+  await decimal.fill('001');
+  await decimal.evaluate((input: HTMLInputElement) => input.setSelectionRange(0, 0));
+  await decimal.press('ArrowLeft');
+  await expect(whole).toBeFocused();
+  await whole.press('Tab'); await expect(decimal).toBeFocused();
+  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Tab');
   await expect(entry).toContainText('K2');
-  await entry.getByLabel('Spike weight (g)').fill('0.002');
-  await entry.getByLabel('Spike weight (g)').press('Enter');
+  await expect(entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true })).toBeFocused();
+  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Shift+Tab');
+  await expect(entry).toContainText('K1');
+  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Enter');
+  await expect(entry).toContainText('K2');
+  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).fill('002');
+  await entry.getByRole('textbox', { name: 'Spike weight (g) · Decimal digits', exact: true }).press('Enter');
   await expect(card).toContainText('Selected capsule weights saved.');
   const requests = await writes(page);
   expect(requests[1].body).toMatchObject({ spike_weight_g: '0.001', expected_updated_at: '2026-11-27T12:00:00Z', expected_absent: true });
@@ -157,7 +171,7 @@ test('group spike version and weighing metadata, then Tab/Enter weights and Shif
 
 test('completed batch group editor stays read only', async ({ page }) => {
   await start(page, { ...batch, completed_at: '2026-11-27T12:00:00Z' }); await selectTwo(page);
-  await expect(editor(page)).toContainText('Completed batch · read only');
+  await expect(editor(page)).toContainText('Completed batch · sample weight only');
   await expect(editor(page).getByLabel('Fraction notes')).toBeDisabled();
   await expect(editor(page).getByRole('button', { name: 'Preview group edit', exact: true })).toBeDisabled();
   expect(await writes(page)).toEqual([]);
