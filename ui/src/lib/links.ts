@@ -32,7 +32,7 @@ export type Scheme = (typeof SCHEMES)[number];
 
 export type Resolution =
   | { kind: 'tab'; tab: Exclude<ModuleTab, 'images'>; route: string; url: string }
-  | { kind: 'studio'; tab: 'reduce'; object: 'session' | 'run'; id: string; url: string }
+  | { kind: 'studio'; tab: 'reduce'; object: 'session' | 'run' | 'compilation'; id: string; url: string }
   | { kind: 'atlas'; project: string; spot?: string; url: string }
   | { kind: 'tims-batch'; id: string; url: string }
   | { kind: 'compilation'; id: string; url: string }
@@ -151,7 +151,7 @@ export function resolve(input: string): Resolution {
       return refuse(url, `unknown grainatlas link "${parts.join('/')}"`);
     }
     case 'upbr': {
-      if ((kind === 'session' || kind === 'run') && parts.length === 2) {
+      if ((kind === 'session' || kind === 'run' || kind === 'compilation') && parts.length === 2) {
         const acquisition = u.searchParams.get('acquisition'), via = u.searchParams.get('via');
         if (acquisition !== null && !ID.test(acquisition)) return refuse(url, 'invalid acquisition id');
         if (via !== null && via !== 'upblab') return refuse(url, 'invalid via');

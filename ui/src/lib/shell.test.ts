@@ -342,3 +342,18 @@ it('shows web Studio guidance inline for Review and in Reduce for Home', async (
   await webShell.handleLink('upbr://session/web-session?via=upblab', 'home');
   expect(webShell.view).toBe('reduce');
 });
+
+
+it('launches a compilation with the existing handoff and preserves Compile on failure', async () => {
+  settings.mode = 'server'; settings.serverUrl = 'http://localhost:8000'; settings.studioPath = ''; settings.studioCheckout = '';
+  identity.target = {server:'http://localhost:8000',key:'http://localhost:8000'};
+  identity.state = {signedIn:true,account:{username:'analyst'},offline:false};
+  shell.view = 'compile';
+  await shell.handleLink('upbr://compilation/saved-1?server=http://localhost:8000&via=upblab','compile');
+  expect(platform.launchStudio).toHaveBeenLastCalledWith({path:'',checkout:''},'upbr://compilation/saved-1?server=http%3A%2F%2Flocalhost%3A8000&via=upblab&code=ONE-TIME');
+  expect(shell.studio).toMatchObject({state:'launched',object:'compilation',id:'saved-1'});
+  vi.mocked(platform.launchStudio).mockRejectedValueOnce(new Error('Invented launch failure'));
+  await shell.handleLink('upbr://compilation/saved-1?server=http://localhost:8000','compile');
+  expect(shell.view).toBe('compile');
+  expect(shell.studio).toMatchObject({state:'failed',error:expect.stringContaining('Invented launch failure')});
+});

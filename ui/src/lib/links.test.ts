@@ -314,3 +314,9 @@ it('routes laser log list, file and tie links with only known query parameters',
 it('routes saved compilation deep links to the Compile workspace', () => {
   expect(resolve('upbdb://compilation/invented-compile')).toEqual({kind:'compilation',id:'invented-compile',url:'upbdb://compilation/invented-compile'});
 });
+
+
+it('resolves a saved compilation Studio link and rejects route-changing ids', () => {
+  expect(resolve('upbr://compilation/saved-1?server=https://lab.example&via=upblab')).toMatchObject({kind:'studio',object:'compilation',id:'saved-1',url:'upbr://compilation/saved-1?server=https%3A%2F%2Flab.example&via=upblab'});
+  expect(resolve('upbr://compilation/a%2Fb?server=https://lab.example').kind).toBe('refused');
+});

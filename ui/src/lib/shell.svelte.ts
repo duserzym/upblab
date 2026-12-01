@@ -45,7 +45,7 @@ export interface LinkRecord {
 /** The last Studio hand-off, shown in the Reduce tab. */
 export interface StudioRequest {
   seq: number;
-  object: 'session' | 'run';
+  object: 'session' | 'run' | 'compilation';
   id: string;
   /** The link as received, code redacted. */
   shown: string;
@@ -194,12 +194,12 @@ class Shell {
    * (docs/WORKFLOW.md section 4). Without Studio the Reduce tab shows how to
    * install it, and the link.
    */
-  async reduce(object: 'session' | 'run', id: string, link: string, from: string): Promise<boolean> {
+  async reduce(object: 'session' | 'run' | 'compilation', id: string, link: string, from: string): Promise<boolean> {
     this.seq += 1;
     const seq = this.seq;
     const source = `${identity.target?.server}:${identity.revision}`;
     const base = { seq, object, id, shown: redact(link), minted: false, from };
-    const guidance = () => from === 'review' ? Promise.resolve(true) : this.show('reduce');
+    const guidance = () => ['review', 'compile'].includes(from) ? Promise.resolve(true) : this.show('reduce');
     this.studio = { ...base, state: 'launching' };
     const what = `${object} ${id}`;
     if (!isDesktop) {
@@ -237,7 +237,8 @@ class Shell {
     }
   }
 
-  private async rememberStudio(object: 'session' | 'run', id: string, source: string) {
+  private async rememberStudio(object: 'session' | 'run' | 'compilation', id: string, source: string) {
+    if (object === 'compilation') return; // Read-only views do not submit session runs.
     try {
       let session = object === 'session' ? id : review.rows.find(row => row.runId === id)?.sessionId;
       if (!session && object === 'run') {

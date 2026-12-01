@@ -286,3 +286,15 @@ which brings Review to that run on purpose.
 the configured server and current account. The id is a URL-safe batch identifier
 (a UUID on the server); extra path segments and route-changing characters are
 refused. Review's Open batch action uses the same shell navigation.
+
+
+## Saved compilation to Studio (2026-11-30)
+
+Compile's desktop **More… > Open in Studio** launches the saved server record:
+`upbr://compilation/<id>?server=<base-url>&via=upblab[&code=<one-time-code>]`.
+It uses `studio_status` and `studio_launch` with the existing Settings config;
+no native command or Rust change is needed. The link contains no analytical
+rows or bearer token. Studio resolves `/v1/compilations/{id}` with its own
+account, then reads each source's stored results. Source access is unchanged.
+An unsaved/local-only view has a disabled save-first action. The web build
+shows the desktop-only reason. A launcher failure remains visible in Compile.

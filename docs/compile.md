@@ -20,10 +20,15 @@ Fit all, Box zoom and More plot controls. Dragging pans by default; choose Pan
 or Box select in More plot controls. Concordia adds Wetherill/Tera–Wasserburg
 and the decay-band checkbox. Distribution’s Histogram and bandwidth/bin-width
 controls are in its overflow, with widths in Ma. No pooled mean, regression,
-intercept, automatic rejection or reduction is calculated. **Open in Studio**
-is disabled with its reason: the existing Studio links accept one session/run,
-not a selection spanning datasets. Review's existing single-session handoff is
-unchanged.
+intercept, automatic rejection or reduction is calculated. **More… > Open in Studio** opens the saved server version in Studio through
+`upbr://compilation/<id>?server=…&via=upblab`, using the existing native launcher
+and one-time sign-in handoff. Unsaved and local-only views show the disabled
+**Save the compilation to the lab server first** action. Web builds explain
+that opening Studio is available in the desktop app. Launch errors appear in
+Compile; the view stays open. Save changed references before opening if you
+want those changes reflected in Studio. Studio resolves sources with its own
+account and shows missing/changed-source notes; sharing a view grants no source
+access. Review's existing single-session handoff is unchanged.
 
 The panels resize with pointer or keyboard separators; Home/double-click resets
 a separator. Collapse the rails, stack the plots or maximize a panel; Escape
@@ -110,8 +115,9 @@ Browsing has no mutation, outbox, idempotency or Studio-handoff operation.
 Optional 404/405 responses leave other methods usable. Authentication, access
 and server errors retain the status and server explanation. ReplyScope checks
 reject replies after an identity, viewer or run change. The current reduction
-contract supplies no capsule-use blank-history series or multi-source Studio
-handoff. These remain explicit empty/disabled states.
+contract supplies no capsule-use blank-history series; its empty state remains
+explicit. Studio compilation loading supports both the GET and POST TIMS detail
+endpoints and requires a Studio build supporting compilation links.
 
 Unit tests cover reference geometry, layout parsing, zoom, ticks, stable styles,
 filters, spec validation, basis warnings, export and batched reads. Browser specs

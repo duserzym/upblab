@@ -1,1 +1,2 @@
 - Review adds a TIMS capsule bench and concordia decay-constant uncertainty display; Compile overlays referenced laser sessions and TIMS date revisions, with basis warnings and private or lab-shared saved views.
+- Saved server compilations can open in Studio from Compile, with the existing native launcher and sign-in handoff. Unsaved/local-only views explain that they must be saved to the lab server first. Studio loads mixed stored results with dataset provenance and styles.

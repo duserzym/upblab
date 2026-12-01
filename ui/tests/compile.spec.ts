@@ -62,3 +62,41 @@ for(const [width,height] of [[1440,900],[1024,640]])test(`Compile numeric canvas
   const charts=page.getByTestId('review-plot').filter({visible:true});await expect(charts).toHaveCount(3);
   for(const chart of await charts.all())await expectNumericAxes(chart);
 });
+
+// The desktop host is mocked; no real Studio installation is used.
+test('saved compilation passes its link and arguments to the Studio launcher',async({page})=>{
+  const {openReview,calls}=await import('./review-helpers');
+  const {workbenchFixtures}=await import('./fixtures/review5b');
+  await openReview(page,{fixtures:workbenchFixtures,studioFound:true,store:{studioPath:'/Applications/UPbRPy Studio.app'}});
+  await page.getByRole('tab',{name:'Compile',exact:true}).click();
+  await page.getByLabel('Saved compilations').selectOption(saved.id);
+  await page.getByLabel('More compilation actions').click();
+  const open=page.getByRole('button',{name:'Open in Studio',exact:true});await expect(open).toBeEnabled();await open.click();
+  await expect.poll(async()=>(await calls(page)).filter(([c])=>c==='studio_launch').length).toBe(1);
+  const args=(await calls(page)).find(([c])=>c==='studio_launch')![1]!;
+  expect(args.config).toEqual({path:'/Applications/UPbRPy Studio.app',checkout:null});
+  const url=new URL(args.url as string);expect(url.protocol).toBe('upbr:');expect(url.host).toBe('compilation');expect(url.pathname).toBe('/'+saved.id);
+  expect(url.searchParams.get('server')).toBe('http://localhost:8000');expect(url.searchParams.get('via')).toBe('upblab');expect(url.searchParams.get('code')).toBeTruthy();
+  await expect(page.getByTestId('compile-view')).toBeVisible();
+});
+
+test('unsaved and local-only compilations explain the save-first requirement',async({page})=>{
+  const {calls}=await import('./review-helpers');
+  await openWorkbench(page,{compile:true,apiReplies:{'/v1/compilations?limit=200':{status:404,body:{detail:'Not found'}}}});
+  await page.getByLabel('More compilation actions').click();
+  const action=page.getByRole('button',{name:'Save the compilation to the lab server first',exact:true});await expect(action).toBeDisabled();
+  await page.getByLabel('More compilation actions').click();await addSources(page);
+  await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByLabel('Saved compilations')).not.toHaveValue('');
+  await page.getByLabel('More compilation actions').click();await expect(action).toBeDisabled();
+  expect((await calls(page)).filter(([c])=>c==='studio_launch')).toHaveLength(0);
+});
+
+test('compilation launcher failure is shown in Compile',async({page})=>{
+  const {openReview}=await import('./review-helpers');
+  const {workbenchFixtures}=await import('./fixtures/review5b');
+  await openReview(page,{fixtures:workbenchFixtures,studioFound:true,studioLaunchErrors:['Invented launcher failure']});
+  await page.getByRole('tab',{name:'Compile',exact:true}).click();await page.getByLabel('Saved compilations').selectOption(saved.id);
+  await page.getByLabel('More compilation actions').click();await page.getByRole('button',{name:'Open in Studio',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Open in Studio failed'})).toContainText('Invented launcher failure');
+  await expect(page.getByTestId('compile-view')).toBeVisible();
+});
