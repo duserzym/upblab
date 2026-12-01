@@ -9,7 +9,7 @@ export interface BaseOut { id: string; created_at: string; updated_at: string; c
 export type Mineral = 'zircon' | 'baddeleyite' | 'titanite' | 'rutile' | 'apatite' | 'monazite' | 'xenotime' | 'other';
 export type FractionStatus = 'picked' | 'transferred' | 'abraded' | 'spiked' | 'dissolved' | 'columns' | 'loaded' | 'measured' | 'lost' | 'dissolved_in_ca';
 export interface SourceOut extends BaseOut { grain_id: string | null; atlas_grain_id: string | null; spot_id: string | null; atlas_spot_id: string | null; spot_label: string | null; mount_label?: string | null; grain_label?: string | null; loose_grain_id?: string | null; loose_grain_label?: string | null; mount_id: string | null; is_fragment: boolean; fragment_note: string; note: string; retired_at: string | null; retired_by_name?: string | null; replaced_by_id?: string | null; reason?: string | null }
-export interface FractionOut extends BaseOut { lab_id: string; name: string; sample: { id: string; name: string }; mineral: Mineral; status: FractionStatus; batch_id: string | null; capsule_number: number | null; capsule_label: string | null; capsule_set_name: string | null; notes: string; retired_at: string | null; retired_by_id: string | null; sources: SourceOut[]; replaced_sources?: SourceOut[]; replaces?: ReplacedFraction | null; replaced_fraction_id?: string | null }
+export interface FractionOut extends BaseOut { lab_id: string; name: string; sample: { id: string; name: string }; mineral: Mineral; sample_weight_mg?: string | null; sample_weight_estimated?: boolean; status: FractionStatus; batch_id: string | null; capsule_number: number | null; capsule_label: string | null; capsule_set_name: string | null; notes: string; retired_at: string | null; retired_by_id: string | null; sources: SourceOut[]; replaced_sources?: SourceOut[]; replaces?: ReplacedFraction | null; replaced_fraction_id?: string | null }
 export interface ReplacedFraction { id: string; name: string; sample_name: string; retired_at: string | null; retired_by_name: string | null; sources?: SourceOut[]; source_labels?: string[] }
 export interface ReplaceSourceInput { grain_id?: string; atlas_grain_id?: string; spot_id?: string; atlas_spot_id?: string; is_fragment: boolean; fragment_note: string; note: string; reason: string }
 export interface CapsuleOut extends BaseOut { lab_id: string; facility: string; name: string; code: string; positions: number; positions_per_puck: number; active: boolean; notes: string; capsule_labels: string[] }
@@ -44,8 +44,8 @@ export interface PickNoteLine { number: number; text: string; kind: 'date' | 'se
 export interface PickNotePlan { lab_id: string; filename: string; first_line: number; last_line: number; lines: PickNoteLine[]; summary: Record<string, number>; batches: { set_id: string; started_on: string; action: 'create' | 'reuse'; id: string | null; recipe: Parameters | null; explanation?: string }[] }
 export interface HistoryRow { id: string; [key: string]: unknown }
 export interface SourceInput { grain_id?: string; spot_id?: string; is_fragment?: boolean; fragment_note?: string; note?: string }
-export interface FractionInput { sample_id?: string; mineral: Mineral; name?: string; lab_id?: string; batch_id?: string | null; capsule_number?: number | null; status?: FractionStatus; notes?: string; sources?: SourceInput[] }
-export type FractionPatch = Partial<Pick<FractionOut, 'name' | 'mineral' | 'batch_id' | 'capsule_number' | 'status' | 'notes'>>;
+export interface FractionInput { sample_weight_mg?: string | null; sample_weight_estimated?: boolean; sample_id?: string; mineral: Mineral; name?: string; lab_id?: string; batch_id?: string | null; capsule_number?: number | null; status?: FractionStatus; notes?: string; sources?: SourceInput[] }
+export type FractionPatch = Partial<Pick<FractionOut, 'name' | 'mineral' | 'batch_id' | 'capsule_number' | 'status' | 'notes' | 'sample_weight_mg' | 'sample_weight_estimated'>>;
 export type CapsuleInput = Pick<CapsuleOut, 'lab_id' | 'name'> & Partial<Pick<CapsuleOut, 'facility' | 'code' | 'positions' | 'positions_per_puck' | 'active' | 'notes'>>;
 export type CapsulePatch = Partial<Pick<CapsuleOut, 'name' | 'code' | 'positions' | 'active' | 'notes'>>;
 export type RecipeInput = Pick<RecipeOut, 'lab_id' | 'mineral' | 'name'> & Partial<Pick<RecipeOut, 'steps' | 'active' | 'notes'>>;
@@ -105,7 +105,7 @@ const id = encodeURIComponent;
 const batchPath = (batch: string) => `/v1/tims/batches/${id(batch)}`;
 const stepPath = (batch: string, step: string) => `${batchPath(batch)}/steps/${id(step)}`;
 const recordPath = (batch: string, fraction: string, step: string) => `${batchPath(batch)}/fractions/${id(fraction)}/steps/${id(step)}`;
-function edit(objectKey: string, path: string, body: unknown, method: 'PATCH' | 'PUT' = 'PATCH') {
+function edit(objectKey: string, path: string, body: unknown, method: 'PATCH' | 'PUT' | 'POST' = 'PATCH') {
   oversight.assertWritable(path);
   const reason = timsRights.recordReason(objectKey); if (reason) throw new Error(reason);
   return outbox.enqueue({ objectKey, path, body, method });
@@ -143,6 +143,7 @@ export const tims = {
   spikeDefault: (lab: string) => read<SpikeDefault>(`/v1/tims/labs/${id(lab)}/spike-default`),
   setSpikeDefault: (lab: string, solution: string | null) => onlineForm<SpikeDefault>(`/v1/tims/labs/${id(lab)}/spike-default`, 'PUT', { default_spike_solution_id: solution }),
   saveSpike: (batch: string, fraction: string, step: string, body: SpikeInput) => onlineForm<SpikeAddition>(`${recordPath(batch, fraction, step)}/spike`, 'PUT', body, `batch:${batch}`),
+  queueBulk: (batch: string, body: import('./tims-group').BulkInput) => edit(`batch:${batch}`, `${batchPath(batch)}/bulk`, body, 'POST'),
   bulk: (batch: string, body: import('./tims-group').BulkInput) => onlineForm<import('./tims-group').BulkResult>(`${batchPath(batch)}/bulk`, 'POST', body, `batch:${batch}`),
   sampleChoices: (query: string) => firstPage<CapsuleSample>('/v1/samples', { limit: '50', q: query }),
   fractions: (filters: Record<string, string> = {}) => firstPage<FractionOut>('/v1/fractions', filters),

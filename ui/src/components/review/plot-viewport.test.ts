@@ -19,6 +19,16 @@ describe('Concordia navigation', () => {
     expect(panBounds(initial, 0.2, 0.25)).toEqual({ x: [-2, 8], y: [5, 25] });
   });
 
+  it('pans a fitted high-precision TIMS view without clamping or losing the shift in JSON', () => {
+    const fitted = { x: [0.7189992,0.7190108], y: [0.08909976,0.08910324] } satisfies import('./plot-viewport').Bounds;
+    const panned = panBounds(fitted,0.05,0.05);
+    expect(panned.x[0]).toBeCloseTo(0.71899862,12);
+    expect(panned.y[0]).toBeCloseTo(0.089099934,12);
+    for (const axis of ['x','y'] as const)
+      expect(panned[axis][1]-panned[axis][0]).toBeCloseTo(fitted[axis][1]-fitted[axis][0],12);
+    expect(JSON.stringify(panned)).not.toBe(JSON.stringify(fitted));
+  });
+
   it('fits the cluster despite an extreme stored ratio', () => {
     const cluster = Array.from({ length: 10 }, (_, i): Point => [1 + i * 0.1, 0.2 + i * 0.02]);
     const view = clusterBounds([...cluster, [-11000, -80]])!;

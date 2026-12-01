@@ -16,9 +16,9 @@ async function web(page: Page) {
 test('web: no Images tab; a stored Images tab opens Home and Sessions is shortcut 2', async ({ page }) => {
   await web(page);
   await selected(page, 'Home');
-  expect(await tabNames(page)).toEqual(['Home', 'Sessions', 'Review', 'Reduce', 'TIMS']);
+  expect(await tabNames(page)).toEqual(['Home', 'Sessions', 'Review', 'Compile', 'Reduce', 'TIMS']);
   await expect(page.getByRole('tab', { name: 'Images' })).toHaveCount(0);
-  for (const [i, name] of ['Home', 'Sessions', 'Review', 'Reduce', 'TIMS'].entries())
+  for (const [i, name] of ['Home', 'Sessions', 'Review', 'Reduce', 'TIMS', 'Compile'].entries())
     await expect(page.getByRole('tab', { name, exact: true })).toHaveAttribute('title', new RegExp(`\\(Ctrl/⌘ ${i + 1}\\)$`));
 });
 
@@ -42,13 +42,15 @@ async function desktop(page: Page) {
 const menu = (page: Page, id: string) => page.evaluate(id =>
   (window as unknown as { __emit(e: string, p: unknown): Promise<void> }).__emit('shell://menu', id), id);
 
-test('desktop: the Tabs menu opens Sessions second and TIMS fifth; there is no Images tab', async ({ page }) => {
+test('desktop: the Tabs menu preserves Sessions 2 and TIMS 5 and opens Compile 6; there is no Images tab', async ({ page }) => {
   await desktop(page);
-  expect(await tabNames(page)).toEqual(['Home', 'Sessions', 'Review', 'Reduce', 'TIMS']);
+  expect(await tabNames(page)).toEqual(['Home', 'Sessions', 'Review', 'Compile', 'Reduce', 'TIMS']);
   await menu(page, 'tab:sessions');
   await selected(page, 'Sessions');
   await menu(page, 'tab:tims');
   await selected(page, 'TIMS');
+  await menu(page, 'tab:compile');
+  await selected(page, 'Compile');
   await menu(page, 'tab:home');
   await selected(page, 'Home');
 });

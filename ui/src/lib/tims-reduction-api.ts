@@ -1,3 +1,6 @@
+import { identity } from './identity.svelte';
+import { ApiReadError, apiReplyMessage } from './server-error';
+import { resultPage, requestMetrics, resultScope } from './review-results-api';
 import { firstPage, read, type ListPage } from './tims-api';
 import { outbox } from './outbox.svelte';
 import { oversight } from './oversight.svelte';
@@ -19,6 +22,7 @@ export interface Revision extends ReductionRecord {
   date68_ma?: StoredNumber; date68_2s_ma?: StoredNumber; date75_ma?: StoredNumber; date75_2s_ma?: StoredNumber;
   ratio68?: StoredNumber; ratio68_2s_pct?: StoredNumber; ratio75?: StoredNumber; ratio75_2s_pct?: StoredNumber; ratio76?: StoredNumber; ratio76_2s_pct?: StoredNumber;
   date76_ma?: StoredNumber; date76_2s_ma?: StoredNumber; th_u?: StoredNumber; pb_star_pbc?: StoredNumber; pbc_pg?: StoredNumber;
+  constants_version?: string; constants_hash?: string; spike_version_id?: string;
   [key: string]: unknown;
 }
 export interface ReductionFraction { fraction_id: string; sample_id: string; batch_id: string | null; name: string; runs: Acquisition[]; runs_truncated: boolean; current_ratio: Revision | null; current_date: Revision | null; latest_ratio: Revision | null; latest_date: Revision | null; ratio_revision_count: number; date_revision_count: number; date_stale: boolean }
@@ -49,6 +53,14 @@ function queue(lab: string, objectKey: string, path: string, body: unknown) {
 }
 function note(text: string) { if (!text.trim()) throw new Error('Record a note explaining this change.'); return text; }
 export const reduction = {
+  /** Review/Compile use bounded 200-record pages through this same reduction client. */
+  runs: (cursor?: string) => resultPage<Acquisition>(`${base}/acquisitions`, {}, cursor),
+  fractions: async (selector: Record<string,string>, cursor?: string) => {
+    if (Object.keys(selector).length !== 1 || !['sample_id','batch_id','fraction_ids'].includes(Object.keys(selector)[0])) throw new Error('Choose exactly one reduction overview selector.');
+    const page = await resultPage<ReductionFraction>(`${base}/fractions`, selector, cursor);
+    page.items.forEach(requireOverview); return page;
+  },
+  dates: async (fraction: string, cursor?: string) => { const page=await resultPage<Revision>(`${base}/date-revisions`, {fraction_id:fraction}, cursor); page.items.forEach(requireRevision); return page; },
   overview(selector: OverviewSelector, revalidate = false): Promise<ListPage<ReductionFraction>> {
     const selected = Object.entries(selector).filter(([, value]) => value !== undefined);
     if (selected.length !== 1) throw new Error('Choose exactly one reduction overview selector.');
@@ -66,3 +78,30 @@ export const reduction = {
   state: (run: Acquisition, state: RunState, explanation: string) => queue(run.lab_id, `acquisition:${run.id}`, `${base}/acquisitions/${id(run.id)}/state`, { state, expected_state: run.state, note: note(explanation) }),
   link: (run: Acquisition, fraction: string | null, explanation: string) => queue(run.lab_id, `acquisition:${run.id}`, `${base}/acquisitions/${id(run.id)}/link`, { fraction_id: fraction, expected_fraction_id: run.fraction_id, note: note(explanation) }),
 };
+/** One read-only bounded POST per 200 details, with partial replies retained.
+ * No mutation guard, handoff, outbox or idempotency record is involved. */
+export async function dateDetails(ids: string[], publish: (items: Revision[]) => void): Promise<string[]> {
+  const owner=resultScope();
+  let pending = [...new Set(ids)], notes: string[] = [];
+  while (pending.length) {
+    const chunk = pending.splice(0,200);
+    const start = performance.now(); requestMetrics.count++;
+    let reply;
+    try { reply = await identity.readPost<{items?:Revision[];remaining_ids?:string[];missing_ids?:string[];too_large_ids?:string[]}>('/v1/tims/reduction/date-revisions/details',{ids:chunk}); }
+    finally { requestMetrics.milliseconds += performance.now()-start; }
+    if(owner!==resultScope())throw new Error('The account or server changed during the request.');
+    if (reply.status === 404 || reply.status === 405) { notes.push('Full revision details require a newer server; stored summaries remain visible.'); break; }
+    if (reply.status !== 200 && reply.status !== 413) throw new ApiReadError(reply.status,reply.body,apiReplyMessage(reply));
+    if(!reply.body||typeof reply.body!=='object'){notes.push('Full revision details are not available in this server response; stored summaries remain visible.');continue;}
+    const items=Array.isArray(reply.body.items)?reply.body.items:[]; items.forEach(requireRevision); publish(items);
+    if (reply.body.missing_ids?.length) notes.push(`${reply.body.missing_ids.length} revision details are unavailable.`);
+    if (reply.body.too_large_ids?.length) notes.push(`${reply.body.too_large_ids.length} revision details exceed the bulk size limit; summary values are shown.`);
+    const remaining = reply.body.remaining_ids ?? [];
+    if (remaining.length && remaining.length < chunk.length) pending.unshift(...remaining);
+    else if (remaining.length || reply.status === 413 && !reply.body.too_large_ids?.length) {
+      if (chunk.length > 1) { const mid = Math.ceil(chunk.length/2); await dateDetails(chunk.slice(0,mid),publish).then(n=>notes.push(...n)); await dateDetails(chunk.slice(mid),publish).then(n=>notes.push(...n)); }
+      else notes.push('One revision detail is too large; summary values are shown.');
+    }
+  }
+  return notes;
+}

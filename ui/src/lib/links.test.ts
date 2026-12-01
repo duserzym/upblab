@@ -311,3 +311,6 @@ it('routes laser log list, file and tie links with only known query parameters',
   expect(resolve('upbdb://laser-logs?path=%00bad').kind).toBe('refused');
   expect(resolve('upbdb://laser-log/a%2Fb').kind).toBe('refused');
 });
+it('routes saved compilation deep links to the Compile workspace', () => {
+  expect(resolve('upbdb://compilation/invented-compile')).toEqual({kind:'compilation',id:'invented-compile',url:'upbdb://compilation/invented-compile'});
+});

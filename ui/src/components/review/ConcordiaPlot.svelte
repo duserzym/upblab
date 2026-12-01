@@ -3,14 +3,27 @@
   import IconButton from '../ui/IconButton.svelte';
   import { getContext, type Snippet } from 'svelte';
   import Plot from './Plot.svelte';
+  import { envelopeForX, readableBasis } from '../../lib/concordia-envelope';
+  import { viewerRead, viewerSave, viewerScope } from '../../lib/viewer-settings.svelte';
+  import { untrack } from 'svelte';
+  import type { Mark } from './plot-data';
   import { PLOT_VISIBILITY, plotVisibility, type PlotVisibility } from './plot-visibility';
   import { ratioMarks } from './plot-data';
+  import { mainClusterBounds } from './concordia-framing';
   import { clusterBounds, contains, type Bounds } from './plot-viewport';
   import { concordiaLabels, concordia, EARTH_AGE, visibleConcordiaAges, type ConcordiaMode } from '../../lib/concordia';
   import { sampleCurve } from '../../lib/concordia-geometry';
   import type { Point } from '../../lib/concordia';
   import type { ReviewSpot } from '../../lib/review-data';
-  let { rows, selected, mode = $bindable(), hidden, onhide, onrestore, onselect }: {
+  let { rows, selected, mode = $bindable(), hidden, onhide, onrestore, onselect, viewer = 'review-la-band', viewport=$bindable(null), ellipses=$bindable(true), styleMarks, clusterOnly, oncluster, compact = false, extra }: {
+    extra?: Snippet;
+    compact?: boolean;
+    viewport?: Bounds|null;
+    ellipses?: boolean;
+    oncluster?: () => void;
+    viewer?: string;
+    styleMarks?: (marks: Mark[]) => Mark[];
+    clusterOnly?: ReviewSpot[];
     rows: ReviewSpot[];
     selected: string | null;
     mode: ConcordiaMode;
@@ -20,23 +33,29 @@
     onselect: (s: ReviewSpot) => void;
   } = $props();
   const visibility = getContext<PlotVisibility | undefined>(PLOT_VISIBILITY);
-  let viewport = $state<Bounds | null>(null);
+  let decayBand = $state(false);
+  const bandOwner = $derived(viewerScope(viewer));
+  const storedBand = $derived(viewerRead(viewer));
+  $effect(() => { void bandOwner; const value = storedBand; untrack(() => decayBand = value === 'true'); });
+  const background = $derived(decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color:'#009E73'}] : []; } : undefined);
   let boxed = $state.raw(new Set<string>());
   let more = $state(false);
   let moreControls = $state<HTMLDivElement>();
-  let ellipses = $state(true);
   // Keep each diagram's reactive dependencies stable across mode switches.
   // A stale hidden diagram is recomputed only when it is shown again.
   const wetherillMarks = $derived(ratioMarks(rows, 'wetherill'));
   const twMarks = $derived(ratioMarks(rows, 'tw'));
-  const allMarks = $derived(mode === 'tw' ? twMarks : wetherillMarks);
+  const rawMarks = $derived(mode === 'tw' ? twMarks : wetherillMarks);
+  const allMarks = $derived(styleMarks ? styleMarks(rawMarks) : rawMarks);
   const shown = $derived(plotVisibility({ marks: allMarks, hidden: new Set([...hidden, ...(visibility?.hidden() ?? [])]) }).marks);
   const points = $derived(shown.map(m => m.point!));
-  const cluster = $derived(clusterBounds(points));
+  const clusterKeys = $derived(clusterOnly?.length ? new Set(clusterOnly.map(r=>r.key)) : null);
+  const cluster = $derived(compact ? mainClusterBounds(clusterKeys ? shown.filter(m=>clusterKeys.has(m.spot.key)) : shown, mode, decayBand) : clusterBounds(points));
+  let clusterFramed = $state(false);
   const outside = $derived(viewport ? points.filter(p => !contains(viewport!, p)).length : 0);
   const boxedKeys = $derived(shown.filter(m => boxed.has(m.spot.key)).map(m => m.spot.key));
   const marks = $derived(ellipses && !boxedKeys.length ? allMarks : allMarks.map(m => ({
-    spot: m.spot, point: m.point, ellipse: ellipses ? m.ellipse : undefined,
+    ink:m.ink,opacity:m.opacity,ellipseFillOpacity:m.ellipseFillOpacity,layer:m.layer,strokeWidth:m.strokeWidth,dash:m.dash,marker:m.marker,spot: m.spot, point: m.point, ellipse: ellipses ? m.ellipse : undefined,
     get polygon() { return ellipses ? m.polygon : undefined; }, boxed: boxed.has(m.spot.key),
   })));
   // The inverse U/Pb coordinate is unbounded as age approaches zero.
@@ -50,9 +69,17 @@
     const ages = visibleConcordiaAges(bounds.x, bounds.y, mode);
     if (!ages) return [];
     return [{ path: sampleCurve(t => concordia(t, mode), ages[0], ages[1], toScreen) },
-      ...concordiaLabels(bounds.x, bounds.y, mode).map(({ age, label }) => ({ path: [], point: concordia(age, mode), label }))];
+      ...concordiaLabels(bounds.x, bounds.y, mode, compact && clusterFramed && decayBand && viewport ? .5e6 : 0).map(({ age, label }) => ({ path: [], point: concordia(age, mode), label }))];
   }
 
+  function focusTims() {
+    const keys = new Set(clusterOnly?.map(r=>r.key));
+    const bounds = mainClusterBounds(shown.filter(m=>keys.has(m.spot.key)), mode, decayBand);
+    if (!bounds) return;
+    viewport = bounds;
+    clusterFramed = true;
+    oncluster?.();
+  }
   function setMode(next: ConcordiaMode) {
     if (next === mode) return;
     mode = next;
@@ -71,15 +98,12 @@
   }
 </script>
 <svelte:window onkeydown={escape} />
-{#snippet controls(secondaryNavigation: Snippet)}
-<div class="row controls">
-  <span>Diagram</span><SegmentedControl label="Concordia diagram" size="small" wrap options={[{value:'wetherill',label:'Wetherill'},{value:'tw',label:'Tera-W.',ariaLabel:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
-  <button class="btn plot-control more" aria-label="More plot controls" aria-expanded={more} aria-controls="plot-more-controls" onclick={() => more = !more}>More…</button>
-  <div id="plot-more-controls" bind:this={moreControls} class="secondary" class:expanded={more}>
-  {#if mode === 'tw'}
+{#snippet extraControls()}
+  {@render extra?.()}
+    {#if mode === 'tw'}
     <button class="btn plot-control" title="Fit the reference curve from 100 to 4540 Ma" onclick={() => viewport = earthView}>Earth-age view</button>
   {/if}
-  <button class="btn plot-control" disabled={!cluster} title="Fit the middle of the distribution, leaving extremes outside the view" onclick={() => viewport = cluster}>Fit cluster</button>
+  <button class="btn plot-control" disabled={!cluster} title={compact?"Fit all non-outlier fractions and their full 2σ ellipses":"Fit the middle of the distribution, leaving extremes outside the view"} onclick={() => {viewport = cluster; clusterFramed = true; if(clusterOnly?.length)oncluster?.();}}>Fit cluster</button>
   <button class="btn plot-control" aria-pressed={ellipses} title="Show or hide the 2σ uncertainty ellipses" onclick={() => ellipses = !ellipses}>2σ ellipses</button>
   <IconButton size="small" icon="hide" label="Hide selected" disabled={!selected || !shown.some(m => m.spot.key === selected)} onclick={() => selected && onhide([selected])} />
   {#if boxedKeys.length}
@@ -88,13 +112,31 @@
   {/if}
   {#if hidden.size}<button class="btn plot-control" onclick={onrestore}>Show hidden ({hidden.size})</button>{/if}
   <span class="faint small" aria-live="polite">{shown.length}/{allMarks.length} plotted{outside ? ` · ${outside} outside view` : ''}</span>
+
+  {#if compact && clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
+{/snippet}
+{#snippet compactToolbar()}
+  <SegmentedControl label="Concordia diagram" size="small" options={[{value:'wetherill',label:'W',ariaLabel:'Wetherill',title:'Wetherill'},{value:'tw',label:'T-W',ariaLabel:'Tera-Wasserburg',title:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
+  <label class="band-option" title="Concordia uncertainty (decay constants)"><input type="checkbox" aria-label="Concordia uncertainty (decay constants)" checked={decayBand} onchange={e => { decayBand=e.currentTarget.checked; void viewerSave(viewer,String(decayBand)); }} />Band</label>
+{/snippet}
+{#snippet controls(secondaryNavigation: Snippet)}
+<div class="row controls">
+  <span>Diagram</span><SegmentedControl label="Concordia diagram" size="small" wrap options={[{value:'wetherill',label:'Wetherill'},{value:'tw',label:'Tera-W.',ariaLabel:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
+  {#if clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
+  <button class="btn plot-control more" aria-label="More plot controls" aria-expanded={more} aria-controls="plot-more-controls" onclick={() => more = !more}>More…</button>
+  <div id="plot-more-controls" bind:this={moreControls} class="secondary" class:expanded={more}>
+  {@render extraControls()}
   <div class="secondary-navigation">{@render secondaryNavigation()}</div>
   </div>
 </div>
 {/snippet}
-<Plot {controls} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
+{#if !compact}<label class="band-option"><input type="checkbox" checked={decayBand} onchange={e => { decayBand = e.currentTarget.checked; void viewerSave(viewer, String(decayBand)); }} />Concordia uncertainty (decay constants)</label>{/if}
+<Plot {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? readableBasis() : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
+<div class="decay-basis" title={decayBand ? readableBasis() : ''} data-testid="decay-basis">{decayBand ? readableBasis() : ' '}</div>
 <style>
+  .band-option{font-size:11px;display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
+  .decay-basis{height:16px;flex:none;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);}
   .plot-control { border-radius: var(--radius-sm); font-size: 12px; padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }

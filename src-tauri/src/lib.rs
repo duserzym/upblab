@@ -107,6 +107,7 @@ pub fn run() {
             auth::auth_logout,
             auth::auth_handoff,
             auth::api_get,
+            auth::api_read_post,
             auth::api_write,
             read_cache::cache_status,
             read_cache::cache_clear,

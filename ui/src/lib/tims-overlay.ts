@@ -24,7 +24,12 @@ export function overlayBatch(base: BatchDetail, entries: readonly OutboxEntry[])
       const version = batch.spike_versions[path[5]]; Object.assign(version, body); version.is_current = version.status === 'current'; mark(`version:${version.id}`);
     } else if (path[3] === 'batches' && path[4] === batch.id) {
       if (path.length === 5) { Object.assign(batch, body); mark('batch'); }
-      else if (path[5] === 'steps' && path[6] === 'order') {
+      else if (path[5] === 'bulk' && body.target === 'fraction') {
+        const ids = body.fraction_ids as string[], fields = body.set as Record<string, unknown>;
+        for (const fraction of batch.fractions) if(ids.includes(fraction.id) && !['lost','dissolved_in_ca'].includes(fraction.status)) {
+          Object.assign(fraction,fields); Object.keys(fields).forEach(field=>changed.add(`fraction:${fraction.id}.${field}`));
+        }
+      } else if (path[5] === 'steps' && path[6] === 'order') {
         const ids = body.step_ids as string[];
         batch.steps.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).forEach((s, i) => s.ordinal = i + 1);
         changed.add('steps.order');

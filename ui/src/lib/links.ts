@@ -22,7 +22,7 @@
 //
 // Anything else is refused; the caller logs the refusal.
 
-export type TabId = 'home' | 'sessions' | 'review' | 'reduce' | 'people';
+export type TabId = 'home' | 'sessions' | 'review' | 'compile' | 'reduce' | 'people';
 export type ModuleTab = 'images' | 'sessions' | 'people';
 
 export const SCHEMES = ['upbdb', 'grainatlas', 'upbr'] as const;
@@ -35,6 +35,7 @@ export type Resolution =
   | { kind: 'studio'; tab: 'reduce'; object: 'session' | 'run'; id: string; url: string }
   | { kind: 'atlas'; project: string; spot?: string; url: string }
   | { kind: 'tims-batch'; id: string; url: string }
+  | { kind: 'compilation'; id: string; url: string }
   | { kind: 'review-run'; id: string; url: string }
   | { kind: 'auth'; code: string; url: string; state?: string }
   | { kind: 'auth-error'; error: string; url: string; state?: string }
@@ -115,6 +116,7 @@ export function resolve(input: string): Resolution {
         return { kind: 'tab', tab: 'sessions', route: `/app/method-codes/${code}`, url };
       }
       if (kind === 'tims' && id === 'batch' && parts.length === 3 && ID.test(sub)) return { kind: 'tims-batch', id: sub, url };
+      if (kind === 'compilation' && parts.length === 2) return {kind:'compilation',id,url};
       if (kind === 'run' && parts.length === 2) return { kind: 'review-run', id, url };
       const routes: Record<string, string> = {
         acquisition: 'acquisitions',

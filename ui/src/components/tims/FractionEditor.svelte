@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SampleWeight from './SampleWeight.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import { untrack, onDestroy } from 'svelte';
   import { tims, statusWords, parameterSummary, type BatchDetail, type FractionOut, type FractionStatus, type StepOut, type Parameters, type SourceOut, type SpikeInput, type SpikeAddition } from '../../lib/tims-api';
@@ -163,6 +164,7 @@
     value={sessionStep?.id ?? step?.id ?? ''} onchange={onstep}
     options={[{value:'',label:preparation ? 'Capsule record' : 'Sources'}, ...chemistrySteps.map(s => ({value:s.id,label:`${repeats.has(s.method_code) ? `${s.ordinal}. ` : ''}${s.method_name}${recordSteps.has(s.id) ? ' · recorded' : ''}`}))]} />
   {#if !step}
+    <SampleWeight fractions={[fraction]} {editable} />
     <section class="stack" aria-label="Capsule sources">
       {#if preparation && !sourceGroups.length}
         {#if isBlank}

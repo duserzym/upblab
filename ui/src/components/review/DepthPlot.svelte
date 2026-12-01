@@ -4,6 +4,7 @@
 </script>
 <script lang="ts">
   import Plot from './Plot.svelte';
+  import type { Bounds } from './plot-viewport';
   import { color } from './plot-data';
   import { review } from '../../lib/review.svelte';
   import { depthColumnLabel, groupDepthColumns, number, profileAxes, profileColumns } from '../../lib/review-data';
@@ -15,9 +16,7 @@
       channelsOpen = false; event.preventDefault(); channelButton?.focus();
     }
   }
-  let chosen = $state<string[] | null>(null);
-  let x = $state('signal_relative_time');
-  let search = $state('');
+  let {chosen=$bindable(null),x=$bindable('signal_relative_time'),search=$bindable(''),viewport=$bindable(null)}:{chosen?:string[]|null;x?:string;search?:string;viewport?:Bounds|null}=$props();
   const profile = $derived(review.depth);
   const columns = $derived(profile ? profileColumns(profile) : []);
   const axes = $derived(profile ? profileAxes(profile) : []);
@@ -113,7 +112,7 @@
             {/each}
           </div>
         {/if}
-        <Plot sharedHover={false} legend={false} {marks} {bands} hidden={hiddenColumns} selected={null} onselect={()=>{}} xLabel={axisLabel(xKey)} yLabel="Stored values" />
+        <Plot bind:viewport sharedHover={false} legend={false} {marks} {bands} hidden={hiddenColumns} selected={null} onselect={()=>{}} xLabel={axisLabel(xKey)} yLabel="Stored values" />
       </div>
     </div>
   </div>

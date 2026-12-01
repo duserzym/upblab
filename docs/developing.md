@@ -109,7 +109,7 @@ them in its header; picking a spot returns the inset to that spot.
 **Edit in grainatlas** opens standalone GrainAtlas on desktop, or its hosted
 build in a new tab on the web. Scope, split choice and each mineral’s board
 are remembered. Home links each reduced session and mount to Review.
-Tabs use Ctrl/Cmd 1–4: Home, Sessions, Review and Reduce.
+Tabs use Ctrl/Cmd 1–6: Home, Sessions, Review, Reduce, TIMS and Compile. Compile sits beside Review; existing shortcuts are retained.
 
 ## Quick start
 

@@ -2,6 +2,8 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { reduction, type ReductionFraction, type Revision, type RevisionKind, type Acquisition, type RunState, type Approval } from '../../lib/tims-reduction-api';
+  import { tims, type FractionOut } from '../../lib/tims-api';
+  import { sampleWeightLabel } from '../../lib/tims-sample-weight';
   import type { ListPage } from '../../lib/tims-api';
   import { changedCanonical, revisionDocuments, overviewRevisions, revisionState, personName } from '../../lib/tims-reduction-display';
   import { timsRights } from '../../lib/tims-rights.svelte';
@@ -12,6 +14,7 @@
   import ReductionDates from './ReductionDates.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   let { fraction, lab, onclose }: { fraction: string; lab: string; onclose: () => void } = $props();
+  let fractionRecord=$state.raw<FractionOut|null>(null);
   let overview = $state.raw<ReductionFraction | null>(null);
   let runs = $state.raw<Acquisition[]>([]), ratios = $state.raw<Revision[]>([]), dates = $state.raw<Revision[]>([]), approvals = $state.raw<Approval[]>([]);
   let runPage = $state.raw<ListPage<Acquisition> | null>(null), ratioPage = $state.raw<ListPage<Revision> | null>(null), datePage = $state.raw<ListPage<Revision> | null>(null), approvalPage = $state.raw<ListPage<Approval> | null>(null);
@@ -35,7 +38,7 @@
     return [...new Set([...left.keys(), ...right.keys()])].flatMap(document => changedCanonical(left.get(document) ?? '{}', right.get(document) ?? '{}').map(change => ({ ...change, document })));
   });
   const context = $derived(JSON.stringify([source, fraction]));
-  $effect(() => { void fraction; void source; untrack(() => { detailGeneration++; selected = compared = null; chosen = other = ''; runs = []; ratios = []; dates = []; approvals = []; runPage = ratioPage = datePage = approvalPage = null; overview = null; runId = runNote = linkTarget = notice = ''; busy = comparing = false; void load(); }); });
+  $effect(() => { void fraction; void source; untrack(() => { detailGeneration++; selected = compared = null; chosen = other = ''; runs = []; ratios = []; dates = []; approvals = []; runPage = ratioPage = datePage = approvalPage = null; overview = null; fractionRecord=null; runId = runNote = linkTarget = notice = ''; busy = comparing = false; void load(); }); });
   onDestroy(() => { generation++; detailGeneration++; });
   onMount(() => outbox.subscribe(entry => {
     if (entry.objectKey !== `reduction:${fraction}` && !runs.some(run => entry.objectKey === `acquisition:${run.id}`)) return;
@@ -46,6 +49,7 @@
     const gen = ++generation, owner = context; loading = true; error = '';
     const valid = () => gen === generation && owner === context;
     const results = await Promise.allSettled([
+      tims.fraction(fraction).then(row=>{if(valid())fractionRecord=row;}),
       reduction.overview({ fraction_ids: [fraction] }, revalidate).then(page => { if (valid()) overview = page.items[0] ?? null; }),
       reduction.acquisitions(fraction, revalidate).then(page => { if (valid()) { runs = page.items; runPage = page; } }),
       reduction.revisions('ratio', fraction, revalidate).then(page => { if (valid()) { ratios = page.items; ratioPage = page; } }),
@@ -88,6 +92,7 @@
   {#if notice}<p role="status">{notice}</p>{/if}
   {#each pending as entry (entry.id)}<div class="panel stack small"><p>{entry.stopped ? 'Needs reconciliation' : 'Saved here, not sent yet'} · {entry.lastError ?? entry.path}</p>{#if entry.stopped}<p>Refresh the server state, discard this saved request, then explicitly review and submit the change again. The old expected value will never be replaced automatically.</p><button class="btn" onclick={() => void action(async () => { await outbox.discard(entry.id); overview = null; await load(true); })}>Discard saved request and refresh</button>{/if}</div>{/each}
   {#if overview}<section class="stack" aria-label="Current and latest revisions"><h4>Ratios · {overview.ratio_revision_count} revisions</h4>{#each overviewRevisions(overview.current_ratio, overview.latest_ratio) as revision}<ReductionRevision {revision} />{:else}<StatusChip text="None" />{/each}<h4>Dates · {overview.date_revision_count} revisions</h4>{#each overviewRevisions(overview.current_date, overview.latest_date) as revision}<ReductionRevision {revision} /><ReductionDates date={revision} stale={revision.is_stale} ratios />{:else}<StatusChip text="None" />{/each}</section>{/if}
+  <p class="small">Sample weight: {sampleWeightLabel(fractionRecord)}</p>
   <h4>Runs and evidence files</h4>
   {#each runs as run (run.id)}<article class="panel stack small"><p><strong>{run.element} · {run.run_name}</strong> · {run.state} · {formatRunTime(run.acquired_at)} · {run.instrument}</p>{#if run.note}<p>{run.note}</p>{/if}
     {#each run.files as file (file.id)}<div class="file"><strong>{file.original_name}</strong> · {file.kind} · {file.size_bytes} bytes{file.kind === 'raw' ? ` · ${file.file_count} files` : ''}<code>SHA-256 {file.sha256}</code></div>{:else}<p class="muted">No files attached</p>{/each}

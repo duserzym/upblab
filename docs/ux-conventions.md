@@ -128,3 +128,21 @@ weighing fields, source controls and chemistry records. The bench's column
 sizes, scroll areas, puck geometry and outside labels are retained. Save and
 completion actions remain in their existing panels rather than moving to
 shell chrome. No data, calculations, navigation or server reads change.
+
+### Shared plot workspace (2026-11-30)
+
+`components/workspace/PlotWorkspace.svelte` arranges two or three plots above a
+fixed bottom results track, between collapsible rails. Each panel owns its
+scrolling, controls, tooltips and paint. Selection and band/basis changes do not
+change tracks; warnings and basis lines reserve space. Splitters accept pointer
+and keyboard arrows (Shift for 40 px), Home/double-click reset and ARIA range
+values. Maximize fills the workspace; Escape restores. Fresh compact layouts
+collapse both rails. Layout persistence uses guarded shell settings keyed by
+server, account and viewer. Reset layout retains source filters and zoom.
+
+The mature LA Review dock also lives in this folder and retains its docking,
+image tile, presets and rail behavior. Both docks reuse the existing Plot canvas,
+viewport, bounds, hit grid and point targets. Plot ResizeObserver uses actual
+panel dimensions; ticks use at least 11 px text, with numeric 1–2–5 steps and
+precision sufficient to distinguish narrow TIMS ranges. The curve uncertainty
+basis has a fixed slot, and data picking has priority over band hover.

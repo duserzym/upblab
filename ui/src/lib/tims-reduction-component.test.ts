@@ -21,3 +21,11 @@ it('renders friendly names, local timestamps and exact draft/earlier states with
   const earlier=render(ReductionRevision,{props:{revision:ratioRevision}}).body;
   expect(earlier).toContain('Earlier approved'); expect(earlier).toContain('Nov');
 });
+it('uses the same TIMS date formatter in Review and Compile tables while leaving LA cells alone',async()=>{
+  const ResultsTable=(await import('../components/workspace/ResultsTable.svelte')).default;
+  const {timsSpot}=await import('./tims-review');
+  const row=timsSpot(dateRevision);row.key=`tims_date_revision:${dateRevision.id}:${row.key}`;
+  const html=render(ResultsTable,{props:{rows:[row],selected:null,onselect:()=>{}}}).body;
+  expect(html).toContain('100.1235 ± 0.0123');
+  expect(html).not.toContain('– ± –');
+});

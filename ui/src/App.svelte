@@ -22,6 +22,7 @@
   import Sessions from './routes/Sessions.svelte';
   import Reduce from './routes/Reduce.svelte';
   import Tims from './routes/Tims.svelte';
+  import Compile from './routes/Compile.svelte';
   import Review from './routes/Review.svelte';
   import Settings from './routes/Settings.svelte';
   import FirstRun from './components/FirstRun.svelte';
@@ -39,10 +40,12 @@
   import { shell, type View } from './lib/shell.svelte';
   import { desktopModules, isDesktop, logWarn } from './lib/platform';
 
+  const shortcuts: View[] = ['home','sessions','review','reduce','tims','compile'];
   const fixedTabs: { id: View; label: string; hint: string }[] = [
     { id: 'home', label: 'Home', hint: 'Overview and links' },
     { id: 'sessions', label: 'Sessions', hint: 'UPbDB' },
     { id: 'review', label: 'Review', hint: 'Results with their images' },
+    { id: 'compile', label: 'Compile', hint: 'View datasets together' },
     { id: 'reduce', label: 'Reduce', hint: 'UPbRPy Studio' },
     { id: 'tims', label: 'TIMS', hint: 'Plucked grains and ID-TIMS chemistry' },
   ];
@@ -129,7 +132,7 @@
   // Home works without starting the local database processes.
   $effect(() => {
     if (isDesktop && settings.loaded && localService.initialised && !firstRun &&
-        settings.mode === 'local' && (shell.view === 'sessions' || shell.view === 'review' || shell.view === 'people')) {
+        settings.mode === 'local' && (shell.view === 'sessions' || shell.view === 'review' || shell.view === 'compile' || shell.view === 'people')) {
       void localService.ensureStarted().catch((err) =>
         logWarn(`[local-service] could not start: ${String(err)}`));
     }
@@ -189,7 +192,7 @@
     const n = Number(e.key);
     if (n >= 1 && n <= fixedTabs.length) {
       e.preventDefault();
-      shell.show(fixedTabs[n - 1].id);
+      shell.show(shortcuts[n - 1]);
     } else if (e.key === ',') {
       e.preventDefault();
       shell.show('settings');
@@ -223,12 +226,12 @@
     <span class="brand"><img class="mark" src="./brand-22.png" srcset="./brand-44.png 2x, ./brand-66.png 3x" alt="" width="22" height="22" />UPb Lab</span>
     {#if !firstRun}
     <div class="tabs" role="tablist" aria-label="Modules">
-      {#each tabs as t, i (t.id)}
+      {#each tabs as t (t.id)}
         <button
           role="tab"
           class="tab"
           aria-selected={shell.view === t.id}
-          title={i < fixedTabs.length ? `${t.hint} (Ctrl/⌘ ${i + 1})` : t.hint}
+          title={shortcuts.includes(t.id) ? `${t.hint} (Ctrl/⌘ ${shortcuts.indexOf(t.id) + 1})` : t.hint}
           onclick={() => shell.show(t.id)}>{t.label}</button
         >
       {/each}
@@ -273,6 +276,7 @@
           <AtlasViewer {active} {layoutKey} />
         {/snippet}
       </Review>
+      <Compile active={shell.view === 'compile'} />
       <Tims active={shell.view === 'tims'} />
       <Reduce active={shell.view === 'reduce'} />
       <Settings active={shell.view === 'settings'} />

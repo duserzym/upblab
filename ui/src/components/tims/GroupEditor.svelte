@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SampleWeight from './SampleWeight.svelte';
   import { tick, onDestroy } from 'svelte';
   import { type BatchDetail, type FractionOut, type Parameters, type SpikeInput } from '../../lib/tims-api';
   import { groupValue, multiBulkPayload, combinedPreview, groupSections, undoPayload, lost, type BulkInput, type BulkResult, type UndoEdit } from '../../lib/tims-group';
@@ -87,6 +88,7 @@
 <section class="stack group-editor" aria-label="Group editor">
   <div class="group-heading stack"><h3>Group editor</h3><p class="small">{fractions.length} assigned capsules · {active.length} remaining</p><p class="small muted">Only edited fields apply. Mixed fields stay unchanged.</p></div>
   <div class="group-content stack">
+    <SampleWeight {batch} fractions={active} editable={editable && !batch.completed_at} group />
     {#if batch.completed_at}<p class="small">Completed batch · read only. Reopen it before editing.</p>{/if}
     {#if weightFraction}
       <section class="panel stack" aria-label="Selected capsule weight entry">

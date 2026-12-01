@@ -641,9 +641,47 @@ then explicitly review and submit again. Expected values are never silently
 replaced. Sign-out and account/server changes use the existing cache/outbox
 isolation and remove the previous account’s visible reduction state.
 
-In Review, a plucked spot or grain with registered TIMS fractions shows a compact
-three-date TIMS table next to its preferred LA-ICP-MS date, near the top of the
-inspector. Fraction names, exact current/draft/earlier-approved states and stale
-markers remain visible. Opening fraction detail spans both date columns. Review
-makes one reduction overview request per visible page of up to 500 fractions;
-revision histories are fetched only when a fraction is opened.
+Review uses the audited **LA-ICP-MS | TIMS** method controls and the TIMS plot
+workspace: concordia, ranked stored dates, the shallow results table, capsule and
+chemistry rail, and tabbed fraction inspector. Its current and distinct latest
+date revisions show exact Current, Draft or Earlier approved states and independent
+Stale chips; ratio states remain visible too. **Review fraction** opens immutable
+history and approval controls inside that inspector. The LA inspector and plot
+layout remain unchanged, with no second TIMS summary added to Spot metadata.
+Review and Compile use the same reduction client as the batch Reduction view,
+including bounded 200-ID detail reads, partial replies and size-limit recovery.
+The same TIMS formatter applies to their stored TIMS table cells; LA formatting
+and all plotting geometry are retained.
+
+### Fraction sample weight (unreleased)
+
+The capsule's Sources/Capsule record shows **Sample weight (mg)** and **Estimated**.
+A missing weight stays empty and says Not recorded; no nominal mass is invented.
+Estimated defaults to true. Enter plain positive decimal text up to 1000 mg with
+at most six fractional digits, including 0.000001 mg. The API stores the exact
+decimal string; input is never rounded or passed through a JavaScript Number.
+For example, 0.010000 is sent unchanged. The server may normalize trailing zeros
+when returning the same exact decimal value. Zero, negative, nonfinite, exponent
+notation, excessive precision and out-of-range values are rejected.
+
+Changing Estimated only records whether the weight is estimated or measured; it
+does not scale or change the weight. Clearing an edited weight sends null. Select
+several capsules to edit sample weight in Group editor; only edited fields apply,
+and Clear selected sample weights explicitly clears mixed values. Lost fractions
+are skipped. Group changes queue one bulk request with the selected fractions'
+expected revisions; single changes queue a fraction PATCH. Both use the existing
+account/server outbox offline, with pending/conflict status and the existing
+Saved edits reconciliation controls. Pending weights overlay the local capsule
+record without replacing the cached server record. Delivered edits refresh the
+batch. Reduction detail and Review's fraction inspector show the weight and its
+estimated/measured provenance. filament pins Sample Weight (mg) when publishing;
+UPb Lab neither revises published evidence nor recalculates an output.
+
+The server now supplies latest/count summaries, exact live approval flags,
+friendly author/reviewer names, bounded bulk revision details and sample-weight
+fields. Unsupported older cached revision metadata asks for an online refresh.
+The remaining Review server limits are the ascending acquisition catalog (loaded
+runs cannot promise the globally newest analysis date), absent capsule-use blank
+history, and absent dedicated basis/operator metadata when no canonical field is
+stored. These remain explicit in the UI. Shared sign-in decisions for external
+apps are informational for this integration; no new authentication is added here.

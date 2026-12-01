@@ -37,3 +37,12 @@ it('preserves omitted record fields on PUT, upserts additions, and retains subse
   expect(result.spikes[0]).toMatchObject({ spike_version_id: 'synthetic-version', spike_weight_g: '0.000125' });
   expect(result.notes).toBe('second');
 });
+it('overlays queued bulk specimen weights exactly, skips lost fractions, and leaves cached data immutable',()=>{
+  const base=structuredClone(timsBatch); base.fractions[0].status='picked'; base.fractions[1].status='lost';
+  const queued={...entry(`/v1/tims/batches/${base.id}/bulk`,{target:'fraction',fraction_ids:base.fractions.map(f=>f.id),set:{sample_weight_mg:'0.010000',sample_weight_estimated:false},expected:{}}),method:'POST' as const};
+  const result=overlayBatch(base,[queued]);
+  expect(result.batch.fractions[0].sample_weight_mg).toBe('0.010000');
+  expect(result.batch.fractions[0].sample_weight_estimated).toBe(false);
+  expect(result.batch.fractions[1].sample_weight_mg).toBeUndefined();
+  expect(base.fractions[0].sample_weight_mg).toBeUndefined();
+});

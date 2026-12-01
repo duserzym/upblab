@@ -3,10 +3,12 @@
   import { capsulePucks, isLooseGrain, sourceNames, sourceSpotNames, type MountGeometry } from '../../lib/tims-geometry';
   import { capsulePreparations, readCapsulePreparation } from '../../lib/tims-capsule-intake';
   import { batchReadiness } from '../../lib/tims-readiness';
-  import { puckBoardLayout, puckLabel, type Box } from '../../lib/tims-puck-layout';
+  import { puckBoardLayout, miniaturePuckBoard, puckLabel, type Box } from '../../lib/tims-puck-layout';
   import GrainImage from './GrainImage.svelte';
 
-  let { batch, geometry, geometryError, selected, selection = [], onselect, ongesture, compact = false }: {
+  let { batch, geometry, geometryError, selected, selection = [], onselect, ongesture, compact = false, statusColour = false, miniature = false }: {
+    miniature?: boolean;
+    statusColour?: boolean;
     batch: BatchDetail; geometry: Record<string, MountGeometry>; geometryError: string;
     selection?: number[]; ongesture?: (position: number, gesture: 'one' | 'toggle' | 'range') => void; compact?: boolean; selected: number | null; onselect: (position: number) => void;
   } = $props();
@@ -31,7 +33,7 @@
   // never on selection, guidance content or geometry loading state. Keep 1 px
   // clear because clientWidth/clientHeight round fractional CSS measurements.
   let width = $state(284), height = $state(280), viewportWidth = $state(1280);
-  const layout = $derived(puckBoardLayout({ pucks: pucks.length, perPuck: batch.capsule_set.positions_per_puck,
+  const layout = $derived(miniature ? miniaturePuckBoard({pucks:pucks.length,perPuck:batch.capsule_set.positions_per_puck,width:Math.max(0,width-1),height:Math.max(0,height-1)}) : puckBoardLayout({ pucks: pucks.length, perPuck: batch.capsule_set.positions_per_puck,
     width: Math.max(0, width - 1), height: Math.max(0, height - 1), columns: viewportWidth < 1280 ? 1 : 2 }));
   // Measure the rendered font, including fallback glyphs, rather than guessing
   // by character count. Both copies reserve their space, so text and image
@@ -56,7 +58,7 @@
 </script>
 
 <svelte:window bind:innerWidth={viewportWidth} />
-<div class="puck-set" class:compact bind:clientWidth={width} bind:clientHeight={height}>
+<div class="puck-set" class:compact class:miniature bind:clientWidth={width} bind:clientHeight={height}>
   <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--label-font:${puckLabel.nameFont}px;--mark-font:${puckLabel.markFont}px;--loose-font:${puckLabel.looseFont}px`}>
   {#each pucks as puck, index (puck[0])}
     <section class="puck" aria-label={`Puck ${index + 1}`} style={boxStyle({ ...layout.offsets[index], width: layout.puck.width, height: layout.puck.height })}>
@@ -79,7 +81,7 @@
           <button class="capsule" class:filled={!!fraction} type="button" data-testid="tims-capsule"
             use:looseLabelFit={`${layout.puck.wellSize}:${looseLabel}`}
             aria-label={`${label} ${fraction?.name ?? 'empty'}${looseDetail ? ' · ' + looseDetail : ''}${preparation ? ' · ' + capsulePreparations[preparation] : ''}${spotNames ? ' · ' + spotNames : ''}`} aria-pressed={selection.length ? selection.includes(position) : selected === position}
-            title={detail} style={boxStyle(slotLayout.well)} onclick={e => ongesture ? ongesture(position, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one') : onselect(position)}
+            title={detail} style={`${boxStyle(slotLayout.well)};--capsule-ink:${statusColour ? fraction?.status === 'measured' ? 'var(--ok)' : ['lost','dissolved_in_ca'].includes(fraction?.status??'') ? 'var(--warning)' : 'var(--accent)' : 'var(--accent)'}`} onclick={e => ongesture ? ongesture(position, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one') : onselect(position)}
             onkeydown={e => {
               if (!ongesture) return;
               if (e.key === ' ') { e.preventDefault(); ongesture(position, 'toggle'); }
@@ -110,6 +112,10 @@
 </div>
 
 <style>
+  .miniature .capsule-label{grid-template-rows:13px;}
+  .miniature .readiness-mark,.miniature .loose-label,.miniature .caption span{display:none;}
+  .miniature h4{font-size:11px;line-height:14px;}
+  .miniature .fraction-mark{font-size:8px;}
   .puck-set { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; }
   .puck-canvas { position: relative; }
   .puck, .positions, .caption { position: absolute; }
@@ -143,7 +149,7 @@
     background: var(--glass-edge); border: 1px solid var(--hairline);
     box-shadow: inset 0 3px 5px var(--glass-edge), 0 1px 0 var(--glass-border);
   }
-  .filled .well { background: var(--plot-bg); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent-soft), 0 2px 4px var(--glass-edge); }
+  .filled .well { background: var(--plot-bg); border-color: var(--capsule-ink,var(--accent)); box-shadow: inset 0 0 0 2px var(--accent-soft), 0 2px 4px var(--glass-edge); }
   .capsule:hover .well, .capsule[aria-pressed=true] .well { background: var(--accent-soft); border-color: var(--accent); }
   .capsule[aria-pressed=true] .well { outline: 2px solid var(--accent); outline-offset: 2px; }
   .capsule[aria-pressed=true] strong { color: var(--accent); }

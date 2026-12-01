@@ -38,6 +38,7 @@ export interface SettingsData {
   lastTab: string;
   homeSections: HomeSections;
   homePins: HomePins;
+  viewerWorkspaces: Record<string, string>;
   reviewScope: string;
   reviewSplit: boolean;
   reviewPlucked: boolean;
@@ -71,6 +72,7 @@ export const DEFAULTS: SettingsData = {
   lastTab: 'home',
   homeSections: {},
   homePins: {},
+  viewerWorkspaces: {},
   reviewScope: '',
   reviewSplit: false,
   reviewPlucked: false,
@@ -181,6 +183,7 @@ export class Settings {
   homeSections = $state<HomeSections>({});
   homePins = $state<HomePins>({});
 
+  viewerWorkspaces = $state<Record<string, string>>({});
   reviewScope = $state(DEFAULTS.reviewScope);
   reviewSplit = $state(DEFAULTS.reviewSplit);
   reviewPlucked = $state(DEFAULTS.reviewPlucked);
@@ -250,6 +253,7 @@ export class Settings {
       this.lastTab = data.lastTab === 'images' ? 'home' : data.lastTab;
       this.homeSections = readHomeSections(data.homeSections, typeof window === 'undefined' ? undefined : window.innerHeight);
       this.homePins = readHomePins(data.homePins);
+      this.viewerWorkspaces = data.viewerWorkspaces && typeof data.viewerWorkspaces === 'object' && !Array.isArray(data.viewerWorkspaces) ? Object.fromEntries(Object.entries(data.viewerWorkspaces).filter(([, v]) => typeof v === 'string')) : {};
       this.reviewScope = typeof data.reviewScope === 'string' ? data.reviewScope : '';
       this.reviewSplit = data.reviewSplit === true;
       this.reviewPlucked = data.reviewPlucked === true;
@@ -296,6 +300,7 @@ export class Settings {
       lastTab: this.lastTab,
       homeSections: $state.snapshot(this.homeSections),
       homePins: $state.snapshot(this.homePins),
+      viewerWorkspaces: $state.snapshot(this.viewerWorkspaces),
       reviewScope: this.reviewScope,
       reviewSplit: this.reviewSplit,
       reviewPlucked: this.reviewPlucked,

@@ -11,11 +11,12 @@ export interface PuckLayout {
 // for fallback fonts. The third line never changes geometry when it appears.
 export const puckLabel = { width: 44, height: 37, nameFont: 11, markFont: 10, looseFont: 11 } as const;
 export const puckWellLimits = { min: 28, max: 60 } as const;
-const labelWidth = puckLabel.width, labelHeight = puckLabel.height, clearance = 2, captionHeight = 18;
-const centreLabelWidth = labelWidth - 2;
+const clearance = 2;
 
 /** Display geometry only. All boxes use the puck footprint's top-left as origin. */
-export function puckLayout(perPuck: number, wellSize: number): PuckLayout {
+export function puckLayout(perPuck: number, wellSize: number, miniature = false): PuckLayout {
+  const labelWidth = miniature ? 22 : puckLabel.width, labelHeight = miniature ? 13 : puckLabel.height;
+  const centreLabelWidth = labelWidth - 2, captionHeight = miniature ? 14 : 18;
   const s = wellSize;
   const ring = perPuck <= 6;
   const radius = perPuck === 1 ? 0 : perPuck === 6
@@ -56,7 +57,7 @@ export function puckLayout(perPuck: number, wellSize: number): PuckLayout {
   const boxes = [disc, ...slots.flatMap(slot => [slot.well, slot.label])];
   const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y));
   const right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
-  const width = Math.max(right - left, 116);
+  const width = Math.max(right - left, miniature ? 0 : 116);
   const dx = -left + (width - (right - left)) / 2, dy = -top;
   const translate = (box: Box): Box => ({ ...box, x: box.x + dx, y: box.y + dy });
   return { width, height: bottom - top + clearance + captionHeight, wellSize: s, ringRadius: radius,
@@ -86,4 +87,21 @@ export function puckBoardLayout({ pucks, perPuck, width, height, columns = 2 }: 
       y: row * (puck.height + gap) };
   });
   return { puck, offsets, width: Math.max(width, contentWidth), height: Math.max(height, contentHeight), fits: fits(puck) };
+}
+
+/** Review thumbnail: the same discs, bores, wells and external labels, with
+ * preparation marks omitted. Size follows the rail, rather than the window. */
+export function miniaturePuckBoard({pucks,perPuck,width,height}:{pucks:number;perPuck:number;width:number;height:number}) {
+  const cols=Math.min(2,pucks||1),rows=Math.ceil(pucks/cols),gap=4;
+  const fits=(p:PuckLayout)=>cols*p.width+(cols-1)*gap<=width&&rows*p.height+(rows-1)*gap<=height;
+  let lo=4,hi=22;
+  for(let i=0;i<20;i++){const mid=(lo+hi)/2;if(fits(puckLayout(perPuck,mid,true)))lo=mid;else hi=mid;}
+  const puck=puckLayout(perPuck,lo,true),boardWidth=cols*puck.width+(cols-1)*gap,boardHeight=rows*puck.height+(rows-1)*gap;
+  const offsets=Array.from({length:pucks},(_,i)=>{
+    // Three pucks form a triangle: one centred above two, as on the bench.
+    const row=pucks===3?(i===0?0:1):Math.floor(i/cols),column=pucks===3?Math.max(0,i-1):i%cols;
+    const count=pucks===3?(row===0?1:2):Math.min(cols,pucks-row*cols);
+    return {x:(width-(count*puck.width+(count-1)*gap))/2+column*(puck.width+gap),y:(height-boardHeight)/2+row*(puck.height+gap)};
+  });
+  return {puck,offsets,width:Math.max(width,boardWidth),height:Math.max(height,boardHeight),fits:fits(puck)};
 }

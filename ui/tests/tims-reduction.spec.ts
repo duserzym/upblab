@@ -2,16 +2,17 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { installFakeTauri, type FakeOptions } from './fake-tauri';
 import { fixtures, batch } from './fixtures/tims';
 import { timsFraction, timsGrainFraction } from './fixtures/review';
-import { openReview, calls } from './review-helpers';
+import { calls } from './review-helpers';
 import { fractionId, otherFractionId, reductionFixtures, reductionRows, unapprovedRatio, draftRatio, draftDate, dateRevision, ratioRevision } from './fixtures/tims-reduction';
 
 // playwright.config.ts reads UPBLAB_E2E_PORT; no fixed or bound port in this spec.
 // Match home.spec.ts: optional screenshot settings without Node globals in the UI config.
 const screenshotEnv=(globalThis as unknown as {process:{env:Record<string,string|undefined>}}).process.env;
-const fractions = [{ ...timsFraction, id: fractionId }, { ...timsGrainFraction, id: otherFractionId }];
+const fractions = [{ ...timsFraction, id: fractionId, sample_weight_mg:'0.010000',sample_weight_estimated:true }, { ...timsGrainFraction, id: otherFractionId }];
 const reductionBatch = { ...batch, fractions, capsule_map: { ...batch.capsule_map, '1': fractionId, '2': otherFractionId } };
 const api = {
   ...reductionFixtures,
+  [`/v1/fractions/${fractionId}`]:fractions[0],
   [`/v1/tims/batches/${batch.id}`]: reductionBatch,
   '/v1/fractions?limit=500&mount=mount-demo': fractions,
   '/v1/fractions?limit=500&sample=sample-a': fractions,
@@ -61,6 +62,7 @@ test('Fraction detail compares immutable documents and queues hash-pinned approv
   await start(page,{apiReplies:{[`POST /v1/tims/reduction/fractions/${fractionId}/current`]:{status:409,body:{code:'current_conflict',detail:'Current ratio changed; review the latest pointer.',current_id:draftRatio.id,parent_id:null}}}});
   await page.getByTestId('reduction-row').first().getByRole('button',{name:'Open fraction z1',exact:true}).click();
   const detail=page.getByTestId('reduction-detail');
+  await expect(detail.getByText('Sample weight: 0.010000 mg · estimated')).toBeVisible();
   await expect(detail.getByText('invented-run.xls',{exact:false})).toBeVisible();
   await expect(detail.getByText(`SHA-256 ${'a'.repeat(64)}`)).toBeVisible();
   await detail.getByLabel('Inspect revision',{exact:true}).selectOption(unapprovedRatio.id);
@@ -107,31 +109,6 @@ test('Overview follows an opaque cursor only on Load more',async({page})=>{
   await page.getByRole('button',{name:'Load more fractions',exact:true}).click();
   await expect(page.getByTestId('reduction-row')).toHaveCount(3);
   expect(await overviewCalls(page)).toHaveLength(2);
-});
-test('Review batches plucked spot/grain TIMS dates beside stored LA dates, shows absent/draft and stale states, opens detail',async({page},info)=>{
-  await page.setViewportSize({width:1280,height:800});
-  await openReview(page,{fixtures:api});
-  await page.locator('[data-spot-key="acq-1"]').click();
-  const review=page.getByTestId('review-tims-reduction');
-  await expect(review.getByText('100.1235 ± 0.0123').first()).toBeVisible();
-  await expect(review.getByText('Stale',{exact:true}).first()).toBeVisible();
-  await expect(review.getByTestId('review-fraction-dates').nth(1).getByText('None',{exact:true}).first()).toBeVisible();
-  await expect(review.getByText('Draft',{exact:true}).first()).toBeVisible();
-  await expect(review.getByText('Jordan Example',{exact:true}).first()).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Preferred date',exact:true})).toBeVisible();
-  expect(await overviewCalls(page)).toHaveLength(1);
-  const comparison=page.getByTestId('la-tims-date-comparison');
-  const laBox=await comparison.getByRole('region',{name:'LA-ICP-MS date',exact:true}).boundingBox(), timsBox=await review.boundingBox();
-  expect(laBox).toBeTruthy(); expect(timsBox).toBeTruthy();
-  expect(timsBox!.x).toBeGreaterThanOrEqual(laBox!.x+laBox!.width);
-  expect(Math.abs(timsBox!.y-laBox!.y)).toBeLessThan(3);
-  await capture(page,info,'review-date-comparison');
-  await review.getByRole('button',{name:'Review fraction z1',exact:true}).click();
-  await expect(page.getByTestId('reduction-detail')).toBeVisible();
-  const detailBox=await page.getByTestId('reduction-detail').boundingBox(), comparisonBox=await comparison.boundingBox();
-  expect(detailBox!.width).toBeGreaterThan(comparisonBox!.width*0.9);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await capture(page,info,'review-tims-la');
 });
 test('Cached Reduction remains readable offline and pending requests are labelled separately from current',async({page})=>{
   await start(page,{cached:{asOf:'2026-11-29T12:00:00Z',reason:'unreachable'}});

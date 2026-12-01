@@ -17,12 +17,20 @@
   import type { Point } from '../../lib/concordia';
   import { color, isotopeLabel, type Mark, type Guide, type Band } from './plot-data';
   import { PLOT_VISIBILITY, plotVisibility, type PlotVisibility, type DrawnCounts, type DrawnSummary } from './plot-visibility';
+  import { niceTicks, tickText } from './plot-ticks';
+  import { observePlotSize } from './plot-size';
   import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { marks, guidesForBounds, emptyBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], legend = true, sharedHover = true, viewport = $bindable(null), onbox, ontoggle, controls }: {
+  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], legend = true, sharedHover = true, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
     controls?: Snippet<[Snippet]>;
+    compact?: boolean;
+    toolbar?: Snippet;
+    overflow?: Snippet;
     marks: Mark[];
     guidesForBounds?: (bounds: Bounds, toScreen: (p: Point) => Point) => Guide[];
+    backgroundForBounds?: (bounds: Bounds) => Band[];
+    bandTitle?: string;
     emptyBounds?: Bounds;
+    fitBounds?: Bounds;
     bands?: Band[];
     hidden?: ReadonlySet<string>;
     selected: string | null;
@@ -42,6 +50,8 @@
   const hiddenKeys = $derived(new Set([...hidden, ...(visibility?.hidden() ?? [])]));
   const data = $derived(plotVisibility({ marks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
   const visibleKeys = $derived(new Set(data.marks.map(m => m.spot.key)));
+  const navigationId = $props.id();
+  let navigationAnchor = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
   let menuAnchor = $state<HTMLElement>();
   let menuSpot = $state<ReviewSpot | null>(null);
@@ -108,6 +118,7 @@
   let gesturing = $state(false);
   let paintHover = () => {};
   $effect(() => { void review.hoveredKey; void hovered; paintHover(); });
+  let bandHovered = $state(false);
   let hovered = $state<ReviewSpot | null>(null);
   let tooltip = $state({ x: 0, y: 0 });
   $effect(() => { void selected; hovered = null; });
@@ -115,6 +126,7 @@
     setHover(target.spot, target.x, target.y);
   }
   function clearPointHover() {
+    bandHovered = false;
     if (hovered) hovered = null;
     if (sharedHover && review.hoveredKey !== null) review.hoveredKey = null;
   }
@@ -172,17 +184,12 @@
   $effect(() => {
     if (!visible() || !host)
       return;
-    let timer: ReturnType<typeof setTimeout>;
-    const ro = new ResizeObserver(([e]) => {
-      clearTimeout(timer);
-      // Resize the existing canvas without writing the bindable viewport.
-      timer = setTimeout(() => { width = Math.max(1, Math.floor(e.contentRect.width)); height = Math.max(1, Math.floor(e.contentRect.height)); }, 100);
-    });
-    ro.observe(host);
-    return () => { clearTimeout(timer); ro.disconnect(); };
+    // No debounce: newly exposed space must receive drags after maximize.
+    // Resize the existing canvas without writing the bindable viewport.
+    return observePlotSize(host, (w, h) => { width = w; height = h; });
   });
   const valid = (p: Point | null | undefined): p is Point => !!p && p.every(Number.isFinite) && (!logX || p[0] > 0) && (!logY || p[1] > 0);
-  const fullBounds = $derived(markBounds(data.marks, data.bands, logX, logY, emptyBounds));
+  const fullBounds = $derived(fitBounds ?? markBounds(data.marks, data.bands, logX, logY, emptyBounds, compact));
   const bounds = $derived(viewport ?? fullBounds);
   function zoom(factor: number, anchor: Point = [0.5, 0.5]) {
     viewport = zoomBounds(bounds, factor, anchor, zoomAxis);
@@ -194,6 +201,7 @@
     void settings.effectiveTheme;
     const css = getComputedStyle(document.documentElement);
     const axis = css.getPropertyValue('--plot-axis').trim(), grid = css.getPropertyValue('--plot-grid').trim();
+    const contrastInk=(ink:string)=>ink==='#000000'?axis:ink;
     const pixel = (u: uPlot, p: Point): Point => [u.valToPos(p[0], 'x', true), u.valToPos(p[1], 'y', true)];
     const path = (u: uPlot, points: (Point | null)[], close = false) => {
       const ctx = u.ctx;
@@ -232,7 +240,7 @@
     let projectionCache: { marks: Mark[]; bounds: Bounds; left: number; top: number; width: number; height: number; dpr: number; projected: ProjectedMark[] } | undefined;
     const drawHighlight = (u: uPlot, ctx: CanvasRenderingContext2D, mark: Mark) => {
       const dpr = u.ctx.canvas.width / u.width;
-      ctx.globalAlpha = 1; ctx.strokeStyle = color(mark.spot.sampleName); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 2.5 * dpr;
+      ctx.globalAlpha = 1; ctx.strokeStyle = contrastInk(mark.ink ?? color(mark.spot.sampleName)); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 2.5 * dpr;
       let rings = 0;
       if (mark.path) {
         const p = new Path2D(); let pen = false;
@@ -291,7 +299,7 @@
       ctx.beginPath();
       ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
       ctx.clip();
-      for (const b of data.bands) {
+      for (const b of [...(backgroundForBounds?.(bounds) ?? []), ...data.bands]) {
         // Keep null gaps: never bridge a missing stored sweep value.
         let upper: Point[] = [], lower: Point[] = [];
         let painted = false;
@@ -328,7 +336,7 @@
         if (guide.path.some(valid)) count(series, 'paths');
         if (guide.point && valid(guide.point)) {
           const [x, y] = pixel(u, guide.point);
-          ctx.font = `${10 * dpr}px system-ui`;
+          ctx.font = `${11 * dpr}px system-ui`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
           const label = guide.label ?? '';
@@ -352,13 +360,13 @@
           }
         }
       }
-      const pens = new Map<string, { stroke: Path2D; fill: Path2D; color: string; alpha: number; width: number }>();
+      const pens = new Map<string, { stroke: Path2D; fill: Path2D; ellipseFill: Path2D; ellipseAlpha: number; color: string; alpha: number; width: number; dash: number[] }>();
       // Selection changes only pens/dimming, so reuse pixel geometry and the hit grid.
       if (!projectionCache || projectionCache.marks !== data.marks || projectionCache.bounds !== bounds ||
           projectionCache.left !== u.bbox.left || projectionCache.top !== u.bbox.top || projectionCache.width !== u.bbox.width || projectionCache.height !== u.bbox.height || projectionCache.dpr !== dpr) {
         const hits: HitPoint<ReviewSpot>[] = [];
         hoveredMarks = new Map();
-        const projected: ProjectedMark[] = data.marks.map(mark => {
+        const projected: ProjectedMark[] = [...data.marks].sort((a,b)=>(a.layer??0)-(b.layer??0)).map(mark => {
           const exact = mark.ellipse && !logX && !logY ? mapEllipse(mark.ellipse, p => pixel(u, p)) : undefined;
           const polygon = exact ? undefined : mark.polygon;
           hoveredMarks.set(mark.spot.key, mark);
@@ -371,25 +379,25 @@
             const q = centre ?? pixel(u, p);
             hits.push({ point: [(q[0] - u.bbox.left) / dpr, (q[1] - u.bbox.top) / dpr], value: mark.spot, ellipse: hitEllipse, polygon: hitPolygon });
           }
-          return { mark, exact, polygon, centre, key: mark.spot.key, ink: color(mark.spot.sampleName), series: mark.seriesKey ?? mark.spot.sampleName };
+          return { mark, exact, polygon, centre, key: mark.spot.key, ink: contrastInk(mark.ink ?? color(mark.spot.sampleName)), series: mark.seriesKey ?? mark.spot.sampleName };
         });
         cachedHit = hitGrid(hits, u.bbox.width / dpr, u.bbox.height / dpr);
         projectionCache = { marks: data.marks, bounds, ...u.bbox, dpr, projected };
       }
       const projected = projectionCache.projected, selectedKey = selected;
       const emphasis = projected.some(p => p.key === selectedKey || p.mark.boxed);
-      // Two passes preserve selected/boxed priority without sorting or one stroke per ellipse.
+      // Two passes preserve selected/boxed priority; geometry is sorted by layer once per projection.
       for (const activePass of [false, true]) {
         pens.clear();
         for (const { mark, exact, polygon, key, ink, series, centre } of projected) {
           const active = key === selectedKey || !!mark.boxed;
           if (active !== activePass) continue;
-          const alpha = emphasis && !active ? 0.45 : 1, lineWidth = (active ? 2.5 : 1.2) * dpr;
-          const penKey = `${ink}/${alpha}/${lineWidth}`;
+          const alpha = (emphasis && !active ? 0.45 : 1) * (mark.opacity ?? 1), lineWidth = (active ? 2.5 : mark.strokeWidth ?? 1.2) * dpr;
+          const penKey = `${ink}/${alpha}/${lineWidth}/${mark.ellipseFillOpacity??0}/${mark.layer??0}/${mark.dash?.join(",")??""}`;
           let pen = pens.get(penKey);
-          if (!pen) { pen = { stroke: new Path2D(), fill: new Path2D(), color: ink, alpha, width: lineWidth }; pens.set(penKey, pen); }
+          if (!pen) { pen = { stroke: new Path2D(), fill: new Path2D(), ellipseFill: new Path2D(), ellipseAlpha: mark.ellipseFillOpacity??0, color: ink, alpha, width: lineWidth, dash:mark.dash ?? [] }; pens.set(penKey, pen); }
           // Paths and bands keep their existing rendering and null-gap behaviour.
-          ctx.globalAlpha = alpha; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = lineWidth;
+          ctx.globalAlpha = alpha; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = lineWidth; ctx.setLineDash(mark.dash ?? []);
           if (mark.path) {
             if (mark.path.some(valid)) count(series, 'paths');
             path(u, mark.path); ctx.stroke();
@@ -397,17 +405,23 @@
               const [x, y] = pixel(u, p); ctx.beginPath(); ctx.arc(x, y, 4 * dpr, 0, 2 * Math.PI); ctx.stroke(); count(series, 'rings');
             }
           }
-          if (exact) { traceEllipse(pen.stroke, exact); count(series, 'ellipses'); }
-          else if (polygon) { polygonPath(pen.stroke, u, polygon); if (polygon.some(valid)) count(series, 'ellipses'); }
+          if (exact) { traceEllipse(pen.stroke, exact); if(pen.ellipseAlpha)traceEllipse(pen.ellipseFill,exact); count(series, 'ellipses'); }
+          else if (polygon) { polygonPath(pen.stroke, u, polygon); if(pen.ellipseAlpha)polygonPath(pen.ellipseFill,u,polygon); if (polygon.some(valid)) count(series, 'ellipses'); }
           if (centre) {
             count(series, 'points');
             const [x, y] = centre;
-            pen.fill.moveTo(x + 3 * dpr, y); pen.fill.arc(x, y, 3 * dpr, 0, 2 * Math.PI);
+            const r=3*dpr;
+            if(mark.marker==='square') pen.fill.rect(x-r,y-r,2*r,2*r);
+            else if(mark.marker==='triangle') {pen.fill.moveTo(x,y-r*1.3);pen.fill.lineTo(x+r,y+r);pen.fill.lineTo(x-r,y+r);pen.fill.closePath();}
+            else if(mark.marker==='diamond') {pen.fill.moveTo(x,y-r*1.4);pen.fill.lineTo(x+r,y);pen.fill.lineTo(x,y+r*1.4);pen.fill.lineTo(x-r,y);pen.fill.closePath();}
+            else if(mark.marker==='cross') {pen.stroke.moveTo(x-r,y);pen.stroke.lineTo(x+r,y);pen.stroke.moveTo(x,y-r);pen.stroke.lineTo(x,y+r);}
+            else {pen.fill.moveTo(x+r,y);pen.fill.arc(x,y,r,0,2*Math.PI);}
           }
         }
         for (const pen of pens.values()) {
           ctx.globalAlpha = pen.alpha; ctx.strokeStyle = pen.color; ctx.fillStyle = pen.color; ctx.lineWidth = pen.width;
-          ctx.stroke(pen.stroke); ctx.fill(pen.fill);
+          if(pen.ellipseAlpha){ctx.globalAlpha=pen.alpha*pen.ellipseAlpha;ctx.fill(pen.ellipseFill);ctx.globalAlpha=pen.alpha;}
+          ctx.setLineDash(pen.dash.map(v=>v*dpr)); ctx.stroke(pen.stroke); ctx.setLineDash([]); ctx.fill(pen.fill);
         }
         if (activePass) for (const { mark, key, ink, series, centre } of projected) if ((key === selectedKey || mark.boxed) && centre) {
           const [x, y] = centre;
@@ -446,9 +460,9 @@
     // Log axes: label and grid only whole decades (uPlot's default draws every minor line).
     const decades = (_u: uPlot, splits: number[]) => splits.map(v => v != null && v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : null);
     const plotHost = host;
-    const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
-      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: 20, size: 42, stroke: axis, grid: { stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
-        { label: isotopeLabel(untrack(() => yLabel)), labelSize: 18, size: 64, stroke: axis, grid: { stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 0.001) ? v.toExponential(1) : Number(v.toPrecision(4)).toString()) }],
+    const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, 0] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
+      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
+        { label: isotopeLabel(untrack(() => yLabel)), labelSize: 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
     };
     const plot = untrack(() => new uPlot(opts, [[], []], plotHost));
@@ -500,7 +514,13 @@
         }
       } else if (e && !gesturing) {
         const [x, y] = local(e), { left, top } = dimensions();
-        setHover(cachedHit(x, y), x + left, y + top);
+        const picked = cachedHit(x, y);
+        setHover(picked, x + left, y + top);
+        const vx = plot.posToVal(x, 'x'), vy = plot.posToVal(y, 'y');
+        bandHovered = !picked && !!bandTitle && (backgroundForBounds?.(bounds) ?? []).some(b => b.upper.some((p, i) => {
+          const q = b.lower[i];
+          return p && q && Math.abs(plot.valToPos(p[0], 'x') - x) < 3 && vy >= q[1] && vy <= p[1] && Number.isFinite(vx);
+        }));
       }
       if (ending) finishDrag(ending);
       if (wheelFactor !== 1) {
@@ -509,7 +529,14 @@
         settle();
       }
     });
+    const reset = (e: MouseEvent) => { if(onbox){e.preventDefault();viewport=null;box=null;clearPointHover();} };
+    const touches = new Map<number,Point>();
+    let pinch: {distance:number;bounds:Bounds;anchor:Point} | null = null;
     const down = (e: PointerEvent) => {
+      if(onbox&&e.pointerType==='touch'){
+        touches.set(e.pointerId,[e.clientX,e.clientY]);
+        if(touches.size===2){measure();const [a,b]=[...touches.values()];pinch={distance:Math.hypot(a[0]-b[0],a[1]-b[1]),bounds,anchor:[((a[0]+b[0])/2-rect!.left)/rect!.width,1-((a[1]+b[1])/2-rect!.top)/rect!.height]};drag=null;beginGesture();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);return;}
+      }
       if (!onbox || e.button !== 0 || drag) return;
       if (e.target !== plot.over && !(e.target instanceof HTMLElement && e.target.classList.contains('point-target'))) return;
       input.cancel(); latest = undefined; wheelFactor = 1; measure();
@@ -533,6 +560,7 @@
       openMenu(spot, anchor);
     };
     const move = (e: PointerEvent) => {
+      if(touches.has(e.pointerId)){touches.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&touches.size===2){const [a,b]=[...touches.values()],distance=Math.hypot(a[0]-b[0],a[1]-b[1]);if(distance>0)viewport=zoomBounds(pinch.bounds,pinch.distance/distance,pinch.anchor);e.preventDefault();return;}}
       if (ending) return;
       if (!rect) measure();
       if (drag?.id === e.pointerId) {
@@ -543,6 +571,7 @@
       input.schedule();
     };
     const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId);if(pinch){pinch=null;drag=null;settle();return;}
       if (drag?.id !== e.pointerId) return;
       latest = ending = e;
       input.schedule();
@@ -569,7 +598,7 @@
       if (gesturing) settle();
     }
     const leave = () => { if (!drag) { latest = undefined; if (wheelFactor === 1) input.cancel(); clearPointHover(); rect = undefined; } };
-    const cancel = () => { input.cancel(); latest = undefined; wheelFactor = 1; ending = undefined; drag = null; box = null; clearPointHover(); if (gesturing) settle(); };
+    const cancel = () => { input.cancel(); latest = undefined; wheelFactor = 1; ending = undefined; drag = null; box = null; touches.clear();pinch=null; clearPointHover(); if (gesturing) settle(); };
     const lostCapture = () => { if (!ending) cancel(); };
     const wheel = (e: WheelEvent) => {
       if (!onbox || !e.deltaY) return;
@@ -589,6 +618,7 @@
     window.addEventListener('blur', cancel);
     document.addEventListener('mouseleave', clearPointHover);
     plot.over.addEventListener('click', click);
+    surface.addEventListener('dblclick', reset);
     surface.addEventListener('contextmenu', contextmenu);
     surface.addEventListener('pointerdown', down);
     surface.addEventListener('pointermove', move);
@@ -605,6 +635,7 @@
       document.removeEventListener('mouseleave', clearPointHover);
       plot.over.removeEventListener('click', click);
       surface.removeEventListener('pointerdown', down);
+      surface.removeEventListener('dblclick', reset);
       surface.removeEventListener('contextmenu', contextmenu);
       surface.removeEventListener('pointermove', move);
       surface.removeEventListener('pointerup', up);
@@ -626,6 +657,9 @@
     const plot = instance, { x, y } = bounds, w = width, h = height;
     void data;
     void guidesForBounds;
+    void backgroundForBounds;
+    void bandTitle;
+    void fitBounds;
     void selected;
     const labelX = isotopeLabel(xLabel), labelY = isotopeLabel(yLabel);
     if (!plot) return;
@@ -636,6 +670,8 @@
         if (plot.scales.x.min !== x[0] || plot.scales.x.max !== x[1]) plot.setScale('x', { min: x[0], max: x[1] });
         if (plot.scales.y.min !== y[0] || plot.scales.y.max !== y[1]) plot.setScale('y', { min: y[0], max: y[1] });
       });
+      plot.redraw();
+      if (chart) chart.dataset.decayBand = String(!!backgroundForBounds?.(bounds).length);
       if (lastTargets.data !== data || lastTargets.bounds !== bounds || lastTargets.w !== w || lastTargets.h !== h) {
         refreshTargets();
         lastTargets = { data, bounds, w, h };
@@ -650,11 +686,29 @@
     </select>
   </label>
 {/snippet}
-{@render controls?.(secondaryNavigation)}
-<div class="chart" class:navigable={!!onbox} class:panning={tool === 'pan'} bind:this={chart} data-testid="review-plot" data-viewport={JSON.stringify(bounds)} data-drawn={'{}'} data-point-count={pointTargets.length} data-hovered-key={sharedHover ? review.hoveredKey ?? '' : ''}>
+{#if compact}
+  <div class="plot-toolbar">
+    {@render toolbar?.()}
+    <div class="compact-navigation" role="group" aria-label="Concordia navigation">
+      <IconButton size="small" icon="zoom-in" label="Zoom in" onclick={() => zoom(0.67)} />
+      <IconButton size="small" icon="zoom-out" label="Zoom out" onclick={() => zoom(1.5)} />
+      <IconButton size="small" icon="fit" label="Fit all" onclick={() => viewport = null} />
+      <IconButton size="small" icon="box-zoom" label="Box zoom" aria-pressed={tool === 'zoom'} onclick={() => tool = tool === 'zoom' ? 'pan' : 'zoom'} />
+      <IconButton size="small" icon="more" label="More plot controls" popovertarget={navigationId} bind:element={navigationAnchor} />
+    </div>
+  </div>
+  <div id={navigationId} popover="auto" class="panel stack plot-overflow" use:containedPopover={{anchor:()=>navigationAnchor,w:270,h:310}}>
+    <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
+    {@render secondaryNavigation()}
+    {@render overflow?.()}
+  </div>
+{:else}
+  {@render controls?.(secondaryNavigation)}
+{/if}
+<div class="chart" class:compact data-tool={tool} class:navigable={!!onbox} class:panning={tool === 'pan'} bind:this={chart} data-testid="review-plot" data-viewport={JSON.stringify(bounds)} data-drawn={'{}'} data-point-count={pointTargets.length} data-hovered-key={sharedHover ? review.hoveredKey ?? '' : ''}>
   <div class="point-targets" style:visibility={gesturing ? 'hidden' : 'visible'}>
   {#each pointTargets as t (t.spot.key)}
-    <button class="point-target" aria-haspopup="menu" aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={()=>onselect(t.spot)} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
+    <button class="point-target" aria-haspopup="menu" aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
@@ -663,6 +717,7 @@
     <div class="selection-box" style:left="{Math.min(box.start[0], box.end[0])}px" style:top="{Math.min(box.start[1], box.end[1])}px"
       style:width="{Math.abs(box.start[0] - box.end[0])}px" style:height="{Math.abs(box.start[1] - box.end[1])}px"></div>
   {/if}
+  {#if bandHovered}<div class="tooltip band-tooltip small" role="tooltip">{bandTitle}</div>{/if}
   {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" style:left="{tooltip.x}px" style:top="{tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
 </div>
 <div popover="manual" role="menu" tabindex="-1" aria-label="Spot actions" class="panel stack spot-menu" bind:this={menu} use:containedPopover={{ anchor: () => menuAnchor, w: 220, h: ontoggle ? 190 : 150 }} onkeydown={menuKey}>
@@ -670,7 +725,7 @@
   <button class="btn" role="menuitem" disabled={!menuSpot?.sessionId && !menuSpot?.runId} title={menuSpot?.sessionId || menuSpot?.runId ? 'Open in Studio (S)' : 'Not measured yet'} onclick={() => act('studio')}>Open in Studio <kbd>S</kbd></button>
   {#if ontoggle}<button class="btn" role="menuitem" onclick={() => act('hide')}>Hide spot</button>{/if}
 </div>
-{#if onbox}
+{#if onbox && !compact}
   <div class="navigation row wrap" role="group" aria-label="Concordia navigation">
     <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
     <div class="navigation-secondary">{@render secondaryNavigation()}</div>
@@ -686,6 +741,11 @@
 {/each}</div>{/if}
 {#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
 <style>
+  .plot-toolbar{display:flex;align-items:center;gap:3px;height:28px;flex:none;min-width:0;white-space:nowrap;}
+  .compact-navigation{display:flex;align-items:center;margin-left:auto;flex:none;gap:0;}
+  .plot-overflow{padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);font-size:11px;gap:6px;}
+  .plot-overflow:not(:popover-open){display:none;}
+  .chart.compact{min-height:90px;}
   .spot-menu {background:var(--plot-bg);color:var(--text);gap:4px;padding:6px;border:1px solid var(--hairline);}
   .spot-menu:not(:popover-open) {display:none;} .spot-menu .btn {white-space:normal;justify-content:space-between;text-align:left;font-size:0.78rem;}
   .chart { position:relative; flex:1; min-height:150px;min-width:0;border-radius:var(--radius-sm); background:var(--plot-bg); overflow:hidden; }
@@ -707,5 +767,6 @@
   .legend .chip { gap:5px; padding:2px 6px; font-size:0.72rem; }
   .legend .dimmed {opacity:0.45;}
   i { width:10px;height:10px;flex:none;border-radius:50%; }
+  .band-tooltip{left:8px;bottom:8px;max-width:calc(100% - 16px)!important;max-height:calc(100% - 16px);overflow:hidden;}
   .tooltip { position:absolute;pointer-events:none;background:var(--plot-bg);border:1px solid var(--hairline);padding:5px;max-width:190px;overflow-wrap:anywhere; }
 </style>

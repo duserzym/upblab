@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { moduleAssets } from './module-assets.mjs';
 
 const devPort = env.UPBLAB_DEV_PORT ?? '';
 
@@ -15,7 +16,7 @@ export default defineConfig(({ command }) => ({
     __DEV_SHELL_PORT__: JSON.stringify(command === 'serve' && /^\d+$/.test(devPort) &&
       Number(devPort) >= 1 && Number(devPort) <= 65535 ? devPort : ''),
   },
-  plugins: [svelte()],
+  plugins: [moduleAssets(), svelte()],
   clearScreen: false,
   build: { outDir: 'dist', emptyOutDir: true, sourcemap: true, target: ['es2022', 'safari16'] },
   server: { port: 1420, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },

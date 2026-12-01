@@ -280,3 +280,11 @@ it('combines three sections into one write and response, with no per-capsule rea
   expect(identity.get).not.toHaveBeenCalled();
   console.info(`TIMS 60-capsule group / 3 sections: before 3 writes in ${beforeMs.toFixed(2)} ms; after 1 write in ${(performance.now() - after).toFixed(2)} ms; 0 follow-up reads (mock network).`);
 });
+it('queues exact single and bounded group sample-weight edits without an online-only form',async()=>{
+  await tims.patchFraction('f',{sample_weight_mg:'0.010000',sample_weight_estimated:true});
+  const body={target:'fraction' as const,fraction_ids:['f','g'],set:{sample_weight_mg:'0.000001',sample_weight_estimated:false},expected:{f:null,g:null}};
+  await tims.queueBulk('b',body);
+  expect(outbox.enqueue).toHaveBeenNthCalledWith(1,{objectKey:'fraction:f',path:'/v1/fractions/f',method:'PATCH',body:{sample_weight_mg:'0.010000',sample_weight_estimated:true}});
+  expect(outbox.enqueue).toHaveBeenNthCalledWith(2,{objectKey:'batch:b',path:'/v1/tims/batches/b/bulk',method:'POST',body});
+  expect(identity.write).not.toHaveBeenCalled();
+});
