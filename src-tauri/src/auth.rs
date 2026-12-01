@@ -370,6 +370,17 @@ pub(crate) fn valid_api_path(path: &str) -> bool {
         && !path.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
+fn canonical_upload_id(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, c)| {
+            if [8, 13, 18, 23].contains(&i) {
+                c == b'-'
+            } else {
+                c.is_ascii_hexdigit() && !c.is_ascii_uppercase()
+            }
+        })
+}
+
 impl Identity {
     pub fn with_vault(vault: Box<dyn Vault>) -> Self {
         let http = reqwest::Client::builder()
@@ -753,6 +764,42 @@ impl Identity {
         Ok(reply)
     }
 
+    /// Bounded immutable evidence bytes. Tokens remain in the host vault.
+    pub async fn upload_chunk(
+        &self,
+        target: &Target,
+        upload: &str,
+        bytes: Vec<u8>,
+        range: Option<String>,
+        on_behalf: bool,
+    ) -> Result<ApiReply, String> {
+        if !canonical_upload_id(upload) || bytes.len() > 8 * 1024 * 1024 {
+            return Err("Invalid upload id or oversized chunk".into());
+        }
+        if range
+            .as_ref()
+            .is_some_and(|r| r.len() > 100 || !r.starts_with("bytes ") || r.contains(['\r', '\n']))
+        {
+            return Err("Invalid content range".into());
+        }
+        let path = format!("/v1/tims/reduction/uploads/{upload}/bytes");
+        let token = self.vault.get(&target.key)?.ok_or("not signed in")?;
+        let mut req = self
+            .http
+            .put(target.endpoint(&path)?)
+            .bearer_auth(token)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/octet-stream")
+            .body(bytes);
+        if on_behalf {
+            req = req.header("X-UPbDB-Oversight", "on-behalf");
+        }
+        if let Some(value) = range {
+            req = req.header("Content-Range", value);
+        }
+        self.send_json(target, req).await
+    }
+
     fn write_request(
         &self,
         target: &Target,
@@ -1085,6 +1132,22 @@ pub async fn api_write(
         .await
 }
 
+#[tauri::command]
+pub async fn api_upload_chunk(
+    identity: State<'_, Identity>,
+    oversight: State<'_, crate::bridge::OversightState>,
+    target: Target,
+    upload: String,
+    bytes: Vec<u8>,
+    range: Option<String>,
+    on_behalf: bool,
+) -> Result<ApiReply, String> {
+    oversight.writable()?;
+    identity
+        .upload_chunk(&target, &upload, bytes, range, on_behalf)
+        .await
+}
+
 /// The bearer token for a module webview (`@lab/bridge` `token()`), or None
 /// when signed out or when the page is not one the token is meant for.
 pub async fn token_for<R: Runtime>(identity: &Identity, webview: &Webview<R>) -> Option<String> {
@@ -1125,6 +1188,36 @@ pub(crate) mod tests {
         ] {
             assert!(reader.read_post(&server, path, body).await.unwrap_err().contains("Refused"));
         }
+    }
+
+    #[tokio::test]
+    async fn evidence_upload_rejects_invalid_transport_before_network() {
+        let reader = identity();
+        let target = target("http://localhost:8000");
+        for bad in ["../outside", "00000000-0000-0000-0000-00000000000A"] {
+            assert!(reader
+                .upload_chunk(&target, bad, vec![], None, false)
+                .await
+                .unwrap_err()
+                .contains("Invalid upload"));
+        }
+        let valid = "00000000-0000-0000-0000-000000000001";
+        assert!(reader
+            .upload_chunk(&target, valid, vec![0; 8 * 1024 * 1024 + 1], None, false)
+            .await
+            .unwrap_err()
+            .contains("oversized"));
+        assert!(reader
+            .upload_chunk(
+                &target,
+                valid,
+                vec![],
+                Some("bytes 0-1/2\r\nextra: bad".into()),
+                false
+            )
+            .await
+            .unwrap_err()
+            .contains("Invalid content range"));
     }
 
     /// A one-route-per-request fake UPbDB: answers `n` requests from `routes`.

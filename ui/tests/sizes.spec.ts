@@ -250,7 +250,7 @@ for (const [width, height] of [...SIZES, MIN]) {
     await expect(page.getByTestId('reduce-sessions').getByRole('button', { name: 'Open in Studio', exact: true })).toBeVisible();
     expect(await problems(page, 'Reduce session list')).toEqual([]);
     await page.getByTestId('reduce-sessions').getByRole('button', { name: 'Open in Studio', exact: true }).click();
-    await expect(page.locator('.view:visible').getByRole('status')).toContainText('Studio is not installed');
+    await expect(page.locator('.view:visible').getByRole('status', { name: 'Studio guidance', exact: true })).toContainText('Studio is not installed');
     expect(await problems(page, 'Reduce installation guidance')).toEqual([]);
   });
 }

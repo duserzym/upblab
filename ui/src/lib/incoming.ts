@@ -36,6 +36,7 @@ interface BridgeNotifyPayload {
 interface DropPayload {
   paths: string[];
   over: string;
+  position?: [number,number];
 }
 /** src-tauri/src/files.rs `TakenPayload`. */
 interface TakenPayload {
@@ -181,6 +182,7 @@ export async function listenForLinks(): Promise<void> {
     await listen<BridgeNotifyPayload>(EVENTS.notify, (e) => onModuleEvent(e.payload.event, e.payload.source));
     await listen<DropPayload>(FILE_EVENTS.drop, (e) => {
       opener.dragging = false;
+      if(e.payload.over === 'shell' && e.payload.position && shell.view === 'home') { const [x,y]=e.payload.position; const target=document.elementFromPoint(x,y); if(target?.closest('[data-native-upload=tims]')) { window.dispatchEvent(new CustomEvent('tims-upload-paths',{detail:e.payload.paths})); return; } const uploadTarget=target?.closest('[data-home-upload]')?.getAttribute('data-home-upload');if(uploadTarget==='images'||uploadTarget==='sessions'){window.dispatchEvent(new CustomEvent('home-upload-paths',{detail:{which:uploadTarget,paths:e.payload.paths}}));return;} }
       void opener.openPaths(e.payload.paths, e.payload.over === 'shell' ? 'drop' : `drop on ${e.payload.over}`);
     });
     await listen<boolean>(FILE_EVENTS.drag, (e) => (opener.dragging = e.payload));

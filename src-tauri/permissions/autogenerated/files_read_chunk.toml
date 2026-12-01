@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-files-read-chunk"
+description = "Enables the files_read_chunk command without any pre-configured scope."
+commands.allow = ["files_read_chunk"]
+
+[[permission]]
+identifier = "deny-files-read-chunk"
+description = "Denies the files_read_chunk command without any pre-configured scope."
+commands.deny = ["files_read_chunk"]

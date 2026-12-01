@@ -10,7 +10,9 @@ export const layoutFixtures: Record<string, unknown> = {
     preferred_run: i % 5 === 0 ? null : { ...runs[0], session_id: session.id },
     run_count: i % 5 === 0 ? 0 : 2, spot_kinds: { sample: session.acquisition_count },
   })),
-  '/v1/accounts': [], '/v1/groups': [], '/v1/labs': [],
+  '/v1/accounts': [], '/v1/groups': [],
+  '/v1/labs': [{ id:'layout-lab', name:'Invented layout lab', my_role:'member' }],
+  '/v1/labs?limit=200': [{ id:'layout-lab', name:'Invented layout lab', my_role:'member' }],
   '/v1/samples': Array.from({ length: 40 }, (_, i) => ({ id: `sample-${i}`, name: `Sample ${i}`, material: 'zircon', owner_name: 'Demo analyst' })),
   '/v1/projects': Array.from({ length: 40 }, (_, i) => ({ id: `project-${i}`, code: `DEMO-${i}`, title: `Invented project ${i}`, owner_name: 'Demo analyst' })),
 };

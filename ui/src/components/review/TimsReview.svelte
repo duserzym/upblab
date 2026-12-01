@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shell } from '../../lib/shell.svelte';
   import { untrack, setContext, onMount, type Snippet } from 'svelte';
   import ReductionDetail from '../tims/ReductionDetail.svelte';
   import ReductionRevision from '../tims/ReductionRevision.svelte';
@@ -56,7 +57,7 @@
   const version=$derived(spike?batch?.spike_versions[spike.spike_version_id]:undefined);
   const capsules=$derived(Object.fromEntries((batch?.fractions??[]).map(f=>[f.id,f.capsule_label??String(f.capsule_number??'')])));
   const mean=$derived.by(()=>{const result=resultObject(revision?.canonical_results);const m=resultObject(result.mean??result.weighted_mean);const value=finiteCell(m.value??m.date68_ma);return value===null?null:{value,two_sigma:finiteCell(m.two_sigma??m.date68_2s_ma)};});
-  $effect(()=>{void source;if(active&&identity.signedIn)untrack(()=>{summaries=[];legacy=false;cursor=null;search='';acquisitions=[];overview=[];details={};run='';selected=null;batch=null;void loadRuns();});return ()=>{runGeneration++;clearTimeout(searchTimer);replies.invalidate();records.invalidate();};});
+  $effect(()=>{void source;void shell.timsReviewRequest;if(active&&identity.signedIn)untrack(()=>{summaries=[];legacy=false;cursor=null;search='';acquisitions=[];overview=[];details={};run='';selected=null;batch=null;void loadRuns();});return ()=>{runGeneration++;clearTimeout(searchTimer);replies.invalidate();records.invalidate();};});
   async function loadRuns(more=false){
     const generation=++runGeneration,owner=source,query=search;busy=true;error='';
     const current=()=>generation===runGeneration&&owner===source&&query===search;
@@ -66,6 +67,7 @@
       legacy=result.kind==='legacy';cursor=result.page.next;unavailable=false;
       if(result.kind==='summary')summaries=more?[...summaries,...result.page.items]:result.page.items;
       else acquisitions=more?[...acquisitions,...result.page.items]:result.page.items;
+      if(shell.timsReviewRun){const requested=shell.timsReviewRun;summaries=[requested,...summaries.filter(s=>s.id!==requested.id)];run=requested.id;shell.timsReviewRun=null;}
       if(!runs.length){replies.invalidate();run='';overview=[];details={};selected=null;batch=null;}
       else if(!runs.some(r=>r.id===run))run=runs[0].id;
       else if(!more||result.kind==='legacy')await loadFractions();

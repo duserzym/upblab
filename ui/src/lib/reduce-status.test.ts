@@ -20,3 +20,5 @@ it('uses preferred completion or latest completed even after a failed run', () =
 it('keeps failed attempts in progress until there is a completed submission', () => {
   expect(reduceStatus(row(run('failed'))).label).toBe('in progress');
 });
+
+it('accepts the server complete status alongside completed',()=>{expect(reduceStatus(row(run('complete'))).label).toBe('submitted');});

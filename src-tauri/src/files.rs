@@ -170,15 +170,28 @@ fn file_name(path: &Path) -> String {
 /// skipped. Returns the roots, the entries sorted by root and path, the
 /// paths that could not be read, and whether the listing was cut short.
 fn walk(paths: &[PathBuf]) -> (Vec<Root>, Vec<Entry>, Vec<String>, bool) {
+    walk_mode(paths, false)
+}
+
+fn walk_mode(paths: &[PathBuf], evidence: bool) -> (Vec<Root>, Vec<Entry>, Vec<String>, bool) {
     let mut roots = Vec::new();
     let mut entries = Vec::new();
     let mut missing = Vec::new();
     let mut truncated = false;
     for path in paths {
-        let Ok(meta) = std::fs::metadata(path) else {
+        let metadata = if evidence {
+            std::fs::symlink_metadata(path)
+        } else {
+            std::fs::metadata(path)
+        };
+        let Ok(meta) = metadata else {
             missing.push(path.to_string_lossy().into_owned());
             continue;
         };
+        if evidence && meta.file_type().is_symlink() {
+            missing.push(path.to_string_lossy().into_owned());
+            continue;
+        }
         let root = roots.len();
         roots.push(Root { path: path.to_string_lossy().into_owned(), name: file_name(path), dir: meta.is_dir() });
         if meta.is_file() {
@@ -195,16 +208,40 @@ fn walk(paths: &[PathBuf]) -> (Vec<Root>, Vec<Entry>, Vec<String>, bool) {
                 missing.push(dir.to_string_lossy().into_owned());
                 continue;
             };
-            for item in read.flatten() {
+            for item in read {
+                let item = match item {
+                    Ok(item) => item,
+                    Err(_) => {
+                        if evidence {
+                            missing.push(dir.to_string_lossy().into_owned());
+                        }
+                        continue;
+                    }
+                };
                 let name = item.file_name().to_string_lossy().into_owned();
-                if hidden(&name) {
+                if !evidence && hidden(&name) {
                     continue;
                 }
-                let Ok(meta) = std::fs::symlink_metadata(item.path()) else { continue };
-                let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+                let Ok(meta) = std::fs::symlink_metadata(item.path()) else {
+                    if evidence {
+                        missing.push(item.path().to_string_lossy().into_owned());
+                    }
+                    continue;
+                };
+                if evidence && meta.file_type().is_symlink() {
+                    missing.push(item.path().to_string_lossy().into_owned());
+                    continue;
+                }
+                let rel = if prefix.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{prefix}/{name}")
+                };
                 if meta.is_dir() {
-                    if depth + 1 <= MAX_DEPTH {
+                    if depth < if evidence { 32 } else { MAX_DEPTH } {
                         stack.push((item.path(), rel, depth + 1));
+                    } else if evidence {
+                        truncated = true;
                     }
                 } else if meta.is_file() {
                     if entries.len() >= MAX_ENTRIES {
@@ -280,6 +317,7 @@ struct DropPayload {
     paths: Vec<String>,
     /// The module whose area received the drop, or `shell`.
     over: String,
+    position: [f64; 2],
 }
 
 /// Every webview keeps Tauri's drag-and-drop handler, so a drop anywhere in
@@ -296,12 +334,29 @@ pub fn on_webview_event<R: Runtime>(webview: &Webview<R>, event: &WebviewEvent) 
         DragDropEvent::Leave => {
             let _ = app.emit_to(shell, EVENT_DRAG, false);
         }
-        DragDropEvent::Drop { paths, .. } => {
+        DragDropEvent::Drop {
+            paths, position, ..
+        } => {
             let _ = app.emit_to(shell.clone(), EVENT_DRAG, false);
             let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
             log::info!("dropped on {}: {:?}", module_name(webview.label()), paths);
-            let over = if webview.label() == SHELL_WEBVIEW { "shell".into() } else { module_name(webview.label()).to_string() };
-            let _ = app.emit_to(shell, EVENT_DROP, DropPayload { paths, over });
+            let over = if webview.label() == SHELL_WEBVIEW {
+                "shell".into()
+            } else {
+                module_name(webview.label()).to_string()
+            };
+            let _ = app.emit_to(
+                shell,
+                EVENT_DROP,
+                DropPayload {
+                    paths,
+                    over,
+                    position: {
+                        let scale = webview.window().scale_factor().unwrap_or(1.0);
+                        [position.x / scale, position.y / scale]
+                    },
+                },
+            );
         }
         _ => {}
     }
@@ -349,21 +404,86 @@ pub(crate) fn module_label(module: &str) -> Result<&'static str, String> {
 
 /// Shell: list what was dropped or opened.
 #[tauri::command]
-pub async fn files_scan(state: State<'_, Files>, paths: Vec<String>) -> Result<ScanOut, String> {
+pub async fn files_scan(
+    state: State<'_, Files>,
+    paths: Vec<String>,
+    evidence: Option<bool>,
+) -> Result<ScanOut, String> {
     if paths.is_empty() || paths.len() > 1000 {
         return Err("nothing to open".into());
     }
     let bufs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-    let (roots, entries, missing, truncated) = tauri::async_runtime::spawn_blocking(move || walk(&bufs))
-        .await
-        .map_err(|e| e.to_string())?;
+    let (roots, entries, missing, truncated) = tauri::async_runtime::spawn_blocking(move || {
+        if evidence.unwrap_or(false) {
+            walk_mode(&bufs, true)
+        } else {
+            walk(&bufs)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     let id = state.next_id("s");
     let listed = entries.iter().map(|e| Listed { root: e.root, rel: e.rel.clone(), size: e.size }).collect();
     let mut scans = state.scans.lock().map_err(|e| e.to_string())?;
     scans.push(Scan { id: id.clone(), entries });
     let excess = scans.len().saturating_sub(KEEP_SCANS);
     scans.drain(..excess);
-    Ok(ScanOut { scan: id, roots, entries: listed, truncated, missing })
+    Ok(ScanOut {
+        scan: id,
+        roots,
+        entries: listed,
+        truncated,
+        missing,
+    })
+}
+
+/// Shell-only bounded reads from an already scanned selection; no arbitrary paths.
+#[tauri::command]
+pub async fn files_read_chunk(
+    state: State<'_, Files>,
+    scan: String,
+    index: usize,
+    start: u64,
+    length: usize,
+) -> Result<tauri::ipc::Response, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    if length > 1024 * 1024 {
+        return Err("Read chunk exceeds 1 MiB".into());
+    }
+    let (path, size, modified) = {
+        let scans = state.scans.lock().map_err(|e| e.to_string())?;
+        let entry = scans
+            .iter()
+            .find(|s| s.id == scan)
+            .and_then(|s| s.entries.get(index))
+            .ok_or("Selection expired; choose the original files again")?;
+        (entry.abs.clone(), entry.size, entry.modified)
+    };
+    let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        if std::fs::symlink_metadata(&path)
+            .map_err(|e| e.to_string())?
+            .file_type()
+            .is_symlink()
+        {
+            return Err(
+                "The selected path became a symbolic link; choose the original again".into(),
+            );
+        }
+        let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let meta = file.metadata().map_err(|e| e.to_string())?;
+        let stamp = modified_ms(&meta);
+        if meta.len() != size || stamp != modified || start > size {
+            return Err("The selected file changed; choose it again".into());
+        }
+        file.seek(SeekFrom::Start(start))
+            .map_err(|e| e.to_string())?;
+        let mut bytes = vec![0; length.min((size - start) as usize)];
+        file.read_exact(&mut bytes).map_err(|e| e.to_string())?;
+        Ok(bytes)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Shell: offer files of a scan to a module tab, replacing any earlier offer.
@@ -577,6 +697,32 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn evidence_scan_keeps_hidden_leaves_and_deep_paths_without_following_links() {
+        let dir = tmp("evidence-scan");
+        fs::write(dir.join(".raw"), b"synthetic hidden evidence").unwrap();
+        let mut deep = dir.clone();
+        for _ in 0..7 {
+            deep.push("level");
+        }
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("run.raw"), b"synthetic").unwrap();
+        let (_, ordinary, _, _) = walk(&[dir.clone()]);
+        assert!(ordinary.is_empty());
+        let (_, evidence, missing, truncated) = walk_mode(&[dir.clone()], true);
+        assert_eq!(evidence.len(), 2);
+        assert!(missing.is_empty());
+        assert!(!truncated);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(deep.join("run.raw"), dir.join("link.raw")).unwrap();
+            let (_, evidence, missing, _) = walk_mode(&[dir.clone()], true);
+            assert_eq!(evidence.len(), 2);
+            assert_eq!(missing.len(), 1);
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

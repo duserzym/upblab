@@ -17,9 +17,12 @@ import { identity } from './identity.svelte';
 import type { ApiReply } from './platform';
 import { apiReplyMessage, revalidationError } from './server-error';
 
+export interface CardContext { samples:{count:number;items:{id:string;name:string;project:string|null;locality:string;latitude:string|null;longitude:string|null}[]}; references?:{count:number;items:{role:string;name:string}[]}|null }
 export interface SessionOut {
+  reduction_context?: CardContext | null;
   id: string;
   session_key: string;
+  project_code?: string | null;
   owner?: string | null;
   owner_name?: string | null;
   material: string;

@@ -14,7 +14,7 @@
   }
 </script>
 {#if outdated && (!from || outdated.from === from)}
-  <div class="panel stack small" role="status" use:revealPrompt>
+  <div class="panel stack small" role="status" aria-label="Studio guidance" use:revealPrompt>
     <p>{outdated.message}</p>
     <div class="row wrap">
       <button class="btn" onclick={() => void openExternal('https://github.com/duserzym/UPbRPy/releases/latest')}>Get the update</button>
@@ -22,7 +22,7 @@
     </div>
   </div>
 {:else if request && (!from || request.from === from) && ['missing', 'failed', 'web'].includes(request.state)}
-  <div class="panel stack small" role="status">
+  <div class="panel stack small" role="status" aria-label="Studio guidance">
     {#if request.state === 'missing'}
       <strong>UPbRPy Studio is not installed on this computer</strong>
       <p>Install UPbRPy Studio.app into /Applications on macOS. On Windows, use the installer (%LOCALAPPDATA%\Programs\UPbRPy Studio). You can also set its path or a development checkout in Studio settings, then try again.</p>

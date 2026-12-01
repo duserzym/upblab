@@ -334,6 +334,11 @@ export function installFakeTauri(opts: FakeOptions) {
           opts.cacheStatus = { entries: 0, bytes: 0, newest: null, oldest: null };
           return null;
         case 'cache_prefetch': return { fetched: opts.offline ? 0 : (args!.paths as string[]).length, unchanged: 0, failed: opts.offline ? 1 : 0 };
+        case 'api_upload_chunk': {
+          const path=`/v1/tims/reduction/uploads/${args!.upload}/bytes`;
+          writes.push({method:'PUT',path,body:{bytes:args!.bytes,range:args!.range}});
+          return apiReplies[`PUT ${path}`] ?? {status:500,body:{detail:'No mocked upload bytes response'}};
+        }
         case 'api_read_post':
         case 'api_write':
         case 'api_get': {
@@ -347,7 +352,8 @@ export function installFakeTauri(opts: FakeOptions) {
           const reply = apiReplies[requestKey] ?? apiReplies[path];
           await apiGates.get(requestKey)?.wait;
           if (reply) return { offlineCopy: opts.offlineCopy, ...reply };
-          const key = Object.prototype.hasOwnProperty.call(fixtures, path) ? path : path.replace('?limit=500', '');
+          const normalized = path.startsWith('/v1/sessions?') && path.includes('with_context=true') ? '/v1/sessions' : path.replace('?limit=500', '');
+          const key = Object.prototype.hasOwnProperty.call(fixtures, path) ? path : normalized;
           if (Object.prototype.hasOwnProperty.call(fixtures, key)) return { offlineCopy: opts.offlineCopy, status: 200, body: fixtures[key], ...(savedReply ? { cached: savedReply } : {}) };
           if (offline) throw new Error('server unreachable: connection failed');
           return args!.path === '/v1/auth/providers' ? { offlineCopy: opts.offlineCopy, status: 200, body: { orcid: true, google: true } } : { offlineCopy: opts.offlineCopy, status: 401, body: {} };

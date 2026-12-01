@@ -79,3 +79,36 @@ up to 200; both take one request, and 500 rows now require three on-demand reque
 (ten mocked list reads, zero detail reads) and logs elapsed time. The browser scale
 spec reports request count and rendering time for 500 rows; the supervisor runs it.
 The historical 500-row fixture key remains alongside the new exact 200-row key.
+
+## Home evidence uploads
+
+Home separates Images, LA-ICP-MS and TIMS upload targets. TIMS files use the
+reduction evidence API directly: choose a destination lab, then choose files,
+choose a folder, or drop files or a folder into the TIMS target. Desktop drops
+are routed by the target's actual window position. A dedicated evidence scan
+retains hidden leaves, refuses symbolic links, reports incomplete selections,
+and supports 32 directory levels and at most 20,000 files per selection.
+Browser folder drops are walked; browser folder picks use `webkitdirectory`.
+
+Each queue row shows name, byte size, hash progress and queued, hashing,
+uploading, stored, duplicate already stored or failed state. SHA-256 is computed
+incrementally with a 1 MiB buffer. POST `/v1/tims/reduction/uploads` identifies
+existing files by digest and size; a duplicate never sends its bytes again.
+New files send 1 MiB raw octet-stream chunks with Content-Range. A 308 advances
+the authoritative retained offset; final digest/size must match. Zero-byte files
+send an empty PUT without Content-Range. No file content is parsed or rewritten.
+
+Retry first reads the retained upload status. Upload IDs are kept locally per
+server/account/lab/digest so reselecting the originals after reopening can resume.
+Original bytes are not persisted in settings or the outbox. Existing image and
+laser uploads are module handoffs, not binary outbox writes; TIMS byte transfer
+is likewise online only. A failed or disconnected transfer stays retryable.
+Keep the originals until storage is confirmed. A completed transfer offers Open
+TIMS Reduction. Uploading leaves does not create a raw bundle or an acquisition,
+guess a fraction link or approve any result. Those are separate explicit API
+operations in the reduction workflow.
+
+The desktop binary transport is shell-only and retains the token in the host.
+Web transfer uses the existing signed-in browser session. Merely opening Home
+or choosing the destination lab performs no writes. An account/server change
+clears the visible queue and invalidates in-flight follow-up work.

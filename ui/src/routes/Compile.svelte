@@ -148,7 +148,7 @@
   {#snippet ranked()}<RankedDates rows={shown} {selected} onselect={r=>selected=r.key} styleMarks={styles} />{/snippet}
   {#snippet density()}<DistributionPlot rows={shown} {selected} onselect={r=>selected=r.key} styleMarks={styles} />{/snippet}
   {#snippet bottom()}<SegmentedControl label="Compilation table" size="small" options={['Results','Basis comparison'].map(value=>({value,label:value}))} bind:value={dock} />{#if dock==='Results'}<ResultsTable rows={allRows} {selected} onselect={r=>selected=r.key} />{:else}<div class="basis-comparison">{#if warnings.length}<ul aria-label="Basis notes">{#each warnings as warning}<li>{warning}</li>{/each}</ul>{/if}<table aria-label="Basis comparison"><thead><tr><th>Basis</th>{#each chosenGroups as d}<th>{d.ref.label}</th>{/each}</tr></thead><tbody>{#each basisFields as [field,label]}<tr><th>{label}</th>{#each chosenGroups as d}<td>{basisValue(d.basis[field])}</td>{/each}</tr>{/each}</tbody></table></div>{/if}{/snippet}
-  <PlotWorkspace {header} viewer="compile-layout" leftTitle="Datasets & filters" rightTitle="Legend & basis" {left} {right} {bottom} plots={[{id:'concordia',title:'Concordia',content:concordia},{id:'ranked',title:'Ranked dates',content:ranked},{id:'density',title:'Distribution',content:density}]} />
+  <PlotWorkspace visibility {header} viewer="compile-layout" leftTitle="Datasets & filters" rightTitle="Legend & basis" {left} {right} {bottom} plots={[{id:'concordia',title:'Concordia',content:concordia},{id:'ranked',title:'Ranked dates',content:ranked},{id:'density',title:'Distribution',content:density}]} />
 </section>
 {/if}
 <style>

@@ -31,7 +31,8 @@
     const registry = colors;
     return { get: registry.get.bind(registry), style: registry.style.bind(registry), automatic: (id: string) => registry.palette.get(id).name, persistent: registry.persistent };
   });
-  let openDay = $state('');
+  let openDay = $state(''), setPage = $state(0);
+  const setPageSize = 10;
   let weeks = $state(52), end = $state(today), usageRevision = $state(0);
   let usageRows = $state.raw<BatchOut[]>([]), usagePage = $state.raw<ListPage<BatchOut> | null>(null);
   let usageBusy = $state(false), usageError = $state('');
@@ -77,12 +78,14 @@
   onDestroy(() => { replies.invalidate(); formReplies.invalidate(); });
   const shown = $derived(rows.map(row => ({ ...row, ...Object.assign({}, ...outbox.pending(`capsule_set:${row.id}`).map(e => e.body)) }) as CapsuleOut));
   const listed = $derived(shown.filter(row => showArchived || row.active));
+  const currentSetPage = $derived(Math.min(setPage,Math.max(0,Math.ceil(listed.length/setPageSize)-1)));
+  const visibleSets = $derived(listed.slice(currentSetPage*setPageSize,(currentSetPage+1)*setPageSize));
   const missing = $derived(missingBsuDefaults(shown));
   const canCreate = $derived(timsRights.canEdit(lab));
   const editable = $derived(timsRights.canEdit(lab, selected ? `capsule_set:${selected.id}` : undefined));
   $effect(() => { void colorScope; untrack(() => {
     generation++; suggestionGeneration++; formReplies.invalidate(); selected = null; creating = false; confirm = false; archiveConfirm = false; saving = false;
-    rows = []; page = null; showArchived = false; feedback = ''; error = '';
+    rows = []; page = null; showArchived = false; setPage = 0; feedback = ''; error = '';
     colors = new CapsuleColors(identity.signedIn && identity.target && identity.account?.id && !oversight.viewAs ? { server: identity.target.server, account: identity.account.id } : null, lab);
     defaultActions.clear(); creation = new OnlineAction<CapsuleOut>(); void load();
   }); });
@@ -193,8 +196,9 @@
       {#if legacy}<p class="small muted">Striped days mark batch starts without step counts. Step history is partial: older server records may only show starts.</p>{/if}
     </div>
   {/if}
+  {#if listed.length > setPageSize}<nav class="row controls" aria-label="Capsule set pages"><button class="btn small" disabled={currentSetPage===0} onclick={()=>setPage=currentSetPage-1}>Previous sets</button><span class="small muted">{Math.min(currentSetPage*setPageSize+1,listed.length)}–{Math.min((currentSetPage+1)*setPageSize,listed.length)} of {listed.length} loaded sets</span><button class="btn small" disabled={(currentSetPage+1)*setPageSize>=listed.length} onclick={()=>setPage=currentSetPage+1}>Next sets</button></nav>{/if}
   <div class="set-list">
-  {#each listed as row (row.id)}
+  {#each visibleSets as row (row.id)}
     <article class="set-row" style={palette.style(row.id)} data-set-id={row.id} data-palette={palette.get(row.id).name} aria-label={`${row.name} ${row.code}`}>
       <div class="set-heading">
         <div class="set-name">

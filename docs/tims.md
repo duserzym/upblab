@@ -746,3 +746,9 @@ field, Tab or Enter saves and advances, and Shift+Tab returns to the previous
 capsule without saving. Left arrow at the start moves to Whole grams; Tab from
 Whole grams returns to Decimal digits. Weighing controls are Desktop only;
 UPb Mobile continues to read the stored mass.
+
+Capsule sets opens with usage heatmaps visible; there is no usage-calendar
+activation button. Period controls and set editing stay in place. At most ten
+sets render their calendars at once; Previous sets and Next sets browse loaded
+sets without a server request. Load more capsule sets and Load more usage remain
+separate bounded reads, with partial-history indicators preserved.

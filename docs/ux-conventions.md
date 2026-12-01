@@ -146,3 +146,30 @@ viewport, bounds, hit grid and point targets. Plot ResizeObserver uses actual
 panel dimensions; ticks use at least 11 px text, with numeric 1–2–5 steps and
 precision sufficient to distinguish narrow TIMS ranges. The curve uncertainty
 basis has a fixed slot, and data picking has priority over band hover.
+
+Round C: Home groups its upload targets by Images, LA-ICP-MS and TIMS while
+retaining the neutral sibling upload buttons. Compile opts into shared
+workspace visibility controls and protects its final plot. Reduce reserves its
+method-control track across Lanes and Grid + details, with internal scrolling
+and compact inline expansion. Capsule-set heatmaps are visible by default and
+page ten loaded sets. Browser fit checks for these changes are authored at
+1440 × 900, 1280 × 800 and 1024 × 640 in both themes; execution is pending the
+supervisor's Chromium/WebKit run.
+
+Home's upload strip is three equal 72 px cards at the pinned 1512 × 982,
+1440 × 900 and 1280 × 800 sizes. Each has a small icon/title, one accepted-format
+line, neutral primary action and a reserved one-line status slot. LA keeps
+its matching primary action and small Laser log action. TIMS silently uses a
+sole lab; multiple labs use a compact selector. Sign-in, no-lab and read errors
+stay in the status slot, with inline Sign in or Retry actions. Detail belongs
+in descriptions/tooltips; the header holds the shared drop hint.
+
+The TIMS queue opens below the strip in a 100 px in-flow area; files scroll
+inside it, and Hide/Show queue keeps progress available without growing the
+cards. Inventory and Records fill the remaining space with `min-height:0`
+and `minmax(0,1fr)` tracks, so list content cannot enlarge their frame. At the
+smaller scrolling breakpoint, inventory uses its existing 420 px tracks.
+Upload cards stack below 1001 px to avoid cramping their actions.
+Closed spot legends have no layout box. Reduce discards records on every access
+scope change, including while its tab is hidden. Studio guidance and the
+reduction-list status have distinct accessible names.

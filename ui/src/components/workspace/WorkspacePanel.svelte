@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import IconButton from '../ui/IconButton.svelte';
-  let { id, title, children, maximize, collapsed = false, collapse, maximized = false }: {
-    id: string; title: string; children: Snippet; maximize: () => void; collapsed?: boolean; collapse?: () => void; maximized?: boolean;
+  let { id, title, children, maximize, collapsed = false, collapse, maximized = false, hide, hideDisabled = false }: {
+    id: string; title: string; children: Snippet; maximize: () => void; collapsed?: boolean; collapse?: () => void; maximized?: boolean; hide?: () => void; hideDisabled?: boolean;
   } = $props();
   let focused = $state(false);
 </script>
 <section class="workspace-panel" class:focused class:collapsed data-panel={id} aria-label={title} tabindex="-1" onpointerdown={e=>{if(!(e.target as Element).closest('button,input,select,a,textarea,[tabindex="0"]'))e.currentTarget.focus({preventScroll:true});}} onfocusin={() => focused = true} onfocusout={() => focused = false}>
   <header><h2 title={title}>{title}</h2><span class="actions">
+    {#if hide}<IconButton size="small" icon="close" label={`Hide ${title}`} disabled={hideDisabled} title={hideDisabled ? 'At least one plot must stay visible.' : `Hide ${title}`} onclick={hide} />{/if}
     {#if collapse}<IconButton size="small" icon={collapsed ? 'show' : 'hide'} label={`${collapsed ? 'Expand' : 'Collapse'} ${title}`} onclick={collapse} />{/if}
     {#if !collapsed}<IconButton size="small" icon={maximized ? 'restore' : 'maximize'} label={`${maximized ? 'Restore' : 'Maximize'} ${title}`} onclick={maximize} />{/if}
   </span></header>

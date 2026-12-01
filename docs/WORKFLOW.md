@@ -232,3 +232,9 @@ Dependencies: UPbDB's endpoints are specified here precisely enough for
 the three clients to be built in parallel against them; integration is
 tested end to end with the fixture session `Apatite_demo` (plan section 8
 of UPbDB) and the grainatlas fixture mount.
+
+Round C adds separate Home upload targets for Images, LA-ICP-MS and immutable
+TIMS evidence, optional Compile panels and the two-method Reduce browser.
+See [TIMS uploads](tims-client.md#home-evidence-uploads), [Compile panels](compile.md#panel-visibility)
+and [Reduce browser](reduce-browser.md). Capsule-set heatmaps open by default
+and page ten loaded sets at a time.

@@ -22,6 +22,8 @@ fn main() {
             "auth_handoff",
             "api_get",
             "api_write",
+            "api_upload_chunk",
+            "files_read_chunk",
             "module_oversight",
             "bridge_oversight",
             "cache_status",

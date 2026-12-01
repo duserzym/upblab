@@ -1,44 +1,76 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { oversight, READ_ONLY_REASON } from '../lib/oversight.svelte';
   import { identity } from '../lib/identity.svelte';
-  import { ownerName } from '../lib/records.svelte';
-  import { untrack } from 'svelte';
   import { overview } from '../lib/overview.svelte';
   import { settings } from '../lib/settings.svelte';
   import { shell } from '../lib/shell.svelte';
   import { review } from '../lib/review.svelte';
   import { openInStudio } from '../lib/apps.svelte';
   import { reduceStatus } from '../lib/reduce-status';
-  import { day } from '../lib/home';
+  import { resultPage } from '../lib/review-results-api';
+  import type { SessionOut } from '../lib/overview.svelte';
+  import { reduction, type RunSummary } from '../lib/tims-reduction-api';
+  import { launchReduction } from '../lib/tims-reduction-launch';
+  import { viewerRead, viewerSave, viewerScope } from '../lib/viewer-settings.svelte';
+  import { laserRecord,timsRecord,filterReduction,reductionGroups,emptyReduceFilters,reducePreferences,type ReduceRecord } from '../lib/reduce-browser';
   import StudioGuidance from '../components/StudioGuidance.svelte';
-  let { active }: { active: boolean } = $props();
-  // Load once per activation; untracked so the state load() reads cannot re-run this effect.
-  $effect(() => { void identity.revision; if (active && settings.loaded) untrack(() => void overview.load()); });
+  import SegmentedControl from '../components/ui/SegmentedControl.svelte';
+  import ReductionCard from '../components/ReductionCard.svelte';
+  let {active}:{active:boolean}=$props();
+  let preferences=$state(reducePreferences()),method=$state('la'),filters=$state(emptyReduceFilters()),selected=$state('');
+  let sessions=$state<SessionOut[]>([]),sessionCursor=$state<string|null>(null),sessionBusy=$state(false),sessionError=$state('');
+  let runs=$state<RunSummary[]>([]),cursor=$state<string|null>(null),busy=$state(false),error=$state(''),actionError=$state('');
+  const source=$derived(JSON.stringify([viewerScope('reduce-browser'),identity.revision]));
+  const stored=$derived(viewerRead('reduce-browser'));
+  $effect(()=>{void source;const raw=stored;untrack(()=>{preferences=reducePreferences(raw);});});
+  let loaded='';
+  let openedTims = 0;
+  $effect(()=>{const request=shell.timsReduceRequest;if(active&&request!==openedTims)untrack(()=>{openedTims=request;method='tims';});});
+  // Hidden tabs must discard the previous access scope too; late replies use source guards below.
+  $effect(()=>{void source;untrack(()=>{loaded='';sessions=[];runs=[];sessionCursor=cursor=null;sessionBusy=busy=false;sessionError=error=actionError='';selected='';filters=emptyReduceFilters();});});
+  $effect(()=>{const owner=source;if(active&&settings.loaded)untrack(()=>{if(loaded!==owner){loaded=owner;void loadSessions();void loadRuns();}});});
+  async function loadRuns(more=false){const owner=source;busy=true;error='';try{if(!identity.signedIn)return;const p=await reduction.runSummaries('',more?cursor??undefined:undefined,true);if(owner!==source)return;runs=more?[...runs,...p.items.filter(r=>!runs.some(old=>old.id===r.id))]:p.items;cursor=p.next;}catch(e){if(owner===source)error=String(e);}finally{if(owner===source)busy=false;}}
+  async function loadSessions(more=false){const owner=source;sessionBusy=true;sessionError='';try{if(!identity.signedIn)return;const p=await resultPage<SessionOut>('/v1/sessions',{with_context:'true'},more?sessionCursor??undefined:undefined);if(owner!==source)return;sessions=more?[...sessions,...p.items.filter(s=>!sessions.some(old=>old.id===s.id))]:p.items;sessionCursor=p.next;}catch(e){if(owner===source)sessionError=String(e);}finally{if(owner===source)sessionBusy=false;}}
+  function preference(key:'view'|'density',value:string){preferences={...preferences,[key]:value};void viewerSave('reduce-browser',JSON.stringify(preferences));}
+  const records=$derived([...sessions.map(session=>{const known=overview.sessions.find(row=>row.session.id===session.id);const r=session.preferred_run;const result=laserRecord(known?{...known,session}:{session,runs:session.run_count??null,preferred:r?{...r,status:r.status==='complete'?'completed':r.status,completed_at:r.completed_at??(r as {finished_at?:string}).finished_at,started_at:r.started_at??(r as {created_at?:string}).created_at} as import('../lib/overview.svelte').RunOut:null,latest:null});result.workflow=reduceStatus(result.session!,settings.studioOpened[session.id]).label;return result;}),...runs.map(timsRecord)]);
+  const filtered=$derived(filterReduction(records,filters));
+  const visible=$derived(preferences.view==='grid'?filtered.filter(r=>r.method===method):filtered);
+  const detail=$derived(visible.find(r=>r.id===selected)??visible[0]);
+  const options=(key:'samples'|'projects'|'instrument')=>[...new Set(records.flatMap(r=>key==='instrument'?[r.instrument]:r[key]).filter(Boolean))].sort();
+  function showReview(r:ReduceRecord){if(r.session){void shell.show('review');void review.open({kind:'session',id:r.session.session.id});}else if(r.run){shell.timsReviewRun=r.run;shell.timsReviewRequest++;void shell.show('review');}}
+  async function next(r:ReduceRecord){actionError='';try{if(r.session)await openInStudio({session:r.session.session.id,run:null},'reduce');else if(r.run?.batches.count===1&&r.run.batches.items.length===1)await launchReduction('filament','batch',r.run.batches.items[0].id);else showReview(r);}catch(e){actionError=String(e);}}
 </script>
-<section class="view scroll" class:hidden={!active}>
-  <div class="page stack">
-    <div class="row wrap"><h1>Reduce</h1><button class="btn" onclick={() => void shell.show('settings')}>Studio settings</button></div>
-    <StudioGuidance />
-    {#if overview.state === 'loading'}<p class="muted">Loading sessions…</p>
-    {:else if overview.state === 'signed-out'}<p class="muted">Sign in to see sessions.</p>
-    {:else if overview.error}<p class="muted">{overview.error}</p>{/if}
-    <div class="stack" aria-label="Reduction sessions" data-testid="reduce-sessions">
-      {#each overview.sessions as row (row.session.id)}
-        {@const status = reduceStatus(row, settings.studioOpened[row.session.id])}
-        <article class="glass panel row wrap">
-          <div class="session-name stack"><strong>{row.session.session_key}</strong>{#if ownerName(row.session)}<span class="muted small">Owner: {ownerName(row.session)}</span>{/if}<span class="muted small">{status.label}{status.date ? ` · ${day(status.date)}` : ''}</span>
-            {#if settings.studioOpened[row.session.id]}<span class="faint small">Last opened from here {day(settings.studioOpened[row.session.id])}</span>{/if}
-          </div>
-          <div class="row wrap">
-            <button class="btn" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void openInStudio({ session: row.session.id, run: null }, 'reduce')}>Open in Studio</button>
-            {#if status.label === 'submitted'}<button class="btn" onclick={() => { void shell.show('review'); void review.open({ kind: 'session', id: row.session.id }); }}>Review</button>{/if}
-          </div>
-        </article>
-      {:else}{#if overview.state === 'ready'}<p class="muted">No sessions yet. Upload a session from Home.</p>{/if}{/each}
-    </div>
-    {#if overview.sessions.length < overview.totalSessions}<button class="btn" onclick={() => void overview.loadRest('sessions')}>Show all sessions</button>{/if}
+<section class="view reduce" class:hidden={!active} data-testid="reduce-view">
+  <header class="row wrap"><h1>Reduce</h1><SegmentedControl label="Reduction view" options={[{value:'lanes',label:'Lanes'},{value:'grid',label:'Grid + details'}]} value={preferences.view} onchange={v=>preference('view',v)} /><SegmentedControl label="Reduction density" options={[{value:'cards',label:'Cards'},{value:'compact',label:'Compact'}]} value={preferences.density} onchange={v=>preference('density',v)} /><button class="btn small" onclick={()=>void shell.show('settings')}>Studio settings</button><button class="btn small" disabled={busy||sessionBusy} onclick={()=>{void loadSessions();void loadRuns();}}>Refresh reductions</button></header>
+  <StudioGuidance />
+  <div class="filters" role="search" aria-label="Find reductions">
+    <label class="search">Search <input aria-label="Search reductions" type="search" bind:value={filters.q} placeholder="Session, sample, project…" /></label>
+    <label>Sample <select bind:value={filters.sample}><option value="">All samples</option>{#each options('samples') as value}<option>{value}</option>{/each}</select></label>
+    <label>Project <select bind:value={filters.project}><option value="">All projects</option>{#each options('projects') as value}<option>{value}</option>{/each}</select></label>
+    <label>Instrument <select bind:value={filters.instrument}><option value="">All instruments</option>{#each options('instrument') as value}<option>{value}</option>{/each}</select></label>
+    <label>Status <select bind:value={filters.status}><option value="">All states</option>{#each ['raw only','reduced','draft','current','stale','not recorded'] as state}<option>{state}</option>{/each}</select></label>
+    <label>Acquired from <input type="date" bind:value={filters.from} /></label><label>Acquired to <input type="date" bind:value={filters.to} /></label>
+    <label>Sort <select bind:value={filters.sort}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="name">Name</option><option value="count">Analysis count</option></select></label>
+    <label>Group <select bind:value={filters.group}><option value="none">None</option><option value="project">Project</option><option value="sample">Sample</option><option value="month">Month</option></select></label>
+    <button class="btn small" onclick={()=>filters={...emptyReduceFilters(),sort:filters.sort,group:filters.group}}>Clear filters</button>
+  </div>
+  <div class="load-status small muted" role="status" aria-label="Reduction list status">{!identity.signedIn?'Sign in to see sessions.':`${visible.length} matching records in loaded pages. Missing metadata is not recorded; filters apply to loaded metadata.`}{#if sessionError} {sessionError} <button class="btn small" disabled={sessionBusy} onclick={()=>void loadSessions()}>Retry sessions</button>{/if}{#if error} TIMS: {error} <button class="btn small" disabled={busy} onclick={()=>void loadRuns(!!cursor)}>Retry TIMS reads</button>{/if}{#if actionError}<span class="error">{actionError}</span>{/if}</div>
+  <div class="method-slot">{#if preferences.view==='grid'}<SegmentedControl label="Reduction method" options={[{value:'la',label:'LA-ICP-MS reduction'},{value:'tims',label:'TIMS reduction'}]} bind:value={method} />{:else}<span class="small muted">Both methods · Each lane scrolls independently</span>{/if}</div>
+  <div class="workbench" class:grid={preferences.view==='grid'} data-testid="reduce-workbench">
+    {#each (preferences.view==='lanes'?['la','tims']:[method]) as lane (lane)}
+      <section class="lane glass" aria-label={lane==='la'?'LA-ICP-MS reduction':'TIMS reduction'}>
+        <h2>{lane==='la'?'LA-ICP-MS reduction':'TIMS reduction'} <span class="muted small">{filtered.filter(r=>r.method===lane).length}</span></h2>
+        <div class="records" class:card-grid={preferences.view==='grid'&&preferences.density==='cards'} data-testid={lane==='la'?'reduce-sessions':'tims-reduce-sessions'}>
+          {#each reductionGroups(filtered.filter(r=>r.method===lane),filters.group) as group (group.label)}
+            {#if group.label}<h3>{group.label}</h3>{/if}
+            {#each group.records as record (record.id)}<ReductionCard {record} compact={preferences.density==='compact'} expanded={selected===record.id} select={()=>selected=selected===record.id?'':record.id} action={()=>void next(record)} review={record.method==='tims'||['reduced','current','stale'].includes(record.status)?()=>showReview(record):undefined} disabled={!!oversight.viewAs&&(record.method==='la'||record.run?.batches.count===1&&record.run.batches.items.length===1)} />{/each}
+          {:else}<p class="muted small">{busy||sessionBusy?'Loading reductions…':'No matching records in loaded pages. Upload files from Home or load another page.'}</p>{/each}
+        </div>
+        <footer>{#if lane==='la'&&sessionCursor}<button class="btn small" disabled={sessionBusy} onclick={()=>void loadSessions(true)}>Load more sessions</button>{/if}{#if lane==='tims'&&cursor}<button class="btn small" disabled={busy} onclick={()=>void loadRuns(true)}>Load more TIMS runs</button>{/if}</footer>
+      </section>
+    {/each}
+    {#if preferences.view==='grid'}<aside class="lane glass" aria-label="Reduction details"><h2>Details</h2><div class="records">{#if detail}<ReductionCard record={detail} action={()=>void next(detail)} disabled={!!oversight.viewAs&&(detail.method==='la'||detail.run?.batches.count===1&&detail.run.batches.items.length===1)} review={()=>showReview(detail)} />{#if detail.run}<p class="small muted">{detail.run.acquisition_count} acquisitions · {detail.run.current_revision_count} current / {detail.run.draft_revision_count} draft / {detail.run.stale_revision_count} stale revisions.</p>{/if}{:else}<p class="muted">No matching record.</p>{/if}</div></aside>{/if}
   </div>
 </section>
-<style>
-  .page {min-width:0;overflow-wrap:anywhere;} .wrap {flex-wrap:wrap;} .session-name {flex:1;min-width:0;gap:4px;} .btn {white-space:normal;} h1 {margin:0;}
-</style>
+<style>.method-slot{height:32px;flex:none;display:flex;align-items:center}.reduce{padding:14px;gap:10px;overflow:hidden;min-width:0;min-height:0}.reduce.hidden{display:none}h1,h2,h3,p{margin:0}h1{font-size:22px}h2{font-size:15px;padding:12px;border-bottom:1px solid var(--hairline);flex:none}h3{font-size:12px;color:var(--text-muted);grid-column:1/-1}.wrap{flex-wrap:wrap}.filters{display:flex;flex-wrap:wrap;gap:6px;flex:none;max-height:150px;overflow:auto}.filters label{font-size:11px;display:grid;gap:3px;min-width:0;flex:1 1 110px}.filters .search{flex:2 1 180px}.filters input,.filters select{width:100%;min-width:0;max-width:100%;font-size:12px;padding:5px}.load-status{min-height:18px;max-height:64px;overflow:auto;flex:none}.workbench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;min-height:0;min-width:0;overflow:hidden}.lane{border:1px solid var(--hairline);border-radius:var(--radius);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}.records{flex:1;min-height:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding:10px;display:flex;flex-direction:column;gap:10px;align-items:stretch}.records :global(.record){flex:none}.card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.grid{grid-template-columns:minmax(0,1fr) 320px}footer{flex:none;display:flex;padding:0 10px 8px}footer:empty{padding:0}@media(max-width:1100px){.reduce{padding:10px;gap:8px}.grid{grid-template-columns:minmax(0,1fr) 290px}.card-grid{grid-template-columns:minmax(0,1fr)}}@media(prefers-reduced-motion:reduce){.records :global(.record){transition:none}}</style>

@@ -101,6 +101,9 @@ export interface ModuleTarget {
 class Shell {
   view = $state<View>('home');
   compileId = $state<string | null>(null);
+  timsReduceRequest = $state(0);
+  timsReviewRequest = $state(0);
+  timsReviewRun = $state<import('./tims-reduction-api').RunSummary | null>(null);
   timsBatch = $state<string | null>(null);
   timsRequest = $state(0);
   timsStep = $state<string | null>(null);

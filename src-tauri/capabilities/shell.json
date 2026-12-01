@@ -50,6 +50,8 @@
     "allow-local-service-logs",
     "allow-local-service-open-logs",
     "allow-module-oversight",
-    "allow-api-write"
+    "allow-api-write",
+    "allow-api-upload-chunk",
+    "allow-files-read-chunk"
   ]
 }

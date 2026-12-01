@@ -17,3 +17,15 @@ it('zooms about the cursor, preserves axis choice and reverses pan',()=>{
   expect(panBounds(panBounds(b,.3,-.2),-.3,.2)).toEqual(b);
   expect(zoomBounds(b,NaN,[.5,.5])).toEqual(b);
 });
+
+import {panelVisibility,visiblePlots} from './workspace-layout';
+it('hides and restores panels but protects the last plot, including corrupt persisted visibility',()=>{
+  const plots=['concordia','ranked','density'];let layout=defaultWorkspace();
+  for(const id of ['left','right','table','concordia','ranked'])layout=panelVisibility(layout,id,plots);
+  expect(layout.hidden).toHaveLength(5);expect(visiblePlots(layout,plots)).toEqual(['density']);
+  expect(panelVisibility(layout,'density',plots)).toBe(layout);
+  layout=panelVisibility(layout,'ranked',plots);expect(visiblePlots(layout,plots)).toEqual(['ranked','density']);
+  expect(parseWorkspace(JSON.stringify(layout)).hidden).toEqual(layout.hidden);
+  expect(visiblePlots({...layout,hidden:plots},plots)).toEqual(['concordia']);
+  expect(defaultWorkspace().hidden).toEqual([]);
+});

@@ -508,6 +508,42 @@ class Identity {
     }, () => target === this.target && revision === this.revision);
   }
 
+  /** Raw bytes use a separate bounded transport; JSON writes never encode evidence. */
+  async uploadChunk(upload: string, bytes: Uint8Array, range?: string): Promise<ApiReply<{blob_id?:string;received_bytes?:number;sha256?:string;size_bytes?:number}>> {
+    const path = `/v1/tims/reduction/uploads/${upload}/bytes`;
+    oversight.assertWritable(path);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(upload) || bytes.length > 8*1024*1024) throw new Error('Invalid upload chunk.');
+    if (!this.target || !this.signedIn) throw new Error('Sign in to upload TIMS files.');
+    const target = this.target, revision = this.revision;
+    return oversight.write(async onBehalf => {
+      let reply: ApiReply<{blob_id?:string;received_bytes?:number;sha256?:string;size_bytes?:number}>;
+      if (isDesktop) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        reply = await invoke('api_upload_chunk', {target,upload,bytes:Array.from(bytes),range:range ?? null,onBehalf});
+      } else {
+        // XHR progress rearms a stall timer during upload and download.
+        reply = await new Promise((resolve,reject) => {
+          const xhr = new XMLHttpRequest();
+          let timer: ReturnType<typeof setTimeout>;
+          const arm = (milliseconds=30_000) => { clearTimeout(timer); timer=setTimeout(()=>xhr.abort(),milliseconds); };
+          xhr.open('PUT',endpoint(target,path)); xhr.setRequestHeader('Content-Type','application/octet-stream');
+          const token = this.frameToken(); if(token)xhr.setRequestHeader('Authorization',`Bearer ${token}`);
+          if(range)xhr.setRequestHeader('Content-Range',range);
+          if(onBehalf)xhr.setRequestHeader('X-UPbDB-Oversight','on-behalf');
+          xhr.upload.onprogress=()=>arm(); xhr.onprogress=()=>arm();
+          xhr.onload=()=>{clearTimeout(timer);let body;try{body=JSON.parse(xhr.responseText);}catch{reject(new Error(`Server returned ${xhr.status}: ${xhr.responseText.slice(0,200)}`));return;}resolve({status:xhr.status,body});};
+          xhr.onerror=xhr.onabort=()=>{clearTimeout(timer);reject(new Error('Upload connection stalled or failed. Retry to resume.'));};
+          // Copy just this chunk, including subarray offsets. WebKit exposes Blob
+          // request bodies as null to interception; ArrayBuffer keeps raw bytes available.
+          arm(4_000); xhr.send(new Uint8Array(bytes).buffer);
+        });
+      }
+      if (revision !== this.revision || target !== this.target) throw new Error('The account changed during upload.');
+      if (![200,201,308].includes(reply.status) || reply.error) throw new WriteError(reply.status,reply.body,apiReplyMessage(reply));
+      return reply;
+    }, () => target === this.target && revision === this.revision);
+  }
+
   /** Web delivery: what the frame host gives module iframes for `token()`. */
   frameToken(_module?: string): string | null {
     return this.target && this.state.signedIn ? this.backend.token(this.target) : null;

@@ -507,7 +507,7 @@ test('catalog colors survive duplicate pages, later pages, record reloads and na
   expect(state.reads).toHaveLength(1); expect(state.details).toHaveLength(0); expect(state.writes).toHaveLength(0);
 });
 
-for (const [width, height] of [[1440, 900], [1280, 800], [820, 800], [600, 800]]) for (const theme of ['light', 'dark', 'system-dark']) test(`set usage fits ${width}×${height} ${theme}`, async ({ page }, info) => {
+for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640], [820, 800], [600, 800]]) for (const theme of ['light', 'dark', 'system-dark']) test(`set usage fits ${width}×${height} ${theme}`, async ({ page }, info) => {
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ colorScheme: theme === 'system-dark' ? 'dark' : 'light' });
   const state = await start(page, { theme: theme === 'system-dark' ? 'system' : theme, catalog: [eightSets] }); await loaded(page);
@@ -601,4 +601,10 @@ for (const [width, height] of [[1440, 900], [1280, 800], [820, 800], [600, 800]]
     });
   }
   expect(state.details).toHaveLength(0); expect(state.writes).toHaveLength(0);
+});
+
+test('capsule heatmaps are visible by default and render only ten sets per page',async({page})=>{
+ const catalog=Array.from({length:35},(_,i)=>({...batch.capsule_set,id:i?`demo-set-${i}`:batch.capsule_set.id,name:i?`Demo set ${i}`:batch.capsule_set.name,code:i?`D${i}`:batch.capsule_set.code}));
+ const state=await start(page,{catalog:[catalog]});await loaded(page);await expect(history(page).getByRole('article')).toHaveCount(10);await expect(card(page).locator('.heatmap')).toBeVisible();await expect(history(page).getByRole('button',{name:/Usage calendar/})).toHaveCount(0);
+ await history(page).getByRole('button',{name:'Next sets',exact:true}).click();await expect(history(page).getByRole('article')).toHaveCount(10);await expect(history(page).getByRole('article').first()).toContainText('Demo set 10');expect(state.writes).toEqual([]);expect(state.reads).toHaveLength(1);
 });

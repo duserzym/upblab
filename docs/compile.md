@@ -123,3 +123,16 @@ Unit tests cover reference geometry, layout parsing, zoom, ticks, stable styles,
 filters, spec validation, basis warnings, export and batched reads. Browser specs
 cover TIMS/Compile interactions and the three sizes in both themes; run them in
 Chromium and WebKit outside the sandbox. No browser suite was executed here.
+
+## Panel visibility
+
+The Compile header's Panels menu shows or hides Datasets & filters, Concordia,
+Ranked dates, Distribution, Legend & basis and Individual results. Each visible
+panel also has a named Hide control. The last visible plot stays on; its disabled
+control explains why. Hidden tracks give their space to the remaining panels.
+Selection and plot controls remain inside fixed workspace tracks.
+
+Visibility, rail collapse and sizes share the existing layout settings, scoped
+by server and account. Reset layout shows all six panels and resets their sizes;
+source selections and plot data are retained. Review uses the same workspace
+component with visibility controls disabled, preserving its current defaults.

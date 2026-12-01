@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { layoutFixtures, layoutHome, storedLayout } from './fixtures/home-layout';
 import { homeAtlasMounts, homeMounts, homeSessions } from './fixtures/home';
 import { problems } from './problems';
+import { openReview } from './review-helpers';
 
 async function inside(page: Page, locator: Locator) {
   const box = (await locator.boundingBox())!;
@@ -40,6 +41,11 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width, height });
       await layoutHome(page, desktop, { theme });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.getByRole('region',{name:'TIMS uploads',exact:true}).getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
+      await expect(page.getByRole('combobox',{name:'TIMS upload lab',exact:true})).toHaveCount(0);
+      const uploadCards=await page.locator('.upload-sections > .home-upload-card').evaluateAll(cards=>cards.map(card=>{const b=card.getBoundingClientRect();return {width:b.width,height:b.height,y:b.y};}));
+      expect(uploadCards).toHaveLength(3);
+      for(const card of uploadCards) { expect(card.height).toBe(72); expect(Math.abs(card.width-uploadCards[0].width)).toBeLessThanOrEqual(1); expect(card.y).toBe(uploadCards[0].y); }
       await fixedHome(page);
       expect(await page.getByTestId('home-columns').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
       await expect(page.getByRole('button', { name: 'Refresh sessions and mounts', exact: true })).toHaveCount(1);
@@ -276,3 +282,35 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
     }
   });
 }
+
+for (const state of ['signed-out','no-lab','unauthorized','server-error'] as const) {
+  test(`Home TIMS ${state} stays in its reserved status line`,async({page})=>{
+    await page.setViewportSize({width:1280,height:800});
+    await openReview(page,{signedIn:state!=='signed-out',waitForSpots:false,store:{lastTab:'home'},apiReplies:{'/v1/labs?limit=200':state==='unauthorized'?{status:401,body:{detail:'Sign in again to continue.'}}:state==='server-error'?{status:503,body:{detail:'Invented lab outage'}}:{status:200,body:[]}}});
+    const card=page.getByRole('region',{name:'TIMS uploads',exact:true}),status=card.getByRole('status',{name:'TIMS upload status',exact:true});
+    await expect(status).toContainText(state==='signed-out'?'Sign in to upload TIMS files':state==='no-lab'?'No lab available for TIMS uploads':state==='unauthorized'?'401':'503: Invented lab outage');
+    await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeDisabled();
+    await expect(card.getByRole('button',{name:'Reload labs',exact:true})).toHaveCount(0);
+    expect((await card.boundingBox())!.height).toBe(72); expect((await status.boundingBox())!.height).toBe(12);
+    const frame=await card.boundingBox();
+    if(state==='signed-out'||state==='unauthorized') {
+      await status.getByRole('button',{name:'Sign in',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'Sign in to UPbDB',exact:true})).toBeVisible();
+    } else {
+      await page.evaluate(()=>{(window as unknown as {__fake:{apiReplies:Record<string,unknown>}}).__fake.apiReplies['/v1/labs?limit=200']={status:200,body:[{id:'retry-lab',name:'Invented retry lab',my_role:'member'}]};});
+      await status.getByRole('button',{name:'Retry',exact:true}).click();
+      await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
+      expect(await card.boundingBox()).toEqual(frame);
+    }
+  });
+}
+
+test('Home TIMS offers a compact choice for multiple labs without writing',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await openReview(page,{waitForSpots:false,store:{lastTab:'home'},apiReplies:{'/v1/labs?limit=200':{status:200,body:[{id:'a',name:'Invented lab A',my_role:'member'},{id:'b',name:'Invented lab B',my_role:'member'}]}}});
+  const card=page.getByRole('region',{name:'TIMS uploads',exact:true});
+  await card.getByRole('combobox',{name:'TIMS upload lab',exact:true}).selectOption('b');
+  await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
+  expect((await card.boundingBox())!.height).toBe(72);
+  expect(await page.evaluate(()=>(window as unknown as {__fake:{writes:unknown[]}}).__fake.writes)).toEqual([]);
+});

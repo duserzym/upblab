@@ -10,6 +10,8 @@
   import { connectivity } from '../lib/connectivity.svelte';
   import { localInventory } from '../lib/local-sessions.svelte';
   import { day, capInventory } from '../lib/home';
+  import TimsUpload from '../components/TimsUpload.svelte';
+  import TimsUploadQueue from '../components/TimsUploadQueue.svelte';
   import UploadCard from '../components/UploadCard.svelte';
   import { upload } from '../lib/upload.svelte';
   import { identity } from '../lib/identity.svelte';
@@ -37,6 +39,8 @@
   let folderInput = $state<HTMLInputElement>();
   let filesInput = $state<HTMLInputElement>();
   let laserInput = $state<HTMLInputElement>();
+  let showTimsQueue = $state(false);
+  let timsLabNames = $state<Record<string,string>>({});
   let expandedUpload = $state<'sessions' | 'images' | null>(null);
   const uploadCards = $state<Record<'sessions' | 'images', UploadCard | undefined>>({ sessions: undefined, images: undefined });
   // One click: the tile starts the upload itself (picker or web file input) and its card shows the progress.
@@ -45,6 +49,8 @@
     expandedUpload = which;
     void uploadCards[which]?.choose();
   }
+  function dropUpload(e:DragEvent,which:'sessions'|'images') { e.preventDefault(); e.stopPropagation(); if(oversight.viewAs||!e.dataTransfer?.files.length)return; expandedUpload=which; void upload[which].openWebFiles(fromFileList(e.dataTransfer.files)); }
+  $effect(()=>{if(!active)return;const handler=(event:Event)=>{const {which,paths}=(event as CustomEvent<{which:'sessions'|'images';paths:string[]}>).detail;if(oversight.viewAs)return;expandedUpload=which;void upload[which].openPaths(paths);};window.addEventListener('home-upload-paths',handler);return()=>window.removeEventListener('home-upload-paths',handler);});
   let localQuery = $state('');
   let localSort = $state<Sort>('newest');
   const localById = $derived(new Map(localInventory.rows.filter(row => row.id).map(row => [row.id!, row])));
@@ -198,9 +204,6 @@
     <div class="action-tiles" data-testid="open-panel">
       <button class="btn action-tile" aria-label="Open folder…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void openDialog(true)}><Icon kind="folder" /><span><strong>Open folder</strong><small>Open a package or export folder</small></span></button>
       <button class="btn action-tile" aria-label="Open files…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} onclick={() => void openDialog(false)}><Icon kind="files" /><span><strong>Open files</strong><small>Open images or session CSVs</small></span></button>
-      <button class="btn action-tile" aria-label="Upload LA-ICP-MS session…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} aria-controls="home-upload-sessions" onclick={() => startUpload('sessions')}><Icon kind="session" /><span><strong>Upload LA-ICP-MS session</strong><small>Import a session, then Review</small></span></button>
-      <button class="btn action-tile" aria-label="Upload image set…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : undefined} aria-controls="home-upload-images" onclick={() => startUpload('images')}><Icon kind="images" /><span><strong>Upload image set</strong><small>Publish mount images, then Review</small></span></button>
-      <button class="btn action-tile" aria-label="Laser log" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Tie a .lase file to its sessions'} onclick={() => void chooseLaser()}><Icon kind="laser" /><span><strong>Laser log</strong><small>Tie a .lase file to its sessions</small></span></button>
       {#if !isDesktop}<input bind:this={laserInput} aria-label="Laser log file" type="file" accept=".lase" hidden onchange={laserChosen} />{/if}
     </div>
     <nav class="row records-nav" aria-label="Home view">
@@ -208,6 +211,25 @@
     </nav>
     <IconButton icon="refresh" label="Refresh sessions and mounts" disabled={overview.refreshing || !identity.signedIn} onclick={refresh} />
     </div>
+    <div class="upload-sections" aria-label="Upload methods">
+      <section class="glass panel home-upload-card" data-home-upload="images" aria-label="Images uploads" aria-describedby="images-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'images')}>
+        <header class="upload-heading"><Icon kind="images" /><h2>Images</h2></header>
+        <p id="images-upload-description" class="upload-description" title="Drop an SEM package, image set or grainatlas project. Publish mount images, then Review.">SEM packages, image sets and projects</p>
+        <div class="upload-buttons"><button class="btn action-tile" aria-label="Upload image set…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Publish mount images, then Review'} aria-controls="home-upload-images" onclick={() => startUpload('images')}><Icon kind="images" /><strong>Upload image set</strong></button></div>
+        <div class="upload-status" aria-hidden="true"></div>
+      </section>
+      <section class="glass panel home-upload-card" data-home-upload="sessions" aria-label="LA-ICP-MS uploads" aria-describedby="laser-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'sessions')}>
+        <header class="upload-heading"><Icon kind="session" /><h2>LA-ICP-MS</h2></header>
+        <p id="laser-upload-description" class="upload-description" title="Drop a Rich CSV, per-spot export or session folder. Tie a .lase log to its sessions with Laser log.">Rich CSVs, per-spot exports and sessions</p>
+        <div class="upload-buttons">
+          <button class="btn action-tile" aria-label="Upload LA-ICP-MS session…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Import a session, then Review'} aria-controls="home-upload-sessions" onclick={() => startUpload('sessions')}><Icon kind="session" /><strong>Upload LA-ICP-MS session</strong></button>
+          <button class="btn action-tile small" aria-label="Laser log" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Tie a .lase file to its sessions'} onclick={() => void chooseLaser()}><Icon kind="laser" /><span>Laser log</span></button>
+        </div>
+        <div class="upload-status" aria-hidden="true"></div>
+      </section>
+      <TimsUpload {active} bind:showQueue={showTimsQueue} bind:labNames={timsLabNames} />
+    </div>
+    <TimsUploadQueue labNames={timsLabNames} open={showTimsQueue} onclose={()=>showTimsQueue=false} />
     <div class="upload-panels">
     <!-- Both cards stay mounted (their web file inputs must exist for the tile's click); a card shows while it is in use. -->
     {#each ['sessions', 'images'] as const as which (which)}
@@ -396,6 +418,21 @@
 </section>
 
 <style>
+  /* Four fixed tracks reserve status space even while signed out or retrying. */
+  .upload-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); flex:none; min-width:0; }
+  .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:16px 12px 24px 12px; height:72px; min-width:0; margin:0; padding:3px var(--space-2); gap:0; }
+  .upload-sections :global(.upload-heading) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+  .upload-sections :global(h2) { font-size:13px; margin:0; }
+  .upload-sections :global(svg) { width:16px; height:16px; }
+  .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:11px; line-height:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .upload-sections :global(.upload-buttons) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+  .upload-sections :global(.upload-buttons .btn) { height:24px; padding:0 var(--space-3); font-size:.8rem; white-space:nowrap; border-radius:var(--radius-sm); gap:var(--space-1); }
+  .upload-sections :global(.action-tile strong) { font-size:.8rem; }
+  .upload-sections :global(.upload-status) { display:flex; align-items:center; gap:var(--space-1); min-width:0; font-size:11px; line-height:12px; color:var(--text-muted); }
+  .upload-sections :global(.upload-status > span) { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .upload-sections :global(.upload-status.warning) { color:var(--warning); }
+  .upload-sections :global(.upload-status button) { flex:none; border:0; background:none; color:var(--accent); padding:0; font-size:11px; line-height:12px; cursor:pointer; }
+  @media (max-width:1000px) { .upload-sections { grid-template-columns:minmax(0,1fr); } }
   .filter-toggle { transition: none; } .filter-toggle:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .filter-toggle { border-radius: var(--radius-sm); font-size: 0.74rem; padding: 0.2rem var(--space-1); white-space: nowrap; }
   .local-session-card { min-width: 0; overflow-wrap: anywhere; gap: var(--space-2); padding: var(--space-3); }
@@ -414,7 +451,7 @@
   .pill.problem .state { color: var(--danger); }
   p { margin: 0; }
   .home.view.scroll { position: relative; overflow: hidden; }
-  .board { flex: 1; min-height: 0; overflow: hidden; padding-bottom: var(--space-3); }
+  .board { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-3); }
   .board > * { flex-shrink: 0; }
   .board > :global(.panel) { margin-top: 0; }
   .filter-slot { min-width: 0; max-height: 10rem; overflow: auto; }
@@ -452,10 +489,11 @@
   .links-column th:nth-child(1) { width: 19%; }
   .links-column th:nth-child(2) { width: 15%; }
   .links-column th:nth-child(4) { width: 24%; }
-  .records-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
+  .records-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
   .spot-key { position: relative; margin-left: auto; font-size: 0.72rem; }
   .spot-key summary { cursor: pointer; white-space: nowrap; }
   .spot-key > div { position: absolute; z-index: 2; right: 0; top: 100%; width: 15rem; padding: var(--space-3); gap: var(--space-1); background: var(--glass-strong); }
+  .spot-key:not([open]) > div { display: none; }
   .spot-key span { display: flex; align-items: center; gap: var(--space-1); }
   .spot-key i { width: 0.6rem; height: 0.45rem; flex: none; border-radius: 2px; }
   .upload-panels, .upload-panels > .upload-expansion, .spot-key > div {
@@ -478,7 +516,7 @@
     .compact-columns { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 420px auto; }
     .working-column { min-height: 420px; }
     .utility-stack { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 420px; }
-    .records-board { flex: none; grid-auto-rows: 420px; }
+    .records-board { flex: none; grid-template-rows:420px; grid-auto-rows:420px; }
     .column-scroll { overscroll-behavior: auto; }
     .upload-panels { position: fixed; bottom: var(--space-2); left: var(--space-2); right: var(--space-2); max-height: min(50vh, 24rem); }
   }

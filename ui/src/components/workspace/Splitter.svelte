@@ -1,7 +1,7 @@
 <script lang="ts">
-  let { label, horizontal = false, value, min, max, ondelta, onreset, onend = () => {} }: {
+  let { label, horizontal = false, value, min, max, ondelta, onreset, onend = () => {}, inactive = false }: {
     label: string; horizontal?: boolean; value: number; min: number; max: number;
-    ondelta: (delta: number) => void; onreset: () => void; onend?: () => void;
+    ondelta: (delta: number) => void; onreset: () => void; onend?: () => void; inactive?: boolean;
   } = $props();
   let drag: {id: number; at: number} | null = null;
   function down(e: PointerEvent) {
@@ -22,8 +22,9 @@
   }
 </script>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (ARIA range separator is keyboard resizable) -->
-<div role="separator" tabindex="0" aria-label={label} aria-orientation={horizontal ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(value * 100) / 100} aria-valuemin={min} aria-valuemax={max}
-  class="splitter" class:horizontal onpointerdown={down} onpointermove={move} onpointerup={end} onpointercancel={end} onlostpointercapture={end} ondblclick={onreset} onkeydown={key}></div>
+<div role="separator" tabindex={inactive ? -1 : 0} aria-hidden={inactive || undefined} aria-label={label} aria-orientation={horizontal ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(value * 100) / 100} aria-valuemin={min} aria-valuemax={max}
+  class="splitter" class:horizontal class:inactive onpointerdown={down} onpointermove={move} onpointerup={end} onpointercancel={end} onlostpointercapture={end} ondblclick={onreset} onkeydown={key}></div>
 <style>
+  .inactive{visibility:hidden;pointer-events:none;min-width:0!important;min-height:0!important}
   .splitter{touch-action:none;cursor:col-resize;min-width:8px;min-height:8px;border-radius:3px;background:transparent}.horizontal{cursor:row-resize}.splitter:hover,.splitter:focus-visible{background:var(--accent-soft);outline:1px solid var(--accent)}
 </style>

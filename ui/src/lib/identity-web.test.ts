@@ -3,6 +3,42 @@ vi.mock('./platform', () => ({ isDesktop: false, desktopAuth: {}, logInfo: vi.fn
 const { identity } = await import('./identity.svelte');
 const { connectivity } = await import('./connectivity.svelte');
 afterEach(() => { connectivity.reset(); vi.unstubAllGlobals(); });
+it.each([
+  { name: 'binary original', bytes: new Uint8Array([0, 255, 128, 10]), range: 'bytes 0-3/4' },
+  { name: 'resumed subarray', bytes: new Uint8Array([99, 0, 255, 128, 77]).subarray(1, 4), range: 'bytes 1-3/4' },
+  { name: 'empty original', bytes: new Uint8Array(), range: undefined },
+])('sends exact $name bytes through the web upload transport', async ({ bytes, range }) => {
+  const { oversight } = await import('./oversight.svelte'); oversight.reset();
+  identity.target = { server: 'https://upload.invalid', key: 'upload' };
+  identity.state = { signedIn: true, account: { username: 'synthetic' }, offline: false };
+  vi.stubGlobal('sessionStorage', { getItem: () => 'synthetic-token' });
+  const sent = vi.fn(), open = vi.fn(), headers = new Map<string, string>();
+  class UploadXHR {
+    upload = { onprogress: null };
+    onprogress = null;
+    onerror = null;
+    onabort = null;
+    onload: (() => void) | null = null;
+    status = 201;
+    responseText = '{"blob_id":"synthetic-blob"}';
+    open = open;
+    setRequestHeader(name: string, value: string) { headers.set(name, value); }
+    send(body: unknown) {
+      // Blob uploads are opaque (null postDataBuffer) in WebKit interception.
+      expect(body).toBeInstanceOf(ArrayBuffer);
+      sent(Array.from(new Uint8Array(body as ArrayBuffer)));
+      this.onload?.();
+    }
+  }
+  vi.stubGlobal('XMLHttpRequest', UploadXHR);
+  const upload = '00000000-0000-0000-0000-000000000001';
+  expect(await identity.uploadChunk(upload, bytes, range)).toEqual({ status: 201, body: { blob_id: 'synthetic-blob' } });
+  expect(sent).toHaveBeenCalledExactlyOnceWith(Array.from(bytes));
+  expect(open).toHaveBeenCalledExactlyOnceWith('PUT', `https://upload.invalid/v1/tims/reduction/uploads/${upload}/bytes`);
+  expect(headers.get('Content-Type')).toBe('application/octet-stream');
+  expect(headers.get('Authorization')).toBe('Bearer synthetic-token');
+  expect(headers.get('Content-Range')).toBe(range);
+});
 it('shares the web token with the embedded Images viewer on a copy, while Studio handoff remains available', async () => {
   const offlineCopy = 'offline copy as of 2026-11-17 21:49 UTC, read-only';
   vi.stubGlobal('sessionStorage', { getItem: () => 'invented-token' });

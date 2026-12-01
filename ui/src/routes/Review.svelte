@@ -42,6 +42,7 @@
     active: boolean; split?: boolean; images: Snippet<[boolean, string]>;
   } = $props();
   let method = $state('la');
+  $effect(()=>{if(active && shell.timsReviewRun)method='tims';});
   const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth));
   const selectedSpot = $derived(review.selected);
   // Edit opens the selected spot when it is on a published atlas; otherwise the whole mount.

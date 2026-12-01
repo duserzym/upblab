@@ -30,7 +30,7 @@ const calls = (page: Page) => page.evaluate(() => (window as unknown as { __fake
 async function expectMatchingActionTiles(page: Page) {
   // Move off the row so a hovered tile's accent border does not affect comparison.
   await page.getByRole('heading', { name: 'UPb Lab', exact: true }).hover();
-  const tiles = page.getByTestId('open-panel').getByRole('button');
+  const tiles = page.locator('button.action-tile[aria-label]');
   await expect(tiles).toHaveCount(5);
   await expect.poll(() => tiles.evaluateAll(elements => new Set(elements.map(el => {
     const style = getComputedStyle(el);
@@ -146,7 +146,7 @@ for (const desktop of [true, false]) {
       await page.getByRole('button', { name: 'Upload LA-ICP-MS session…', exact: true }).click();
       await expect(page.getByTestId('upload-sessions')).toBeVisible();
       expect(await problems(page, 'Home upload panel')).toEqual([]);
-      await page.getByTestId('open-panel').getByRole('button', { name: 'Upload image set…', exact: true }).click();
+      await page.getByRole('region', { name:'Images uploads',exact:true }).getByRole('button', { name: 'Upload image set…', exact: true }).click();
       await expect(page.getByTestId('upload-images')).toBeVisible();
       await expect(page.getByTestId('upload-sessions')).toBeHidden();
       await page.getByRole('button', { name: 'Close image set upload panel' }).click();
@@ -226,7 +226,7 @@ for (const theme of ['light', 'dark']) {
       await expect(hint).toContainText('Offline: showing data saved on this computer');
       await expect(page.getByTestId('status-pills')).toContainText('Offline · saved data');
       await expectMatchingActionTiles(page);
-      const tiles = page.getByTestId('open-panel').getByRole('button');
+      const tiles = page.locator('button.action-tile[aria-label]');
       for (const tile of await tiles.all()) {
         // Exercise both pointer and keyboard focus while the disconnected hint is visible.
         await tile.hover();
