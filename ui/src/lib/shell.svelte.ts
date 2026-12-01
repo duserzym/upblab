@@ -104,6 +104,9 @@ class Shell {
   timsReduceRequest = $state(0);
   timsReviewRequest = $state(0);
   timsReviewRun = $state<import('./tims-reduction-api').RunSummary | null>(null);
+  capsuleBlankTarget = $state<{lab:string;set:string;position:number;record:import('./tims-api').CapsuleOut;owner:string}|null>(null);
+  capsuleBlankRequest = $state(0);
+  async openCapsuleBlanks(lab: string, set: string, position: number, record: import('./tims-api').CapsuleOut) { this.capsuleBlankTarget={lab,set,position,record,owner:JSON.stringify([identity.target?.server,identity.account?.id,identity.revision,oversight.viewAs?.username])}; this.capsuleBlankRequest++; return this.show('tims'); }
   timsBatch = $state<string | null>(null);
   timsRequest = $state(0);
   timsStep = $state<string | null>(null);

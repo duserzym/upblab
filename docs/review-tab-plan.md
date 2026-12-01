@@ -326,14 +326,18 @@ mount-result read, filtered to that grain or linked spot. History reads the
 fraction audit list and immutable date-revision history on demand. Metadata never
 infers people from unrelated record creators.
 
-The supplied API has no capsule-use blank-history series. The Blanks panel says
-**No blank history recorded**, and separately reports stored current Pbc in pg.
-Pbc is not presented as a capsule blank estimate. Investigation found no defined
-per-capsule blank mass/uncertainty/provenance contract in the stored generic
-settings/results or lab-blank notes. This is case (b); storage approval is needed.
-The inspector states that the data-shape proposal is pending. No speculative
-history endpoint, parsing or trend plot is enabled. Mobile will view any approved
-future history read only. Missing basis/operator fields
+The Blanks tab reads the selected capsule's paged blank history. It plots only
+server-eligible observations and highlights the selected fraction's use, while
+retaining stale and superseded revision flags and stored uncertainty sigma.
+If the selected use is not eligible or its eligibility is unknown, its server
+reason appears above the capsule's eligible history. No mineral or run kind is
+inferred from notes. **Show excluded** lists excluded, unknown and unrecorded
+uses below the plot. **Open in Capsule sets** opens that set and position for
+the three-level history viewer. The Review view has no write controls.
+An older server's 404/405 says **This server does not have capsule blank history
+yet**. The history comes from ADR-0020's observation contract, rather than
+interpreting generic reduction settings as blank estimates. Mobile views the
+same GET history read only. Missing basis/operator fields
 say **not recorded**. A reduction 404/405 disables the picker and says **This
 server does not have TIMS results yet**, while LA Review stays available.
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import IconButton from '../ui/IconButton.svelte';
   import { containedPopover } from '../../lib/contained-popover';
-  import { untrack } from 'svelte';
+  import { getContext, untrack } from 'svelte';
   import GeochemPanel from './GeochemPanel.svelte';
   import QuantityPicker from './QuantityPicker.svelte';
   import { axisLabel, catalogue, resolveQuantity } from '../../lib/geochem';
@@ -13,6 +13,7 @@
     rows: ReviewSpot[]; catalogueRows?: ReviewSpot[]; shownCount?: number; selected: string | null; material?: string; onselect: (s: ReviewSpot) => void;
   } = $props();
   let boards = $state(loadBoards());
+  const visible = getContext<() => boolean>('upbstudio.review-visible') ?? (() => true);
   let width = $state(0), host = $state<HTMLDivElement>();
   let picker = $state<{ panel: string; axis: 'x' | 'y'; anchor: HTMLElement } | null>(null);
   let presetAnchor = $state<HTMLButtonElement>();
@@ -29,7 +30,7 @@
   });
   const viewportKey = (p: Panel) => JSON.stringify([p.id,p.type,p.x,p.y,p.logX,p.logY]);
   $effect(() => {
-    if (!host) return;
+    if (!visible() || !host) return;
     const ro = new ResizeObserver(([e]) => { width=Math.floor(e.contentRect.width); });
     ro.observe(host); return ()=>ro.disconnect();
   });

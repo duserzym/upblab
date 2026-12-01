@@ -4,11 +4,11 @@ export interface ReadPage<T> {items: T[]; next: string | null}
 export const resultScope=()=>JSON.stringify([identity.target?.server,identity.account?.id,identity.revision]);
 export const requestMetrics = {count:0, milliseconds:0};
 /** Identity supplies account-scoped ETag cache, gzip and connect/stall handling. */
-export async function resultRead<T>(path: string): Promise<{body:T;next:string|null}> {
+export async function resultRead<T>(path: string, options?: { optional?: boolean }): Promise<{body:T;next:string|null}> {
   const owner=resultScope();
   const start = performance.now(); requestMetrics.count++;
   try {
-    const reply = await identity.get<T>(path);
+    const reply = await (options ? identity.get<T>(path, options) : identity.get<T>(path));
     if(owner!==resultScope())throw new Error('The account or server changed during the request.');
     if (reply.status !== 200) throw new ApiReadError(reply.status, reply.body, apiReplyMessage(reply));
     return {body:reply.body,next:reply.nextCursor ?? null};

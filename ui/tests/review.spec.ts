@@ -425,8 +425,13 @@ test('hidden Review releases plots and restores its chosen view', async ({ page 
   await expect(diagram.getByRole('radio', { name: 'Tera-Wasserburg', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Geochemistry', exact: true }).click();
   const plots = page.getByTestId('review-view').locator('.uplot');
-  await expect.poll(() => plots.count()).toBeGreaterThan(0);
-  const count = await plots.count();
+  const board = page.getByTestId('geochem-board');
+  // The initial narrow preset precedes ResizeObserver's first measurement.
+  // Wait for the actual board size, rather than capturing a partial mount.
+  const panelCount = (await board.boundingBox())!.width >= 880 ? 6 : 4;
+  await expect(board).toHaveAttribute('data-panel-count', String(panelCount));
+  const count = panelCount - 1; // This fixture has no stored Ti-in-zircon thermometer.
+  await expect(plots).toHaveCount(count);
   const axis = await page.getByTestId('geochem-panel').first().getByRole('button', { name: 'Choose Y axis', exact: true }).textContent();
   await page.getByRole('tab', { name: 'Reduce', exact: true }).click();
   await expect(plots).toHaveCount(0);

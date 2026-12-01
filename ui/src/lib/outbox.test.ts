@@ -164,3 +164,12 @@ it('stops a completed-batch weight refusal without replaying or rewriting its ex
   expect(s.box.attention[0]).toMatchObject({stopped:true,errorCode:'batch_completed',lastStatus:409,body,idempotencyKey:entry.idempotencyKey});
   await s.box.discard(entry.id);expect(s.box.entries).toEqual([]);
 });
+it('keeps capsule blank correction identity and decimal text across restart and retry, stopping reused-key conflicts', async () => {
+  const s=setup();await s.box.activate(A);
+  const body={lab_id:'invented-lab',capsule_set_id:'invented-set',position:1,batch_id:'invented-batch',fraction_id:'invented-use',source:'measured_lab_blank',pb_blank_pg:'0.123000000000000000000001',uncertainty_pg:'0.02',uncertainty_sigma:2,supersedes_id:'invented-earlier',note:'Invented correction'};
+  const entry=await s.box.enqueue({method:'POST',objectKey:'capsule_blank:invented-set:1',path:'/v1/tims/capsule-blank-observations',body});
+  const restored=s.create();await restored.activate(A);
+  s.send.mockRejectedValueOnce(new WriteError(503,{detail:'Invented stall'},'Server returned 503: Invented stall'));s.online();await restored.flush();
+  s.clock(6000);await restored.flush();expect(restored.entries).toEqual([]);expect(s.send.mock.calls.map(([e])=>e.idempotencyKey)).toEqual([entry.idempotencyKey,entry.idempotencyKey]);expect(s.send.mock.calls.every(([e])=>JSON.stringify(e.body)===JSON.stringify(body))).toBe(true);
+  await restored.enqueue({method:'POST',objectKey:entry.objectKey,path:entry.path,body});s.send.mockRejectedValueOnce(new WriteError(409,{code:'idempotency_key_reused',detail:'Invented key conflict'},'Server returned 409: Invented key conflict'));await restored.flush();await vi.waitFor(()=>expect(restored.attention[0]).toMatchObject({lastStatus:409,errorCode:'idempotency_key_reused',stopped:true}));
+});

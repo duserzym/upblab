@@ -1,5 +1,6 @@
 // Invented values and identities only. No real lab or registry records.
 import {batch} from './tims';
+import {blankFixtures} from './tims-blanks';
 import type {BatchDetail} from '../../src/lib/tims-api';
 import {rows as laserRows,session} from './review';
 import {concordia,U238_U235} from '../../src/lib/concordia';
@@ -34,6 +35,7 @@ export const overview=reviewBatch.fractions.map((f,i)=>({sample_weight_mg:f.samp
 export const savedSpec=buildSpec([datasetRef('laicpms_session',session.id,session.session_key,[sampleId]),datasetRef('tims_date_revision',dates[0].id,`${batch.fractions[0].name} · 2026-11-30`,[sampleId])],[sampleId],newSpec().display);
 export const saved={id:'invented-compilation',lab_id:batch.lab_id,name:'Invented mixed compilation',description:'',visibility:'private',revision:2,spec:savedSpec,archived_at:null};
 export const workbenchFixtures:Record<string,unknown>={
+  ...blankFixtures,
   '/v1/labs?limit=200':[{id:batch.lab_id,name:'Invented lab',my_role:'member'}],
   '/v1/samples?limit=200&q=':[{id:sampleId,name:sampleName}],
   '/v1/compilations?limit=200':[{...saved,spec:undefined}],

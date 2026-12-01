@@ -39,7 +39,7 @@ test('TIMS method, capsule/plot/table selection and every inspector tab are read
   await expect(page.locator('[data-panel=left] [data-testid=tims-capsule][aria-pressed=true]')).toHaveCount(1);
   const before=await panelBoxes(page);
   for(const name of ['Capsule','Spike','Blanks','Grain & spots','Metadata','History']){await page.getByRole('tab',{name,exact:true}).click();await expect(page.getByRole('tabpanel',{name,exact:true})).toBeVisible();stableBoxes(before,await panelBoxes(page));}
-  await page.getByRole('tab',{name:'Blanks',exact:true}).click();await expect(page.getByText('No blank history recorded',{exact:true})).toBeVisible();
+  await page.getByRole('tab',{name:'Blanks',exact:true}).click();await expect(page.getByTestId('blank-history')).toBeVisible();
   // The eight clustered fractions intentionally overlap at Fit all; click the isolated inheritance outlier.
   const target=page.locator(`[data-panel=concordia] [data-point-key="${reviewBatch.fractions[8].id}"]`);await target.click();const selected=await target.getAttribute('data-point-key');await expect(table.locator('tr[aria-selected=true]')).toHaveAttribute('data-key',selected!);
   await table.focus();await page.keyboard.press('End');await expect(table.locator('tr[aria-selected=true]')).toContainText(reviewBatch.fractions.at(-1)!.name);

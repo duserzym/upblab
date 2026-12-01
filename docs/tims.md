@@ -719,8 +719,8 @@ The server now supplies latest/count summaries, exact live approval flags,
 friendly author/reviewer names, bounded bulk revision details and sample-weight
 fields. Unsupported older cached revision metadata asks for an online refresh.
 The remaining Review server limits are the ascending acquisition catalog (loaded
-runs cannot promise the globally newest analysis date), absent capsule-use blank
-history, and absent dedicated basis/operator metadata when no canonical field is
+runs cannot promise the globally newest analysis date), and absent dedicated
+basis/operator metadata when no canonical field is
 stored. These remain explicit in the UI. Shared sign-in decisions for external
 apps are informational for this integration; no new authentication is added here.
 
@@ -752,3 +752,81 @@ activation button. Period controls and set editing stay in place. At most ten
 sets render their calendars at once; Previous sets and Next sets browse loaded
 sets without a server request. Load more capsule sets and Load more usage remain
 separate bounded reads, with partial-history indicators preserved.
+
+
+## Capsule blank history
+
+Capsule sets shows its usage heatmaps in a bounded area with internal scrolling
+for additional sets. **Blank history** fills the remaining height, keeping its
+plot visible alongside the first heatmap at 1440 × 900 and 1280 × 800. The
+controls use compact rows; the source/statistics legend sits inside the plot
+frame. Tables, exclusions and entry forms scroll within the section. At
+1024 × 640 the plot also scrolls internally when needed. Capsule points use
+8 px source markers, capped stored-sigma uncertainty bars and rings around
+the current or selected use. **By capsule** chooses a registered set and
+position. **Set average** uses batch or month bins. **All sets** shows the
+combined series across all labs visible to the account, with an optional
+per-set overlay and local legend toggles. Known sets use the device's existing
+capsule-set colours; other visible sets receive distinct palette colours.
+The all-set endpoint does not accept a lab filter, so this scope is stated in
+the panel rather than presented as only the currently selected lab.
+
+**Both** is the default run filter; **Blank runs** and **Zircon** request the
+server's registered run classes. Eligibility and reasons always come from the
+server. Lab blanks and zircon sample uses can contribute. Other minerals and
+unknown uses are not plotted. **Show excluded** lists excluded, unknown and
+unrecorded uses below the capsule plot. In aggregate views the server supplies
+counts and reasons per bin, rather than individual excluded fractions; choose
+By capsule for those details. No per-capsule fan-out is used to assemble a set.
+
+Each capsule assertion retains its date and date basis, batch, fraction,
+mineral, registered run kind, decimal value, source, stored sigma and revision
+state. Source symbols distinguish reduction Pbc, measured lab blank and entered
+assumption. Stale revisions use crosses; superseded assertions remain visible
+and faded. Bars draw the reported absolute uncertainty at its reported 1σ or
+2σ level. Missing uncertainty is labelled, never inferred. Every plotted
+assertion appears in the sortable table, with keyboard row selection linked to
+the shared workspace Plot canvas. Zoom, pan, Fit all and contained hover details
+use the same primitives as Review and Compile.
+
+Set and all-set central values, sample SD and inverse-variance weighted mean
+and uncertainty come directly from the server. The mean line has a ±SD band;
+the weighted series uses diamonds and stored 1σ uncertainty. No mean, standard
+deviation or weight is calculated in the shell. Bin counts distinguish
+assertions from uses and disclose reduced, measured and assumed sources, missing
+or zero uncertainty, stale observations and eligibility changes. Sources can
+coexist: an assumption does not silently replace a measured or reduced value.
+Each loaded bin is complete, while the overall history can still be partial.
+
+Reads use identity's account/server-scoped ETag cache and offline saved-copy
+path, one bounded 200-row page at a time. **Load more blank history** and
+**Load more set overlays** follow opaque cursors only on request. Capsule and
+set views make one GET per page; All sets makes one combined GET and, when
+enabled, one grouped GET. A 404/405 on any optional read says **This server does
+not have capsule blank history yet**. Network and permission failures retain
+HTTP status and the server's explanation. Browsing makes no writes.
+
+Lab members with existing TIMS write access can open **Add measured blank**.
+Its in-flow form offers only the selected capsule's loaded registered uses and
+shows the server's eligibility before saving. A measured lab blank requires a
+registered blank run; an assumption is a separate source. Values and
+uncertainties are sent as decimal text; uncertainty carries a selected sigma.
+An optional measurement date overrides the chemistry-date fallback. A correction
+adds a new assertion with the same source and use, a supersedes ID and a required
+explanation. There is no edit or delete. Save blank here uses the durable
+account-scoped outbox and retains one idempotency key across delivery retries;
+server refusals stay visible in Saved edits. Read-only and view-as viewers have
+no entry action. Membership and the server's write scope remain authoritative.
+
+Review → TIMS → fraction details → **Blanks** uses the same capsule plot,
+highlights the selected use and explains an ineligible or unknown use. If that
+use is on an older page, the panel asks for more history instead of guessing
+its eligibility. **Open in Capsule sets** opens the exact set and position.
+
+Synthetic unit coverage checks parsing, optional routes, paging, stale and
+missing values, server statistics, decimal preservation and write permissions.
+The mocked Playwright suite covers all three levels, filtering, exclusions,
+source/count displays, overlay toggles, Review and navigation, manual correction
+POSTs and idempotency, read-only viewers, older servers, stable frames and
+1440 × 900, 1280 × 800 and 1024 × 640 px in both themes. Chromium/WebKit execution
+is left to the supervisor; no browser validation is claimed here.

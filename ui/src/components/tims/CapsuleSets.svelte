@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, untrack, tick } from 'svelte';
+  import { onMount, onDestroy, setContext, untrack, tick } from 'svelte';
   import { oversight } from '../../lib/oversight.svelte';
   import { identity } from '../../lib/identity.svelte';
   import { timsRights } from '../../lib/tims-rights.svelte';
@@ -8,6 +8,8 @@
   import { missingBsuDefaults } from '../../lib/tims-defaults';
   import { OnlineAction, ReplyScope } from '../../lib/tims-requests';
   import History from './History.svelte';
+  import BlankHistory from './BlankHistory.svelte';
+  import { shell } from '../../lib/shell.svelte';
   import CapsuleUsageHeatmap from './CapsuleUsageHeatmap.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { addDays, viewQuery } from '../../lib/tims-batch-list';
@@ -20,6 +22,9 @@
   let { lab, active: visible = true }: { lab: string; active?: boolean } = $props();
   let rows = $state.raw<CapsuleOut[]>([]), page = $state.raw<ListPage<CapsuleOut> | null>(null), busy = $state(false), error = $state('');
   let selected = $state<CapsuleOut | null>(null), creating = $state(false), name = $state(''), code = $state(''), positions = $state(15), notes = $state(''), confirm = $state(false);
+  // Editing uses the content pane without discarding the history or fetching
+  // it again on close. Hidden canvases still follow the shared cleanup path.
+  setContext('upbstudio.review-visible',()=>visible&&!selected&&!creating);
   let creation = new OnlineAction<CapsuleOut>(); const defaultActions = new Map<string, OnlineAction<CapsuleOut>>();
   const today = new Date().toISOString().slice(0, 10);
   let colors = $state.raw(new CapsuleColors(null, '')), colorRevision = $state(0);
@@ -167,16 +172,18 @@
 </script>
 <section class="stack capsule-sets" aria-label="Capsule sets">
   <header class="row set-toolbar">
-    <div><h2>Capsule sets</h2><p class="small muted">Daily usage across all registered sets. Select a day to open its batch details.</p></div>
+    <div><h2>Capsule sets</h2><p class="small muted">Daily capsule-step usage. Select a day for batch details.</p></div>
     <div class="row controls">
+      <label class="archive-filter"><input type="checkbox" bind:this={archiveToggle} bind:checked={showArchived} /> Show archived sets</label>
       <button class="btn primary" disabled={!canCreate || saving || !!onlineOnlyReason()} title={onlineOnlyReason()} onclick={event => edit(null, event.currentTarget)}>New capsule set</button>
       <button class="btn" disabled={!canCreate || saving || busy || !page || !!onlineOnlyReason() || !!page?.nextCursor || !missing.length} title={page?.nextCursor ? 'Load the remaining capsule sets before checking missing defaults.' : onlineOnlyReason()} onclick={() => confirm = true}>Add BSU-IGL defaults</button>
     </div>
   </header>
-  <label class="archive-filter"><input type="checkbox" bind:this={archiveToggle} bind:checked={showArchived} /> Show archived sets</label>
   {#if feedback}<p class="small" role="status">{feedback}</p>{/if}
   {#if !palette.persistent}<p class="small muted">Color storage is unavailable; colors last for this screen only.</p>{/if}
   {#if error}<p class="error" role="status">{error}</p>{/if}
+  <div class="capsule-content" class:editing={!!selected||creating}>
+  <div class="usage-area" role="region" aria-label="Capsule usage">
   {#if shown.length}
     <div class="panel usage-toolbar">
       <div class="row controls">
@@ -189,7 +196,7 @@
       <div class="row legend small muted" role="group" aria-label="Daily capsule-step records">
         <span>Capsule-step records:</span>{#each ['No loaded records', '0–4', '5–9', '10–14', '15+'] as label, level}<span class="legend-band"><i style:background={level ? `var(--heat-${level})` : 'var(--plot-grid)'} aria-hidden="true"></i>{label}</span>{/each}
       </div>
-      <p class="small muted">Capsules count again for each dated step. Arrow keys move by day or week; Enter opens details; Escape closes them.</p>
+      {#if !usageError}<p class="small muted usage-help">Capsules count again at each step. Arrows: day/week · Enter: details · Esc: close.</p>{/if}
       {#if usageBusy}<p class="small muted" role="status">{usagePage ? 'Loading more usage…' : 'Loading usage…'}</p>{/if}
       {#if usageError}<div class="row controls"><p class="error" role="status">{usageError}</p><button class="btn small" onclick={() => void loadUsage(!!usagePage)}>Retry usage</button></div>{/if}
       {#if usagePage?.nextCursor}<div class="row controls"><p class="small muted">Partial history: {usageRows.length} batches loaded.</p><button class="btn small" disabled={usageBusy} onclick={() => void loadUsage(true)}>Load more usage</button></div>{/if}
@@ -217,8 +224,11 @@
   </div>
   {#if error && !saving}<button class="btn" onclick={() => void load()}>Reload capsule sets</button>{/if}
   {#if page?.nextCursor}<button class="btn" disabled={busy} onclick={() => void load(true)}>Load more capsule sets</button>{/if}
+  </div>
+  <BlankHistory sets={shell.capsuleBlankTarget?.lab===lab&&!shown.some(s=>s.id===shell.capsuleBlankTarget?.set)?[shell.capsuleBlankTarget.record,...shown]:shown} {lab} active={visible} {palette} capsule={shell.capsuleBlankTarget?.lab===lab?shell.capsuleBlankTarget:null} />
+</div>
 {#if selected || creating}
-  <section class="panel stack" aria-label="Capsule set editor">
+  <section class="panel stack set-editor" aria-label="Capsule set editor">
     <div class="row"><h3 bind:this={editorHeading} tabindex="-1">{creating ? 'New capsule set' : `${selected?.name} ${selected?.code}`}</h3><button class="btn" type="button" disabled={saving} onclick={close}>Close set</button>{#if selected}<History kind="capsule_set" id={selected.id} />{/if}</div>
     {#if selected && !selected.active}<p class="small muted">Archived. Historical batches and usage are kept. Restore this set to offer it for new batches.</p>{/if}
     <form class="stack" onsubmit={e => { e.preventDefault(); void save(); }}>
@@ -238,14 +248,23 @@
 </section>
 <style>
   h2,h3,p{margin:0}
-  .capsule-sets{gap:10px;min-width:0;overflow-wrap:anywhere}
+  .capsule-sets{flex:1;min-height:0;gap:8px;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+  .capsule-content{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+  .capsule-content.editing{display:none}
+  .usage-area{height:clamp(160px,28.5vh,248px);flex:none;min-width:0;overflow:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;scrollbar-gutter:stable}
+  .usage-area > *{flex:none}
+  .set-editor{flex:1;min-height:0;overflow:auto;margin:0}
+  .set-editor form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .set-editor form :global(.color-picker),.set-editor form > label:has(textarea),.set-editor form > p,.set-editor form > button{grid-column:1 / -1}
+  .set-editor form > button{justify-self:end}
   .row{flex-wrap:wrap}
   .panel{padding:12px;min-width:0}
   .set-toolbar{justify-content:space-between;align-items:center;gap:10px}
   .set-toolbar h2{margin-bottom:3px}
   .controls{gap:6px;align-items:center}
-  .usage-toolbar{display:grid;gap:6px;padding:8px 10px;margin:0;border:1px solid var(--hairline);border-radius:var(--radius);background:var(--glass)}
-  .usage-toolbar{justify-items:start}
+  .usage-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;margin:0;border:1px solid var(--hairline);border-radius:var(--radius);background:var(--glass)}
+  .usage-help{flex-basis:100%;font-size:11px}
+  .usage-toolbar .error{padding:2px 6px;font-size:11px}
   .range{font-size:12px}
   .period-label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted)}
   .period-label select{height:28px;padding:3px 6px;font-size:12px}
@@ -271,6 +290,7 @@
   form label{display:grid;gap:4px}
   form input:not([type=checkbox]),textarea{min-width:0;width:100%}
   @media(max-width:700px){
+    .set-editor form{grid-template-columns:minmax(0,1fr)}
     .set-row{grid-template-columns:minmax(0,1fr);gap:5px;padding:8px}
     .set-heading{grid-row:auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
     .set-edit{margin-left:0}

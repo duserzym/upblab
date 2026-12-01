@@ -9,6 +9,10 @@ export interface Mark {
   strokeWidth?: number;
   dash?: number[];
   marker?: string;
+  /** Marker diameter in CSS pixels. */
+  markerSize?: number;
+  /** Add screen-space end caps to a two-endpoint uncertainty path. */
+  errorCaps?: boolean;
   spot: ReviewSpot;
   seriesKey?: string;
   point?: Point;

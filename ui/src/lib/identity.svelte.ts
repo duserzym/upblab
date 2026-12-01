@@ -460,7 +460,7 @@ class Identity {
   }
 
   /** GET a UPbDB read endpoint as the signed-in account. */
-  async get<T>(path: string): Promise<ApiReply<T>> {
+  async get<T>(path: string, options?: { optional?: boolean }): Promise<ApiReply<T>> {
     if (!this.target) throw new Error('No UPbDB server is configured yet.');
     const target = this.target, revision = this.revision;
     let reply: ApiReply<T>;
@@ -471,7 +471,9 @@ class Identity {
       throw err;
     }
     if (this.target?.server === target.server && this.target?.key === target.key && revision === this.revision) {
-      connectivity.report(reply);
+      // An unsupported or refused optional feature does not establish recovery
+      // from cached reads. Otherwise merely opening it can release queued edits.
+      if (!options?.optional || reply.status === 200 && !reply.error) connectivity.report(reply);
       if (!reply.cached && reply.status === 200 && path === '/v1/accounts/me' && !oversight.viewAs)
         this.changed({ signedIn: this.signedIn, account: reply.body as Account, offline: false, offlineCopy: reply.offlineCopy });
     }

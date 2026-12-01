@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/home.spec.ts", "tests/offline.spec.ts", "tests/compile.spec.ts", "tests/review-tims.spec.ts", "tests/review-workspace.spec.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/home.spec.ts", "tests/offline.spec.ts", "tests/compile.spec.ts", "tests/review-tims.spec.ts", "tests/review-workspace.spec.ts", "tests/tims-blank-history.spec.ts"]
 }

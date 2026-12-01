@@ -39,8 +39,7 @@ for(const size of [{width:1440,height:900},{width:1280,height:800},{width:1024,h
     if(await expand.isVisible())await expand.click();
     const boxes=await panelBoxes(page);
     await page.getByRole('tab',{name:'Blanks',exact:true}).click();
-    await expect(page.getByRole('tabpanel',{name:'Blanks',exact:true})).toContainText('data-shape proposal is pending approval');
-    await expect(page.getByRole('tabpanel',{name:'Blanks',exact:true})).toContainText('Pbc is a stored result');
+    await expect(page.getByRole('tabpanel',{name:'Blanks',exact:true})).toContainText('Blank history');
     stableBoxes(boxes,await panelBoxes(page));
     for(const tab of ['Metadata','Spike','Capsule']){await page.getByRole('tab',{name:tab,exact:true}).click();stableBoxes(boxes,await panelBoxes(page));}
     expect((await calls(page)).filter(([command,args])=>command==='api_get'&&String(args?.path).startsWith('/v1/tims/reduction/acquisitions?'))).toEqual([]);

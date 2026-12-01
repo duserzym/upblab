@@ -20,7 +20,7 @@
   import { niceTicks, tickText } from './plot-ticks';
   import { observePlotSize } from './plot-size';
   import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], legend = true, sharedHover = true, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
+  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
     toolbar?: Snippet;
@@ -40,8 +40,14 @@
     logX?: boolean;
     logY?: boolean;
     xTicks?: string[];
+    xValueFormat?: (value: number) => string;
+    yAxisInset?: number;
+    plotLabel?: string;
+    pointActions?: boolean;
+    hoverSummary?: boolean;
     legend?: boolean;
     sharedHover?: boolean;
+    keyboardPoints?: boolean;
     viewport?: Bounds | null;
     onbox?: (bounds: Bounds) => void;
     ontoggle?: (spot: ReviewSpot) => void;
@@ -56,6 +62,7 @@
   let menuAnchor = $state<HTMLElement>();
   let menuSpot = $state<ReviewSpot | null>(null);
   async function openMenu(spot: ReviewSpot, anchor: HTMLElement) {
+    if (!pointActions) return;
     onselect(spot);
     menuSpot = spot; menuAnchor = anchor;
     await tick();
@@ -401,6 +408,13 @@
           if (mark.path) {
             if (mark.path.some(valid)) count(series, 'paths');
             path(u, mark.path); ctx.stroke();
+            if (mark.errorCaps) {
+              ctx.beginPath();
+              for (const p of [mark.path[0], mark.path.at(-1)]) if (valid(p)) {
+                const [x,y]=pixel(u,p);ctx.moveTo(x-5*dpr,y);ctx.lineTo(x+5*dpr,y);
+              }
+              ctx.stroke();
+            }
             if (active) for (const p of mark.path) if (valid(p)) {
               const [x, y] = pixel(u, p); ctx.beginPath(); ctx.arc(x, y, 4 * dpr, 0, 2 * Math.PI); ctx.stroke(); count(series, 'rings');
             }
@@ -410,7 +424,7 @@
           if (centre) {
             count(series, 'points');
             const [x, y] = centre;
-            const r=3*dpr;
+            const r=(mark.markerSize??6)/2*dpr;
             if(mark.marker==='square') pen.fill.rect(x-r,y-r,2*r,2*r);
             else if(mark.marker==='triangle') {pen.fill.moveTo(x,y-r*1.3);pen.fill.lineTo(x+r,y+r);pen.fill.lineTo(x-r,y+r);pen.fill.closePath();}
             else if(mark.marker==='diamond') {pen.fill.moveTo(x,y-r*1.4);pen.fill.lineTo(x+r,y);pen.fill.lineTo(x,y+r*1.4);pen.fill.lineTo(x-r,y);pen.fill.closePath();}
@@ -444,7 +458,10 @@
     const updateTargets = (u: uPlot) => {
       if (!chart) return;
       const dpr = u.ctx.canvas.width / u.width, left = u.bbox.left / dpr, top = u.bbox.top / dpr;
-      const next = (sharedHover ? data.marks : []).flatMap(m => {
+      const keyed = new Set<string>();
+      const next = (keyboardPoints ? data.marks : []).flatMap(m => {
+        if (keyed.has(m.spot.key)) return [];
+        keyed.add(m.spot.key);
         const p = m.point ?? m.path?.find(valid);
         if (!valid(p)) return [];
         const x = left + u.valToPos(p[0], 'x'), y = top + u.valToPos(p[1], 'y');
@@ -460,9 +477,9 @@
     // Log axes: label and grid only whole decades (uPlot's default draws every minor line).
     const decades = (_u: uPlot, splits: number[]) => splits.map(v => v != null && v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : null);
     const plotHost = host;
-    const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, 0] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
-      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
-        { label: isotopeLabel(untrack(() => yLabel)), labelSize: 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
+    const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
+      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
+        { label: isotopeLabel(untrack(() => yLabel)), ...(yAxisInset ? {labelFont:'bold 12px system-ui'} : {}), labelSize: yAxisInset ? 24 : 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: '11px system-ui', ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
     };
     const plot = untrack(() => new uPlot(opts, [[], []], plotHost));
@@ -681,7 +698,7 @@
 </script>
 {#snippet secondaryNavigation()}
   <label class="zoom-axis">Zoom
-    <select aria-label="Concordia zoom axes" title="Axes affected by the zoom buttons and scroll wheel" bind:value={zoomAxis}>
+    <select aria-label={`${plotLabel} zoom axes`} title="Axes affected by the zoom buttons and scroll wheel" bind:value={zoomAxis}>
       <option value="both">Both axes</option><option value="x">X only</option><option value="y">Y only</option>
     </select>
   </label>
@@ -689,7 +706,7 @@
 {#if compact}
   <div class="plot-toolbar">
     {@render toolbar?.()}
-    <div class="compact-navigation" role="group" aria-label="Concordia navigation">
+    <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
       <IconButton size="small" icon="zoom-in" label="Zoom in" onclick={() => zoom(0.67)} />
       <IconButton size="small" icon="zoom-out" label="Zoom out" onclick={() => zoom(1.5)} />
       <IconButton size="small" icon="fit" label="Fit all" onclick={() => viewport = null} />
@@ -708,7 +725,7 @@
 <div class="chart" class:compact data-tool={tool} class:navigable={!!onbox} class:panning={tool === 'pan'} bind:this={chart} data-testid="review-plot" data-viewport={JSON.stringify(bounds)} data-drawn={'{}'} data-point-count={pointTargets.length} data-hovered-key={sharedHover ? review.hoveredKey ?? '' : ''}>
   <div class="point-targets" style:visibility={gesturing ? 'hidden' : 'visible'}>
   {#each pointTargets as t (t.spot.key)}
-    <button class="point-target" aria-haspopup="menu" aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
+    <button class="point-target" aria-haspopup={pointActions ? 'menu' : undefined} aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
@@ -718,7 +735,7 @@
       style:width="{Math.abs(box.start[0] - box.end[0])}px" style:height="{Math.abs(box.start[1] - box.end[1])}px"></div>
   {/if}
   {#if bandHovered}<div class="tooltip band-tooltip small" role="tooltip">{bandTitle}</div>{/if}
-  {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" style:left="{tooltip.x}px" style:top="{tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
+  {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
 </div>
 <div popover="manual" role="menu" tabindex="-1" aria-label="Spot actions" class="panel stack spot-menu" bind:this={menu} use:containedPopover={{ anchor: () => menuAnchor, w: 220, h: ontoggle ? 190 : 150 }} onkeydown={menuKey}>
   <button class="btn" role="menuitem" disabled={!menuSpot?.atlasProjectId} title={menuSpot?.atlasProjectId ? 'Edit in grainatlas (E)' : 'No published images'} onclick={() => act('atlas')}>Edit in grainatlas <kbd>E</kbd></button>
@@ -726,7 +743,7 @@
   {#if ontoggle}<button class="btn" role="menuitem" onclick={() => act('hide')}>Hide spot</button>{/if}
 </div>
 {#if onbox && !compact}
-  <div class="navigation row wrap" role="group" aria-label="Concordia navigation">
+  <div class="navigation row wrap" role="group" aria-label={`${plotLabel} navigation`}>
     <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
     <div class="navigation-secondary">{@render secondaryNavigation()}</div>
     <IconButton size="small" icon="zoom-in" label="Zoom in" title="Zoom in about the center" onclick={() => zoom(0.67)} />
@@ -768,5 +785,6 @@
   .legend .dimmed {opacity:0.45;}
   i { width:10px;height:10px;flex:none;border-radius:50%; }
   .band-tooltip{left:8px;bottom:8px;max-width:calc(100% - 16px)!important;max-height:calc(100% - 16px);overflow:hidden;}
-  .tooltip { position:absolute;pointer-events:none;background:var(--plot-bg);border:1px solid var(--hairline);padding:5px;max-width:190px;overflow-wrap:anywhere; }
+  .tooltip.summary{max-width:calc(100% - 16px);box-sizing:border-box}
+  .tooltip { position:absolute;pointer-events:none;background:var(--plot-bg);border:1px solid var(--hairline);padding:5px;max-width:190px;max-height:calc(100% - 16px);overflow:hidden;overflow-wrap:anywhere; }
 </style>
