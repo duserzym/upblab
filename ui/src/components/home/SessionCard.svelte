@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MethodIcon from '../ui/MethodIcon.svelte';
   import Facts from '../ui/Facts.svelte';
   import { displayDate } from '../../lib/display-date';
   import MetaChip from '../ui/MetaChip.svelte';
@@ -25,6 +26,7 @@
 </script>
 <article class="panel session-card" class:dense data-testid="session-card">
   <div class="heading">
+    <MethodIcon kind="la" size={16} />
     <button class="main mono" title={`Session: ${s.session_key}. Spots: ${counts}. ${status.text}`} aria-label="Open session {s.session_key}" onclick={() => void shell.handleLink(`upbdb://session/${s.id}`, 'home')}><span class="key">{s.session_key}</span></button>
     {#if togglePin}<PinButton label={s.session_key} {pinned} toggle={togglePin} />{/if}
     <span class="mineral"><MetaChip text={s.material || 'Unspecified'}>{#snippet icon()}<MineralIcon mineral={s.material} />{/snippet}</MetaChip></span>

@@ -380,3 +380,34 @@ small { font-size: var(--font-label); }
     scroll-behavior: auto !important;
   }
 }
+
+/* Approved V2 method identity; state and plotted dataset colours are independent. */
+:root {
+ --method-la: #0072b2; --method-la-fill: #75b5da; --method-la-soft: #e5f1fa; --method-la-top: #f6fbff;
+ --method-tims: #ad5015; --method-tims-fill: #e9aa74; --method-tims-soft: #fbecdf; --method-tims-top: #fff9f2;
+ --method-images: #8252c2; --method-images-fill: #b79bdf; --method-images-soft: #efe8fa; --method-images-top: #faf7ff;
+ --method-log: #007d5d; --method-log-fill: #6dbba5; --method-log-soft: #e3f3ed; --method-log-top: #f4fcf8;
+ --method-compile: #2f6fde; --method-compile-fill: #93b2ed; --method-compile-soft: #e6edfc; --method-compile-top: #f7faff;
+ --method-run: #1d8054; --method-run-fill: #83bd9b; --method-run-soft: #e5f2e9; --method-run-top: #f7fcf8;
+ --method-highlight: rgba(255,255,255,.85); --method-shadow: rgba(31,45,80,.10);
+}
+@media (prefers-color-scheme: dark) {
+ :root:not([data-theme='light']) {
+ --method-la: #56b4e9; --method-la-fill: #27749a; --method-la-soft: #152f42; --method-la-top: #21445c;
+ --method-tims: #ffab72; --method-tims-fill: #a56a42; --method-tims-soft: #3e2b23; --method-tims-top: #533b2d;
+ --method-images: #c4a3f5; --method-images-fill: #7c60a4; --method-images-soft: #30263f; --method-images-top: #443356;
+ --method-log: #3fd3a4; --method-log-fill: #268d70; --method-log-soft: #16382f; --method-log-top: #204b3f;
+ --method-compile: #7aa7ff; --method-compile-fill: #4c75bd; --method-compile-soft: #202f4b; --method-compile-top: #2c4266;
+ --method-run: #70d58e; --method-run-fill: #408b58; --method-run-soft: #20372a; --method-run-top: #2c4a36;
+ --method-highlight: rgba(255,255,255,.12); --method-shadow: rgba(0,0,0,.28);
+ }
+}
+:root[data-theme='dark'] {
+ --method-la: #56b4e9; --method-la-fill: #27749a; --method-la-soft: #152f42; --method-la-top: #21445c;
+ --method-tims: #ffab72; --method-tims-fill: #a56a42; --method-tims-soft: #3e2b23; --method-tims-top: #533b2d;
+ --method-images: #c4a3f5; --method-images-fill: #7c60a4; --method-images-soft: #30263f; --method-images-top: #443356;
+ --method-log: #3fd3a4; --method-log-fill: #268d70; --method-log-soft: #16382f; --method-log-top: #204b3f;
+ --method-compile: #7aa7ff; --method-compile-fill: #4c75bd; --method-compile-soft: #202f4b; --method-compile-top: #2c4266;
+ --method-run: #70d58e; --method-run-fill: #408b58; --method-run-soft: #20372a; --method-run-top: #2c4a36;
+ --method-highlight: rgba(255,255,255,.12); --method-shadow: rgba(0,0,0,.28);
+}

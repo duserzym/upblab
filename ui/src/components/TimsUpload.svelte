@@ -63,7 +63,7 @@
   $effect(() => { if(!active)return; const handler=(e:Event)=>{void native((e as CustomEvent<string[]>).detail);}; window.addEventListener('tims-upload-paths',handler); return()=>window.removeEventListener('tims-upload-paths',handler); });
 </script>
 <section class="glass panel home-upload-card" data-native-upload="tims" aria-label="TIMS uploads" aria-describedby="tims-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={drop}>
-  <header class="upload-heading"><Icon kind="tims" /><h2>TIMS</h2>
+  <header class="upload-heading"><Icon kind="tims" size={40} /><h2>TIMS</h2>
     {#if eligible.length>1 || cursor}<select aria-label="TIMS upload lab" title="Destination lab" bind:value={lab} disabled={busy||timsUpload.busy}><option value="">Choose lab</option>{#each eligible as l}<option value={l.id}>{l.name||l.handle||l.id}</option>{/each}</select>{/if}
   </header>
   <p id="tims-upload-description" class="upload-description" title={detail}>Raw runs, workbooks and folders</p>

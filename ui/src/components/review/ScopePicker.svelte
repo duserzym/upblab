@@ -3,6 +3,7 @@
   let prompted = false;
 </script>
 <script lang="ts">
+  import MethodIcon from '../ui/MethodIcon.svelte';
   import Facts from '../ui/Facts.svelte';
   import { ownerName } from '../../lib/records.svelte';
   import { tick, untrack, type Snippet } from 'svelte';
@@ -96,7 +97,7 @@
       <button class="btn picker-field session-field" class:primary={!review.scope} class:open={open === 'scope'}
         aria-label="Choose review scope" aria-expanded={open === 'scope'} aria-controls="review-picker-drawer"
         title={name} bind:this={sessionField} onclick={() => void toggle('scope')}>
-        {@render icon('m2 6 8-4 8 4-8 4zm0 4 8 4 8-4M2 14l8 4 8-4', 'leading')}
+        <span class="leading"><MethodIcon kind={review.scope?.kind === 'mount' ? 'images' : 'la'} size={16} /></span>
         <span class="field-text"><small>{review.scope?.kind === 'mount' ? 'Mount' : 'Session'}</small><span class="value">{name}</span></span>
         {#if review.scope}<span class="facts"><Facts values={{Material: session?.material, Spots: session?.acquisition_count ?? mount?.spot_count ?? review.rows.length}} /></span>{/if}
         {@render icon('m5 7 5 5 5-5', 'chevron')}
@@ -105,7 +106,7 @@
         <span class="breadcrumb" aria-hidden="true">›</span>
         <button class="btn picker-field run-field" class:open={open === 'run'} aria-label="Review run"
           aria-expanded={open === 'run'} aria-controls="review-picker-drawer" title={runValue} bind:this={runField} onclick={() => void toggle('run')}>
-          {@render icon('M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 3v5l3 2', 'leading')}
+          <span class="leading"><MethodIcon kind="run" size={16} /></span>
           <span class="field-text"><small>Run</small><span class="value">{runValue}</span></span>
           {#if resolved}{@const badge = runBadge(resolved, runs)}<span class="badge facts {badge.tone}">{badge.text}</span>{/if}
           {@render icon('m5 7 5 5 5-5', 'chevron')}
@@ -181,6 +182,7 @@
   .value {font-size:var(--font-label);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .facts {font-size:var(--font-label);white-space:nowrap;}
   svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;flex:none;}
+  .leading {display:flex;align-items:center;justify-content:center;width:18px;height:18px;flex:none;}
   .chevron {width:14px;height:14px;transition:transform var(--motion);}
   .open .chevron {transform:rotate(180deg);}
   .breadcrumb {color:var(--text-muted);font-size:var(--font-heading);}

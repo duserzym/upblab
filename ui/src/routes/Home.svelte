@@ -212,13 +212,13 @@
     {#if !isDesktop}<input bind:this={laserInput} aria-label="Laser log file" type="file" accept=".lase" hidden onchange={laserChosen} />{/if}
     <div class="upload-sections" aria-label="Upload methods">
       <section class="glass panel home-upload-card" data-home-upload="images" aria-label="Images uploads" aria-describedby="images-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'images')}>
-        <header class="upload-heading"><Icon kind="images" /><h2>Images</h2></header>
+        <header class="upload-heading"><Icon kind="images" size={40} /><h2>Images</h2></header>
         <p id="images-upload-description" class="upload-description" title="Drop an SEM package, image set or grainatlas project. Publish mount images, then Review.">SEM packages, image sets and projects</p>
         <div class="upload-buttons"><button class="btn action-tile" aria-label="Upload image set…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Publish mount images, then Review'} aria-controls="home-upload-images" onclick={() => startUpload('images')}><Icon kind="images" /><strong>Upload image set…</strong></button></div>
         <div class="upload-status" role="status" aria-label="Image upload status"><span title={upload.images.open ? upload.images.error || upload.images.outcome : ''}>{upload.images.open ? upload.images.error || upload.images.outcome || 'Preparing image handoff…' : 'Drop images here or choose a set'}</span></div>
       </section>
       <section class="glass panel home-upload-card" data-home-upload="sessions" aria-label="LA-ICP-MS uploads" aria-describedby="laser-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'sessions')}>
-        <header class="upload-heading"><Icon kind="session" /><h2>LA-ICP-MS</h2></header>
+        <header class="upload-heading"><Icon kind="session" size={40} /><h2>LA-ICP-MS</h2></header>
         <p id="laser-upload-description" class="upload-description" title="Drop a Rich CSV, per-spot export or session folder. Tie a .lase log to its sessions with Laser log.">Rich CSVs, per-spot exports and sessions</p>
         <div class="upload-buttons">
           <button class="btn action-tile" aria-label="Upload LA-ICP-MS session…" disabled={!!oversight.viewAs} title={oversight.viewAs ? READ_ONLY_REASON : 'Import a session, then Review'} aria-controls="home-upload-sessions" onclick={() => startUpload('sessions')}><Icon kind="session" /><strong>Upload session…</strong></button>
@@ -422,7 +422,9 @@
   .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:var(--control-height) 20px var(--control-height) var(--control-height); height:142px; min-width:0; margin:0; padding:6px var(--space-3); gap:2px; }
   .upload-sections :global(.upload-heading) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
   .upload-sections :global(h2) { font-size:var(--font-body); margin:0; }
-  .upload-sections :global(svg) { width:18px; height:18px; }
+  .upload-sections :global(.upload-heading > svg), .upload-sections :global(.upload-buttons > .btn > svg) { width:18px; height:18px; }
+  /* The 40 px mark uses the existing header track and its surrounding padding. */
+  .upload-sections :global(.upload-heading > .method-icon) { position:relative; top:-1px; }
   .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:var(--font-label); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .upload-sections :global(.upload-buttons) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
   .upload-sections :global(.upload-buttons .btn) { height:var(--control-height); padding:0 var(--space-2); font-size:var(--font-label); white-space:nowrap; border-radius:var(--radius-sm); gap:var(--space-1); }

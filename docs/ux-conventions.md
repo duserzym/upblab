@@ -268,3 +268,27 @@ Do not use `transition: all` or animate width, height, top or left.
 Review, Compile and TIMS. Centre these surfaces so wide screens grow gutters.
 Settings and Account retain their narrower measures. Sessions retains the full
 native/hosted module content box. These caps do not alter stored pane proportions.
+
+## Method icons (2026-12-02)
+
+`ui/src/components/ui/MethodIcon.svelte` identifies `la` (LA-ICP-MS), `tims`, `images`, `log`
+(laser log), `compile` and `run` (reduction settings). It uses the approved
+V2 filled silhouettes and finer contours: LA-b zircon pits, TIMS-a ribbon
+and COMP-b deck with merge badge. Use 16 px in rows, buttons and scope
+fields, 24 px in headings and 40 px on Home upload cards. The 16 px drawings
+omit fine details; do not shrink a larger drawing instead.
+
+Each kind uses `--method-{kind}` with `-fill`, `-soft` and `-top` companions,
+plus `--method-highlight` and `--method-shadow`, defined in `tokens.css`
+for light and dark. These identify methods, independently of status and plot
+colours. Beside visible text, omit `label` so the icon is decorative
+(`aria-hidden="true"`). Used alone, provide `label` for its accessible name.
+Keep mineral artwork and `DatasetSymbol` for their existing meanings.
+UPbDB mirrors the component and tokens in its own UI for hosted session cards.
+
+Review's scope and reduction-run fields keep their text values visible when
+space is tight. Their decorative leading method icons yield when the header
+container is 1000 px wide or less; short Session/Mount/Run captions yield at
+1100 px or less. In the standard viewport checks, the leading icons are
+hidden at 1024 px and shown at 1280 px and above. This keeps the header on
+one row without clipping its controls.
