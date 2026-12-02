@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installFakeTauri } from './fake-tauri';
-import { fixtures, batch as original, publishedVersion, lab } from './fixtures/tims';
+import { fixtures, batch as original, lab, sheetSolutions, sheetVersion } from './fixtures/tims';
 import { routeTimsAtlas } from './tims-atlas-helpers';
 import { timsRegionBoxes, expectTimsRegionsStable, timsWellBoxes, expectTimsWellsStable } from './tims-layout';
 import { type SingleBulkInput, type MultiBulkInput, type BulkResult } from '../src/lib/tims-group';
@@ -14,10 +14,10 @@ const writes = (page: Page) => page.evaluate(() => (window as unknown as { __fak
 async function reply(page: Page, route: string, body: unknown, status = 200) {
   await page.evaluate(({ route, body, status }) => { (window as unknown as { __fake: { apiReplies: Record<string, unknown> } }).__fake.apiReplies[route] = { status, body }; }, { route, body, status });
 }
-async function start(page: Page, detail: BatchDetail = batch) {
+async function start(page: Page, detail: BatchDetail = batch, extra: Record<string, unknown> = {}) {
   await routeTimsAtlas(page);
   await page.route('**/modules/manifest.json', route => route.fulfill({ json: { modules: [] } }));
-  await page.addInitScript(installFakeTauri, { signedIn: true, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims' }, fixtures: { ...fixtures, [path]: detail, [`/v1/tims/column-protocols?limit=2&lab=${lab}`]: [] } });
+  await page.addInitScript(installFakeTauri, { signedIn: true, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims' }, fixtures: { ...fixtures, [path]: detail, [`/v1/tims/column-protocols?limit=2&lab=${lab}`]: [], ...extra } });
   await page.goto('./');
   await page.getByRole('region', { name: 'Batch list', exact: true }).getByRole('button', { name: 'Krogh; 2026-11-06', exact: true }).click();
   await expect(capsules(page).first()).toBeVisible();
@@ -110,27 +110,29 @@ test('Mixed values stay out of the payload; 409 requires a refreshed review', as
   await expect(editor(page).getByLabel('Fraction notes')).toBeEnabled();
 });
 
-test('group spike version and weighing metadata, then Tab/Enter weights and Shift+Tab', async ({ page }) => {
-  await start(page); await selectTwo(page);
+test('group spike prefers the lab sheet, then saves metadata and Tab/Enter weights', async ({ page }) => {
+  await start(page, batch, { '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion }); await selectTwo(page);
   const step = batch.steps.find(s => s.method_code === 'SP-TIMS-SPIKE')!;
   const card = editor(page);
   await openSection(page, step.id);
   await card.getByRole('button', { name: /^(Change|Choose spike)$/ }).click();
   const picker = card.getByRole('region', { name: 'Spike version picker' });
-  await picker.getByLabel('Solution', { exact: true }).selectOption(publishedVersion.solution_id);
-  await picker.getByLabel('Subfraction', { exact: true }).selectOption(publishedVersion.subfraction_id);
-  await picker.getByLabel('Version', { exact: true }).selectOption(publishedVersion.id);
+  await picker.getByLabel('Solution', { exact: true }).selectOption(sheetVersion.solution_id);
+  await expect(picker.getByLabel('Subfraction', { exact: true })).toHaveValue(sheetVersion.subfraction_id);
+  await expect(picker.getByLabel('Version', { exact: true })).toHaveValue(sheetVersion.id);
+  expect(await writes(page)).toEqual([]);
   await picker.getByRole('button', { name: 'Use version' }).click();
   await card.getByLabel('Weighed at (UTC)', { exact: true }).fill('2026-11-27T12:00');
   await card.getByLabel('Weighed by', { exact: true }).fill('Synthetic analyst');
   await card.getByLabel('Balance readability (g)').fill('0.00001');
-  const set = { spike_version_id: publishedVersion.id, weighed_at: '2026-11-27T12:00:00.000Z', weighed_by_name: 'Synthetic analyst', weighed_by_id: null, balance_readability_g: '0.00001' };
+  const set = { spike_version_id: sheetVersion.id, weighed_at: '2026-11-27T12:00:00.000Z', weighed_by_name: 'Synthetic analyst', weighed_by_id: null, balance_readability_g: '0.00001' };
   const input: SingleBulkInput = { target: 'spike', step_id: step.id, fraction_ids: batch.fractions.map(f => f.id), set, expected: Object.fromEntries(batch.fractions.map(f => [f.id, null])) };
   const updated = structuredClone(batch);
+  updated.spike_versions[sheetVersion.id] = sheetVersion;
   updated.fraction_step_records = updated.fractions.map(f => ({ ...f, id: `pending-${f.id}`, updated_at: '2026-11-27T12:00:00Z', fraction_id: f.id, step_id: step.id, parameters: {}, skipped: false, outcome: '', outcome_note: '', spike_metadata: set }));
   await reply(page, `POST ${bulkPath}`, { batch: updated, previous: {}, previous_default: null, skipped_fraction_ids: [] });
   await card.getByRole('button', { name: 'Preview group edit', exact: true }).click();
-  await expect(card.getByLabel('Group edit preview')).toContainText(`${publishedVersion.solution_name} ${publishedVersion.version}`);
+  await expect(card.getByLabel('Group edit preview')).toContainText(`${sheetVersion.solution_name} ${sheetVersion.version}`);
   await card.getByRole('button', { name: 'Confirm group edit' }).click();
   await expect(card).toContainText('Group edit saved.');
   expect((await writes(page))[0].body).toEqual(multi(input));

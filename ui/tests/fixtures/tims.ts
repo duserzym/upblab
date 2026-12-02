@@ -36,6 +36,10 @@ export const solutions: SpikeSolution[] = [{
     { ...base, id: labVersion.subfraction_id, lab_id: lab, origin: 'overlay', sub_id: 'unassigned', name: labVersion.subfraction_name, notes: '', versions: [compact(earlierVersion), compact(labVersion), compact(withdrawnVersion)] },
   ],
 }, labSolution];
+// A competing lab sheet transcription, with invented composition and an arbitrary
+// version label: preference must use source metadata, never a solution/version name.
+export const sheetVersion: VersionOut = { ...labVersion, id: 'invented-sheet-current', version: 'workbook-copy', source: 'reduction_sheets', source_display: 'Invented lab reduction workbook', composition: { concentrations: { '235U': { value: 7e-10 } }, ratios: {} } };
+export const sheetSolutions: SpikeSolution[] = [{ ...solutions[0], subfractions: solutions[0].subfractions.map(sub => sub.id === sheetVersion.subfraction_id ? { ...sub, versions: [...sub.versions, compact(sheetVersion)] } : sub) }, ...solutions.slice(1)];
 export const recipe: RecipeOut = { ...base, id: 'invented-recipe', lab_id: lab, mineral: 'zircon', name: 'Invented zircon recipe', active: true, revision: 2, notes: '', steps: [{ method_code: 'SP-TIMS-CA', parameters: { temperature_c: 190 } }] };
 export const plan: PickNotePlan = { lab_id: lab, filename: '', first_line: 1, last_line: 1, summary: { ok: 1, refused: 0, skipped: 0, ignored: 0 }, batches: [{ set_id: 'set-k', started_on: '2026-11-06', action: 'create', id: null, recipe: { name: recipe.name } }], lines: [{ number: 1, text: 'K1-z1:S 1', kind: 'pick', parsed: { started_on: '2026-11-06' }, resolved: { sample: { id: 'sample-a', name: 'Synthetic-A', project_code: 'DEMO-2026' }, set: { id: 'set-k', name: 'Krogh', code: 'K' }, mount: { id: 'mount-demo', label: 'Invented mount S' }, spot: { id: 'spot-1', label: 'S 1' }, grain: { id: 'grain-1', label: 'Invented grain one' }, capsule_label: 'K1', fraction_name: 'z1' }, status: 'ok', code: '', message: 'Resolved spot and grain.', refusals: [], normalisations: ['Fraction name normalised to z1.'] }] };
 export const fixtures: Record<string, unknown> = {

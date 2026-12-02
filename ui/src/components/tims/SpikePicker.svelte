@@ -5,6 +5,7 @@
   import { identity } from '../../lib/identity.svelte';
   import { ReplyScope } from '../../lib/tims-requests';
   import { spikeVersionName } from '../../lib/tims-display';
+  import { preferredSheetVersion, sheetFirstVersions } from '../../lib/spike-preference';
   let { value = '', disabled = false, resolving = false, lab = '', knownVersions = {}, onchange, ondetail }: {
     value?: string; disabled?: boolean; resolving?: boolean; lab?: string; knownVersions?: Record<string, VersionOut>;
     ondetail?: (detail: VersionOut) => void;
@@ -45,6 +46,20 @@
     try { const v = knownVersions[id] ?? (selectedDetail?.id === id ? selectedDetail : await tims.version(id)); if (gen === generation && current()) detail = v; }
     catch (e) { if (gen === generation && current()) error = String(e); }
   }
+  function chooseSolution(id: string) {
+    solution = id; subfraction = ''; candidate = ''; detail = null; generation++; error = '';
+    const selected = solutions.find(s => s.id === id);
+    const preferred = selected && preferredSheetVersion(selected, lab);
+    if (preferred) {
+      subfraction = preferred.subfraction.id;
+      void review(preferred.version.id);
+    }
+  }
+  function chooseSubfraction(id: string) {
+    subfraction = id; candidate = ''; detail = null; generation++; error = '';
+    const preferred = id && selected && preferredSheetVersion(selected, lab, id);
+    if (preferred) void review(preferred.version.id);
+  }
 </script>
 <div class="stack picker">
   <div class="row spike-line"><p class="small selected-version" title={selectedName || value || undefined}>{#if value && selectedVersion}<Facts values={{Spike: selectedVersion.solution_name, Version: selectedVersion.version}} />{:else}Spike: {value ? selectedName || 'Details unavailable' : resolving ? 'Loading default spike…' : 'Choose spike'}{/if}</p>
@@ -53,12 +68,12 @@
   {#if open && onchange}
     <section class="panel stack" aria-label="Spike version picker">
       {#if busy}<p class="small" role="status">Loading spike solutions…</p>{/if}
-      <label>Solution <select aria-label="Solution" bind:value={solution} onchange={() => { subfraction = ''; candidate = ''; detail = null; generation++; }}><option value="">Choose solution</option>{#each solutions.filter(s => s.active) as s}<option value={s.id}>{s.name}{s.spike_type ? ` (type: ${s.spike_type})` : ''}</option>{/each}</select></label>
+      <label>Solution <select aria-label="Solution" value={solution} onchange={e => chooseSolution(e.currentTarget.value)}><option value="">Choose solution</option>{#each solutions.filter(s => s.active) as s}<option value={s.id}>{s.name}{s.spike_type ? ` (type: ${s.spike_type})` : ''}</option>{/each}</select></label>
       {#if page?.nextCursor}<button class="btn" type="button" disabled={busy} onclick={() => void load(true)}>Load more solutions</button>{/if}
-      <label>Subfraction <select aria-label="Subfraction" bind:value={subfraction} onchange={() => { candidate = ''; detail = null; generation++; }}><option value="">Choose subfraction</option>{#each selected?.subfractions.filter(s => !lab || !s.lab_id || s.lab_id === lab) ?? [] as s}<option value={s.id}>{s.name}</option>{/each}</select></label>
+      <label>Subfraction <select aria-label="Subfraction" value={subfraction} onchange={e => chooseSubfraction(e.currentTarget.value)}><option value="">Choose subfraction</option>{#each selected?.subfractions.filter(s => !lab || !s.lab_id || s.lab_id === lab) ?? [] as s}<option value={s.id}>{s.name}</option>{/each}</select></label>
       <label class="check"><input type="checkbox" bind:checked={older} /> Show older versions</label>
       {#if older}<p class="small warning">Superseded versions are historical. Check before using an older calibration.</p>{/if}
-      <label>Version <select aria-label="Version" value={candidate} onchange={e => void review(e.currentTarget.value)}><option value="">Choose version</option>{#each sub?.versions.filter(v => v.status === 'current' || older && v.status === 'superseded') ?? [] as v}<option value={v.id} disabled={v.status === 'withdrawn'}>Version: {v.version}. Status: {v.status === 'current' ? 'current' : `${v.status} (not current)`}</option>{/each}</select></label>
+      <label>Version <select aria-label="Version" value={candidate} onchange={e => void review(e.currentTarget.value)}><option value="">Choose version</option>{#each (sub ? sheetFirstVersions(sub, lab) : []).filter(v => v.status === 'current' || older && v.status === 'superseded') as v}<option value={v.id} disabled={v.status === 'withdrawn'}>Version: {v.version}. Status: {v.status === 'current' ? 'current' : `${v.status} (not current)`}</option>{/each}</select></label>
       {#if candidate}
       {#if detail && detail.id === candidate}<button class="btn" type="button" disabled={disabled || detail.status === 'withdrawn'} onclick={() => { if (detail) onchange?.(detail.id, detail, selected?.spike_type); open = false; }}>Use version</button>
       {:else}<p class="small muted">{error || 'Loading version…'}</p>{/if}

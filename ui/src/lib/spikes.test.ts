@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { compile } from 'svelte/compiler';
 import source from '../components/tims/Spikes.svelte?raw';
-import { solutions, publishedVersion, labVersion, lab } from '../../tests/fixtures/tims';
+import { solutions, publishedVersion, labVersion, lab, sheetSolutions, sheetVersion } from '../../tests/fixtures/tims';
+import { preferredSheetVersion, sheetFirstVersions } from './spike-preference';
 import { TimsReadError, type ListPage, type SpikeSolution, type VersionOut, type SpikeDefault } from './tims-api';
 vi.mock('./identity.svelte', () => ({ identity: { target: { server: 'https://invented.example' }, account: { id: 'invented' }, revision: 1 } }));
 import { identity } from './identity.svelte';
@@ -29,7 +30,7 @@ function spikes(items = solutions) {
   const owner = client.state(lab);
   const api = {
     spikes: vi.fn().mockResolvedValue(page(items)),
-    version: vi.fn<(id: string) => Promise<VersionOut>>().mockImplementation(async id => id === publishedVersion.id ? publishedVersion : labVersion),
+    version: vi.fn<(id: string) => Promise<VersionOut>>().mockImplementation(async id => [publishedVersion, sheetVersion, labVersion].find(v => v.id === id) ?? labVersion),
     patchVersion: vi.fn(),
     spikeDefault: vi.fn<(lab: string) => Promise<SpikeDefault>>().mockResolvedValue({ id: null, lab_id: lab, default_spike_solution_id: null, version: publishedVersion, source: 'single_current' }),
   };
@@ -38,7 +39,7 @@ function spikes(items = solutions) {
   let instance!: { makeDefault: () => Promise<void>; loadDefault: () => Promise<void>; spikeDefault: SpikeDefault | null; choose: (id: string, owner: string | null, refresh?: boolean) => Promise<void>; load: (more?: boolean) => Promise<void>; selectSolution: (solution: SpikeSolution) => void; rows: SpikeSolution[]; version: VersionOut | null; solutionId: string; versionId: string };
   const destroy: (() => void)[] = [];
   stops.push(client.effect_root(() => {
-    instance = new Function('$', 'untrack', 'onDestroy', 'onMount', 'tims', 'identity', 'ReplyScope', 'OnlineAction', 'timsRights', 'TimsReadError', 'outbox', 'props', setup)(client, client.untrack, (fn: () => void) => destroy.push(fn), () => {}, api, identity, ReplyScope, class { send = action.send; }, rights, TimsReadError, { pending: () => [] }, { get lab() { return client.get(owner); } });
+    instance = new Function('$', 'untrack', 'onDestroy', 'onMount', 'tims', 'identity', 'ReplyScope', 'OnlineAction', 'timsRights', 'TimsReadError', 'outbox', 'preferredSheetVersion', 'sheetFirstVersions', 'props', setup)(client, client.untrack, (fn: () => void) => destroy.push(fn), () => {}, api, identity, ReplyScope, class { send = action.send; }, rights, TimsReadError, { pending: () => [] }, preferredSheetVersion, sheetFirstVersions, { get lab() { return client.get(owner); } });
   }));
   stops.push(() => destroy.forEach(fn => fn())); flushSync();
   return { instance, api, rights, action, lab: (id: string) => { client.set(owner, id); flushSync(); } };
@@ -50,6 +51,14 @@ it('selects the first solution and prefers its published current master even whe
   expect(s.instance.version?.id).toBe(publishedVersion.id);
   expect(s.api.version).toHaveBeenCalledExactlyOnceWith(publishedVersion.id);
   expect(s.api.patchVersion).not.toHaveBeenCalled();
+});
+it('opens the unique lab sheet before the master or generic lab version without changing the lab setting', async () => {
+  const s = spikes(sheetSolutions); await settle();
+  expect(s.instance.version?.id).toBe(sheetVersion.id);
+  expect(s.api.version).toHaveBeenCalledExactlyOnceWith(sheetVersion.id);
+  expect(s.action.send).not.toHaveBeenCalled(); expect(s.api.patchVersion).not.toHaveBeenCalled();
+  await s.instance.choose(labVersion.id, lab); await settle();
+  expect(s.instance.version?.id).toBe(labVersion.id);
 });
 it('falls back to the first current version and handles a solution without any current version', async () => {
   const s = spikes([{ ...solutions[0], subfractions: [solutions[0].subfractions[1]] }]); await settle();
@@ -83,11 +92,13 @@ it('does not cache or display an old lab reply in the new scope', async () => {
   await s.instance.choose(labVersion.id, 'another-invented-lab');
   expect(s.api.version).toHaveBeenCalledTimes(4); expect(s.instance.version?.notes).not.toBe('Old scope');
 });
-it('publishes thousands of rows with one automatic detail read and pages only on demand', async () => {
-  const items = Array.from({ length: 3000 }, (_, i) => ({ ...solutions[0], id: `invented-${i}`, name: `Invented spike ${i}` }));
-  const s = spikes(items); await settle();
+it.each([false, true])('publishes thousands of rows with one automatic detail read and pages only on demand (sheet: %s)', async sheet => {
+  const items = Array.from({ length: 3000 }, (_, i) => ({ ...(sheet ? sheetSolutions[0] : solutions[0]), id: `invented-${i}`, name: `Invented spike ${i}` }));
+  const started = performance.now(), s = spikes(items); await settle();
+  console.info(`Mock spike catalogue: sheet=${sheet}, rows=3000, initial_ms=${(performance.now() - started).toFixed(2)}, list_reads=${s.api.spikes.mock.calls.length}, detail_reads=${s.api.version.mock.calls.length}`);
   expect(s.instance.rows).toHaveLength(3000);
   expect(s.api.spikes).toHaveBeenCalledTimes(1); expect(s.api.version).toHaveBeenCalledTimes(1);
+  expect(s.instance.versionId).toBe(sheet ? sheetVersion.id : publishedVersion.id);
   const next = vi.fn().mockResolvedValue(page([solutions[1]]));
   s.api.spikes.mockResolvedValueOnce({ ...page(items, next), nextCursor: 'invented-next' });
   await s.instance.load(); expect(next).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { installFakeTauri, type FakeOptions } from './fake-tauri';
-import { fixtures, batch, lab, version, publishedVersion } from './fixtures/tims';
+import { fixtures, batch, lab, version, publishedVersion, sheetSolutions, sheetVersion } from './fixtures/tims';
 import { batchReadiness } from '../src/lib/tims-readiness';
 import { timsRegionBoxes, expectTimsRegionsStable, timsWellBoxes, expectTimsWellsStable, expectPuckBoardFits, expectTimsBenchFills } from './tims-layout';
 import { routeTimsAtlas } from './tims-atlas-helpers';
@@ -33,6 +33,32 @@ async function selectVersion(card: Locator) {
   await picker.getByRole('button', { name: 'Use version' }).click();
 }
 const missingSpike = { ...batch, spikes: [] };
+test('required spike suggests the lab sheet while a recorded capsule keeps its original version', async ({ page }) => {
+  await start(page, { fixtures: { '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion, [`/v1/tims/labs/${lab}/spike-default`]: { id: 'invented-settings', lab_id: lab, default_spike_solution_id: sheetVersion.solution_id, version: sheetVersion, source: 'default' } } });
+  await step(page, 3); await page.getByTestId('tims-capsule').nth(1).click();
+  const card = page.getByRole('region', { name: 'Required capsule spike' });
+  await expect(card).toContainText(`Version: ${version.version}`);
+  await card.getByRole('button', { name: 'Change', exact: true }).click();
+  const picker = card.getByRole('region', { name: 'Spike version picker' });
+  await picker.getByLabel('Solution', { exact: true }).selectOption(sheetVersion.solution_id);
+  await expect(picker.getByLabel('Version', { exact: true })).toHaveValue(sheetVersion.id);
+  await expect(card.locator('.selected-version')).toContainText(`Version: ${version.version}`);
+  expect(await writes(page)).toEqual([]);
+  await picker.getByLabel('Subfraction', { exact: true }).selectOption(publishedVersion.subfraction_id);
+  await picker.getByLabel('Version', { exact: true }).selectOption(publishedVersion.id);
+  await picker.getByRole('button', { name: 'Use version', exact: true }).click();
+  await expect(card.locator('.selected-version')).toContainText(`Version: ${publishedVersion.version}`);
+  expect(await writes(page)).toEqual([]);
+});
+test('an unassigned required spike accepts a server-resolved sheet default without a catalogue download', async ({ page }) => {
+  const unassigned = { ...missingSpike, default_spike_version_id: null, steps: batch.steps.map(s => s.id === 'spike-step' ? { ...s, parameters: {}, notes: '' } : s) };
+  await start(page, { fixtures: { [batchPath]: unassigned, [`/v1/tims/labs/${lab}/spike-default`]: { id: 'invented-settings', lab_id: lab, default_spike_solution_id: sheetVersion.solution_id, version: sheetVersion, source: 'default' } } });
+  await step(page, 3);
+  await expect(page.getByRole('region', { name: 'Required capsule spike' })).toContainText(`Spike: ${sheetVersion.solution_name} Version: ${sheetVersion.version}`);
+  expect(await writes(page)).toEqual([]);
+  const catalogueReads = await page.evaluate(() => (window as unknown as { __fake: { calls: [string, { path?: string }][] } }).__fake.calls.filter(([command, args]) => command === 'api_get' && args?.path?.startsWith('/v1/tims/spikes?')));
+  expect(catalogueReads).toEqual([]);
+});
 test('guided navigation, next incomplete, persistence and browsing without writes', async ({ page }) => {
   await start(page);
   await expect(rail(page).getByRole('button', { name: /^Batch & capsule set,/ })).toHaveAttribute('aria-current', 'step');

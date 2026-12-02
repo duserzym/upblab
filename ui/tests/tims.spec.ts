@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { installFakeTauri, type FakeOptions } from './fake-tauri';
-import { fixtures, batch, lab, plan, recipe, version, solutions, publishedVersion, labVersion, earlierVersion } from './fixtures/tims';
+import { fixtures, batch, lab, plan, recipe, version, solutions, publishedVersion, labVersion, earlierVersion, sheetVersion, sheetSolutions } from './fixtures/tims';
 import { capsuleMount, correctionElements, correctionFixtures, correctionGrain, correctionSpot, correctedFraction, replacementPath } from './fixtures/tims-capsules';
 import { routeTimsAtlas } from './tims-atlas-helpers';
 import { problems } from './problems';
@@ -304,6 +304,31 @@ test('spike picker chooses registered versions without composition review and ke
   await step.getByRole('button', { name: /^(Change|Choose spike)$/ }).click();
   await expect(picker.getByLabel('Solution', { exact: true }).getByRole('option')).toHaveCount(solutions.length + 1);
   expect(await readCount(page, '/v1/tims/spikes?limit=500')).toBe(1);
+});
+test('single weighing suggests the lab sheet and lets the analyst keep a generic current version', async ({ page }) => {
+  await start(page, { fixtures: { '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion } });
+  await openBatch(page); const step = await openStep(page, 'Spiking');
+  await step.getByRole('button', { name: 'Edit step', exact: true }).click();
+  await step.getByRole('button', { name: /^(Change|Choose spike)$/ }).click();
+  const picker = step.getByRole('region', { name: 'Spike version picker' });
+  await picker.getByLabel('Solution', { exact: true }).selectOption(sheetVersion.solution_id);
+  await expect(picker.getByLabel('Subfraction', { exact: true })).toHaveValue(sheetVersion.subfraction_id);
+  await expect(picker.getByLabel('Version', { exact: true })).toHaveValue(sheetVersion.id);
+  await expect(picker.getByLabel('Version', { exact: true }).getByRole('option')).toHaveCount(3); // Placeholder, sheet and generic current.
+  await expect(picker.getByLabel('Version', { exact: true }).getByRole('option').nth(1)).toHaveAttribute('value', sheetVersion.id);
+  expect(await writes(page)).toEqual([]);
+  await picker.getByLabel('Version', { exact: true }).selectOption(labVersion.id);
+  await picker.getByRole('button', { name: 'Use version', exact: true }).click();
+  await expect(step).toContainText(`Spike: ${labVersion.solution_name} Version: ${labVersion.version}`);
+  expect(await writes(page)).toEqual([]); // Step save is a separate deliberate action.
+});
+test('Spikes opens the lab sheet while keeping public and generic calibrations visible', async ({ page }) => {
+  await start(page, { fixtures: { '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion } });
+  const { composition, detail } = await openSpikes(page);
+  await expect(composition).toContainText(sheetVersion.version);
+  await expect(detail.getByRole('row', { name: `View ${labVersion.version}; Not yet assigned to a bottle or batch` })).toBeVisible();
+  await expect(detail.getByRole('row', { name: `View ${publishedVersion.version}; ${publishedVersion.subfraction_name}` })).toBeVisible();
+  expect(await writes(page)).toEqual([]);
 });
 test('shared spike composition fits 320 px on the Spikes settings page', async ({ page }) => {
   await start(page);
@@ -1180,12 +1205,39 @@ test('new batch quietly pins the lab default and Change opens the existing picke
 
 test('lab owners Make default on Spikes and see the Default chip', async ({ page }) => {
   const setting = { id: 'invented-settings', lab_id: lab, default_spike_solution_id: null, version: null, source: 'choose' };
-  await start(page, { fixtures: { '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: 'owner' }], [`/v1/tims/labs/${lab}/spike-default`]: setting } });
+  await start(page, { fixtures: { '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: 'owner' }], [`/v1/tims/labs/${lab}/spike-default`]: setting, '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion } });
   const { detail, catalogue } = await openSpikes(page);
-  await reply(page, `PUT /v1/tims/labs/${lab}/spike-default`, 200, { ...setting, default_spike_solution_id: publishedVersion.solution_id, version: publishedVersion, source: 'default' });
+  await reply(page, `PUT /v1/tims/labs/${lab}/spike-default`, 200, { ...setting, default_spike_solution_id: sheetVersion.solution_id, version: sheetVersion, source: 'default' });
   await detail.getByRole('button', { name: 'Make default', exact: true }).click();
   await expect(catalogue.getByRole('button', { name: solutions[0].name, exact: true })).toContainText('Default');
+  await expect(detail).toContainText(`New batches use Version: ${sheetVersion.version}.`);
   expect((await writes(page))[0]).toMatchObject({ method: 'PUT', path: `/v1/tims/labs/${lab}/spike-default`, body: { default_spike_solution_id: publishedVersion.solution_id } });
+});
+test('new batches accept the server sheet default and preserve an explicit generic override', async ({ page }) => {
+  await start(page, { fixtures: { '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/labs/${lab}/spike-default`]: { id: 'invented-settings', lab_id: lab, default_spike_solution_id: sheetVersion.solution_id, version: sheetVersion, source: 'default' } } });
+  await page.getByRole('button', { name: 'New batch', exact: true }).click();
+  const form = page.getByRole('form', { name: 'New batch', exact: true });
+  await expect(form).toContainText(`Spike: ${sheetVersion.solution_name} Version: ${sheetVersion.version}`);
+  await form.getByRole('button', { name: 'Change', exact: true }).click();
+  const picker = form.getByRole('region', { name: 'Spike version picker' });
+  await picker.getByLabel('Solution', { exact: true }).selectOption(sheetVersion.solution_id);
+  await expect(picker.getByLabel('Version', { exact: true })).toHaveValue(sheetVersion.id);
+  await picker.getByLabel('Version', { exact: true }).selectOption(labVersion.id);
+  await picker.getByRole('button', { name: 'Use version', exact: true }).click();
+  await form.getByLabel('Active capsule set').selectOption(batch.capsule_set_id);
+  await reply(page, 'POST /v1/tims/batches', 200, batch);
+  await form.getByRole('button', { name: 'Create batch', exact: true }).click();
+  await expect.poll(() => writes(page)).toHaveLength(1);
+  expect((await writes(page))[0].body.spike_version_id).toBe(labVersion.id);
+});
+test('an unresolved server default is explained without silently changing the lab setting', async ({ page }) => {
+  await start(page, { fixtures: { [`/v1/tims/labs/${lab}/spike-default`]: { id: 'invented-settings', lab_id: lab, default_spike_solution_id: sheetVersion.solution_id, version: null, source: 'choose' }, '/v1/tims/spikes?limit=500': sheetSolutions, [`/v1/tims/spikes/versions/${sheetVersion.id}`]: sheetVersion } });
+  const { detail } = await openSpikes(page);
+  await expect(detail).toContainText('The server has not resolved a unique default version.');
+  await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Batches', exact: true }).click();
+  await page.getByRole('button', { name: 'New batch', exact: true }).click();
+  await expect(page.getByRole('form', { name: 'New batch', exact: true }).getByRole('button', { name: 'Choose spike', exact: true })).toBeVisible();
+  expect(await writes(page)).toEqual([]);
 });
 
 

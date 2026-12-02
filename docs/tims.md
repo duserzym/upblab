@@ -251,8 +251,9 @@ archived sets. Pending metadata edits overlay catalog reads so an offline rename
 or archive is respected until sent or discarded. BSU defaults still inspect
 the entire loaded catalog, including archived sets, before adding missing ones.
 
-Spikes has a compact solution list and a detail view, with the published master
-calibration selected first when present. Current calibrations appear first;
+Spikes has a compact solution list and a detail view. A unique current version
+from this lab's reduction sheet opens first; otherwise the published master
+calibration opens when present. Current calibrations appear first;
 earlier versions are disclosed on request. Composition tables show reference
 precision, uncertainties and provenance, with Full precision for stored numbers.
 Version details are reused within the current lab and identity scope. Status and
@@ -576,13 +577,42 @@ batch step. A nullable batch pin also keeps the setup choice when steps are
 added later without a recipe. Existing batch and capsule pins always win over a
 later default.
 
-A single current lab-private calibration of the default solution takes precedence
-over its public master. Multiple current lab calibrations require Choose spike;
-no bottle is guessed. Without a configured solution, exactly one active current
+The current UPbDB resolver gives a single current lab-private calibration of the
+default solution precedence over its public master. Multiple current lab
+calibrations require Choose spike; no bottle is guessed. Without a configured
+solution, exactly one active current
 version visible to this lab is the fallback. Otherwise a plain sentence explains
 Choose spike. Change opens the existing picker without composition review. An
 older server without this setting also offers Choose spike. Weights, weighing
 metadata, required per-capsule additions and validation are unchanged.
+
+### Lab reduction-sheet preference (2026-12-02)
+
+When choosing a solution in any spike picker, a unique current version belonging
+to this lab with registry source `reduction_sheets` is suggested, including its
+subfraction. It also appears first in that subfraction's version options. Choosing
+the subfraction directly uses the same rule. This applies to single weighing,
+session bottles, group edits, required capsule spikes, and new-batch overrides.
+Use version accepts the suggestion into the draft; the usual save or group
+confirmation still applies. Other current versions and the public master remain
+available. Earlier versions remain under Show older versions. Multiple sheet
+versions or bottles require a choice. A deliberate choice stays selected, and
+opening the picker never replaces a recorded capsule, batch or session pin.
+
+The rule uses the source key, not a solution name, version label or citation text.
+For the present ET2535 registry it suggests the lab's `sheet-template` values from
+UPbR26XML. The same rule serves ET535 and any future BSU-1 sheet transcription;
+BSU-1 currently has no `reduction_sheets` version. No composition is calculated
+or copied by the shell.
+
+Make default still saves only the lab's solution choice. Automatic defaults are
+resolved by UPbDB, without downloading the catalogue. The server must prefer a
+unique current lab `reduction_sheets` version within that solution before its
+generic lab calibration. Until the matching server resolver update is deployed,
+ET2535's two current lab versions still return Choose spike. Spikes shows whether
+the server resolved a version; its composition preview is not a saved version
+preference. On an older server, choose ET2535 in the picker and accept the sheet
+suggestion explicitly. CODEX_REPORT.md contains the exact server follow-up.
 
 Group sections and previews scroll inside the existing inspector. The region
 stability checks cover selection, opening and collapsing sections, preview and

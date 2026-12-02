@@ -7,6 +7,7 @@
   import { tims, TimsReadError, type ListPage, type SpikeSolution, type SpikeSubfraction, type CompactVersion, type VersionOut, type VersionStatus, type SpikeDefault } from '../../lib/tims-api';
   import { isotopeLabel, subfractionLabel, versionStatusLabel } from '../../lib/spike-format';
   import { shortCitation } from '../../lib/spike-reference';
+  import { preferredSheetVersion, sheetFirstVersions } from '../../lib/spike-preference';
   import { onlineOnlyReason, outbox } from '../../lib/outbox.svelte';
   import History from './History.svelte';
   import Composition from './Composition.svelte';
@@ -50,6 +51,9 @@
   const currentCount = (s: SpikeSolution) => s.subfractions.reduce((n, sub) => n + sub.versions.filter(v => listedVersion(v).status === 'current').length, 0);
   function selectSolution(solution: SpikeSolution) {
     solutionId = solution.id; selection++; version = null; versionId = ''; versionBusy = false;
+    const listed = { ...solution, subfractions: solution.subfractions.map(sub => ({ ...sub, versions: sub.versions.map(listedVersion) })) };
+    const preferred = preferredSheetVersion(listed, lab);
+    if (preferred) { void choose(preferred.version.id, preferred.subfraction.lab_id); return; }
     const master = solution.subfractions.find(sub => sub.origin === 'registry' && sub.sub_id === 'master' && sub.versions.some(v => listedVersion(v).status === 'current'));
     const sub = master ?? solution.subfractions.find(sub => sub.versions.some(v => listedVersion(v).status === 'current'));
     const initial = sub?.versions.find(v => listedVersion(v).status === 'current');
@@ -156,13 +160,16 @@
       <article class="stack detail" aria-label="Selected spike">
         <header class="stack detail-heading">
           <h3>{selected.name}</h3>
-          {#if spikeDefault?.default_spike_solution_id === selected.id}<StatusChip text="Default" />{:else if defaultSupported && timsRights.canEditLabProtocol(lab)}<button class="btn small" type="button" disabled={!selected.active || defaultBusy || !!onlineOnlyReason()} onclick={() => void makeDefault()}>Make default</button>{/if}
+          {#if spikeDefault?.default_spike_solution_id === selected.id}
+            <StatusChip text="Default" />
+            <p class="small muted">{spikeDefault.version ? `New batches use Version: ${spikeDefault.version.version}.` : 'The server has not resolved a unique default version. Choose spike when creating a batch.'}</p>
+          {:else if defaultSupported && timsRights.canEditLabProtocol(lab)}<button class="btn small" type="button" disabled={!selected.active || defaultBusy || !!onlineOnlyReason()} onclick={() => void makeDefault()}>Make default</button>{/if}
           {#if selected.registry_id && selected.registry_id !== selected.name}<p class="small muted">{selected.registry_id}</p>{/if}
           {#if selected.description}<p class="small">{selected.description}</p>{/if}
           <div class="row"><MetaChip text={selected.origin === 'registry' ? 'EARTHTIME' : 'Lab'} />{#if !selected.active}<StatusChip text="Inactive" />{/if}<span class="small muted" aria-label={selected.isotopes.length ? `${selected.isotopes.join('–')} tracer` : undefined}>{selected.isotopes.length ? `${selected.isotopes.map(isotopeLabel).join('–')} tracer` : `Spike type ${selected.spike_type}`}</span></div>
         </header>
         {#each selected.subfractions as sub (sub.id)}
-          {@const current = sub.versions.filter(v => listedVersion(v).status === 'current')}
+          {@const current = sheetFirstVersions({ ...sub, versions: sub.versions.map(listedVersion) }, lab).filter(v => v.status === 'current')}
           {@const earlier = sub.versions.filter(v => listedVersion(v).status !== 'current')}
           <section class="stack calibration" aria-label={subfractionLabel(sub.sub_id, sub.name)}>
             <header><h4>{sub.origin === 'registry' && sub.sub_id === 'master' ? 'EARTHTIME master solution' : subfractionLabel(sub.sub_id, sub.name)}</h4><p class="small muted">{sub.origin === 'registry' && sub.sub_id === 'master' ? 'Published calibration' : "This lab's calibrations"}</p></header>
