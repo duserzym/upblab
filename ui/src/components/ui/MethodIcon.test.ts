@@ -62,3 +62,30 @@ it('names standalone icons without exposing the SVG a second time', () => {
   expect(html).not.toMatch(/<span[^>]*aria-hidden/);
   expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*focusable="false"/);
 });
+
+for (const kind of kinds) for (const size of [16, 18, 24, 40] as const) {
+  it(`reuses ${kind} geometry and accessibility in the ${size} px line variant`, () => {
+    const tile = render(MethodIcon, { props: { kind, size } }).body;
+    const line = render(MethodIcon, { props: { kind, size, variant: 'line' } }).body;
+    // Compare the artwork, excluding the compile badge's non-painting mask.
+    const artwork = (html: string) => html.replace(/<defs>.*?<\/defs>/s, '').match(/<(?:path|rect|circle)[^>]*>/g);
+    expect(artwork(line)).toEqual(artwork(tile));
+    expect(tile).toContain('data-variant="tile"');
+    expect(line).toContain('data-variant="line"');
+    expect(line).toMatch(/class="[^"]*\bline\b/);
+    expect(line).toContain(`--icon-size:${size}px`);
+    expect(line).toContain(`data-drawing="${size <= 18 ? 'small' : 'regular'}"`);
+    expect(line).toMatch(/<span[^>]*aria-hidden="true"/);
+    const named = render(MethodIcon, { props: { kind, size, variant: 'line', label: kind } }).body;
+    expect(named).toMatch(new RegExp(`<span[^>]*role="img"[^>]*aria-label="${kind}"`));
+  });
+}
+it('masks deck contours behind the unfilled line merge badge only', () => {
+  const tile = render(MethodIcon, { props: { kind: 'compile' } }).body;
+  const line = render(MethodIcon, { props: { kind: 'compile', variant: 'line' } }).body;
+  expect(tile).not.toContain('<mask');
+  const id = line.match(/<mask id="([^"]+)"/)?.[1];
+  expect(id).toBeTruthy();
+  expect(line).toContain(`mask="url(#${id})"`);
+  expect(line).toMatch(/<mask[^>]*>.*cx="18.5" cy="18.5" r="4.5".*<\/mask>/s);
+});

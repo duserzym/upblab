@@ -1,10 +1,13 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openWorkbench } from './workbench-helpers';
 import { problems } from './problems';
 import { session } from './fixtures/review';
 
 async function iconSize(icon: Locator, size: number) {
   await expect(icon).toBeVisible();
+  await expect(icon).toHaveAttribute('data-variant', 'tile');
+  await expect.poll(() => icon.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
+  await expect.poll(() => icon.locator('.body').evaluate(el => getComputedStyle(el).fill)).not.toBe('none');
   await expect(icon).toHaveAttribute('aria-hidden', 'true');
   for (const target of [icon, icon.locator('svg')]) {
     await expect.poll(() => target.evaluate(el => {
@@ -14,14 +17,50 @@ async function iconSize(icon: Locator, size: number) {
   }
 }
 
+async function monochromeNavigation(page: Page, width: number) {
+  const tabs = page.getByRole('tablist', { name: 'Modules', exact: true });
+  await expect(tabs.getByRole('tab')).toHaveCount(7);
+  await expect(tabs.getByRole('tab', { name: 'People & access', exact: true })).toBeVisible();
+  await expect(tabs.locator('[data-variant="tile"]')).toHaveCount(0);
+  for (const kind of ['compile', 'tims']) {
+    await expect(tabs.locator(`[data-method-icon="${kind}"]`)).toHaveAttribute('data-variant', 'line');
+  }
+  for (const tab of await tabs.getByRole('tab').all()) {
+    const icon = tab.locator('.tab-symbol > *');
+    const svg = tab.locator('.tab-symbol svg');
+    await expect(svg).toHaveCount(1);
+    if (width > 1300) {
+      await expect(icon).toBeVisible();
+      for (const target of [icon, svg]) {
+        await expect.poll(() => target.evaluate(el => {
+          const r = el.getBoundingClientRect(); return [r.width, r.height];
+        })).toEqual([18, 18]);
+      }
+    } else await expect(icon).toBeHidden();
+    // Check inherited ink even at the existing breakpoint that hides symbols.
+    expect(await tab.evaluate(el => {
+      const ink = getComputedStyle(el).color;
+      const failures: string[] = [];
+      for (const icon of el.querySelectorAll('.tab-symbol, .tab-symbol > *, .tab-symbol svg')) {
+        const css = getComputedStyle(icon);
+        if (css.color !== ink || css.backgroundImage !== 'none' || css.boxShadow !== 'none' || css.backgroundColor !== 'rgba(0, 0, 0, 0)') failures.push('icon tile or colour');
+      }
+      for (const shape of el.querySelectorAll('svg path, svg rect, svg circle')) {
+        if (shape.closest('defs')) continue; // Masks erase ink; they do not paint it.
+        const css = getComputedStyle(shape);
+        if (css.fill !== 'none' || css.stroke !== ink || css.strokeWidth !== '1.6px') failures.push('glyph fill, stroke or weight');
+      }
+      return failures;
+    })).toEqual([]);
+  }
+}
+
 for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640], [1920, 1080]]) {
   for (const theme of ['light', 'dark']) {
     test(`method icons keep their intended sizes at ${width}×${height} ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await openWorkbench(page, { compile: true, store: { theme, themeChosen: true } });
-      const compileTabIcon = page.getByRole('tab', { name: 'Compile', exact: true }).locator('[data-method-icon="compile"]');
-      if (width > 1300) await iconSize(compileTabIcon, 16);
-      else await expect(compileTabIcon).toBeHidden();
+      await openWorkbench(page, { compile: true, peopleAllowed: true, store: { theme, themeChosen: true } });
+      await monochromeNavigation(page, width);
       await iconSize(page.locator('.compile-header [data-method-icon="compile"]'), 24);
       const expand = page.getByRole('button', { name: 'Expand Datasets & filters', exact: true });
       if (await expand.isVisible()) await expand.click();
@@ -52,6 +91,17 @@ for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640
       await expect.poll(() => problems(page, 'Review')).toEqual([]);
 
       await page.getByRole('tab', { name: 'Home', exact: true }).click();
+      await monochromeNavigation(page, width);
+      await page.getByLabel('More Home actions', { exact: true }).click();
+      for (const name of ['Open folder…', 'Open files…']) {
+        const action = page.getByRole('button', { name, exact: true });
+        await expect(action).toBeVisible();
+        expect(await action.evaluate(el => {
+          const svg = el.querySelector('svg')!;
+          return getComputedStyle(svg).color === getComputedStyle(el).color;
+        })).toBe(true);
+      }
+      await page.getByLabel('More Home actions', { exact: true }).click();
       for (const kind of ['images', 'la', 'tims']) {
         const icon = page.locator(`.upload-heading [data-method-icon="${kind}"]`);
         await iconSize(icon, 40);

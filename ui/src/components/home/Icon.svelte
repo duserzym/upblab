@@ -10,4 +10,4 @@
 {:else}
   <MethodIcon kind={kind === 'session' ? 'la' : kind === 'laser' ? 'log' : kind} {size} />
 {/if}
-<style>svg { width: 1.8rem; height: 1.8rem; flex: none; color: var(--accent); }</style>
+<style>svg { width: 1.8rem; height: 1.8rem; flex: none; color: inherit; }</style>

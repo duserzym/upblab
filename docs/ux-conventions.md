@@ -278,6 +278,16 @@ and COMP-b deck with merge badge. Use 16 px in rows, buttons and scope
 fields, 24 px in headings and 40 px on Home upload cards. The 16 px drawings
 omit fine details; do not shrink a larger drawing instead.
 
+Navigation uses monochrome `currentColor` line icons, with no tile, fill or
+gradient. Method tabs use `MethodIcon variant="line"` from the same V2
+geometry: Compile uses COMP-b and TIMS uses TIMS-a, at 18 px with the same
+1.6 stroke width as neighbouring tab icons. The 18 px line drawing uses the
+compact geometry. Segmented controls, tab strips, section navigation, menus
+and toolbars follow the same monochrome rule. Coloured tiles stay in content:
+Home cards and upload actions, session rows, Review and Reduce headers and
+scope fields, and the Compile rail. Data symbols and state marks retain
+their existing meanings.
+
 Each kind uses `--method-{kind}` with `-fill`, `-soft` and `-top` companions,
 plus `--method-highlight` and `--method-shadow`, defined in `tokens.css`
 for light and dark. These identify methods, independently of status and plot

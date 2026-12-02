@@ -152,7 +152,6 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 /* Keep names readable; the extra icon yields first on a small laptop. */
 .tabs .tab { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--control-height); }
 .tab-symbol { display:inline-flex; }
-.method-tab { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; }
 @media(max-width:1300px) { .tab-symbol { display:none; } }
 @media(max-width:1100px) { .bar .brand { font-size:var(--font-label); } .bar .tabs .tab { padding-inline:6px; } }
 

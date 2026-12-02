@@ -235,7 +235,7 @@
           class="tab"
           aria-selected={shell.view === t.id}
           title={shortcuts.includes(t.id) ? `${t.hint} (Ctrl/⌘ ${shortcuts.indexOf(t.id) + 1})` : t.hint}
-          onclick={() => shell.show(t.id)}><span class="tab-symbol">{#if t.id === 'compile'}<span class="method-tab"><MethodIcon kind="compile" size={16} /></span>{:else}<Icon kind={tabIcons[t.id] ?? 'rows'} />{/if}</span>{t.label}</button
+          onclick={() => shell.show(t.id)}><span class="tab-symbol">{#if t.id === 'compile' || t.id === 'tims'}<MethodIcon kind={t.id} size={18} variant="line" />{:else}<Icon kind={tabIcons[t.id] ?? 'rows'} />{/if}</span>{t.label}</button
         >
       {/each}
     </div>
