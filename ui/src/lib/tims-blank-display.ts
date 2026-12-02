@@ -19,7 +19,7 @@ export function historyMarks(rows: BlankUse[], currentUse?: string): Mark[] {
     const x=dayValue(r.used_on), y=blankNumber(r.pb_blank_pg)!, u=blankNumber(r.uncertainty_pg);
     return { spot:spot(r.row_id,`Date: ${displayDate(r.used_on)}. Batch: ${r.batch_label}. Fraction: ${r.fraction_name}. Blank: ${valueLabel(r.pb_blank_pg,r.uncertainty_pg,r.uncertainty_sigma)}. Source: ${sourceLabels[r.source]}. Date basis: ${r.date_basis}. Revision: ${revisionLabel(r)}`),
       point:[x,y],path:u===null?undefined:[[x,y-u],[x,y+u]], boxed:r.fraction_id===currentUse,
-      markerSize:8,strokeWidth:1.8,errorCaps:u!==null,
+      markerSize:10,strokeWidth:1.8,errorCaps:u!==null,
       ink:r.stale?'#cc6677':r.source==='entered_assumption'?'#aa4499':r.source==='measured_lab_blank'?'#009988':'#4477aa',
       marker:r.stale?'cross':r.source==='entered_assumption'?'triangle':r.source==='measured_lab_blank'?'square':'circle', dash:r.superseded?[3,3]:undefined,opacity:r.superseded?0.55:1 };
   });
@@ -37,9 +37,9 @@ export function statisticPlot(rows: BlankStat[], ink: (set: string) => string): 
       const x=r.bin_date?dayValue(r.bin_date):NaN, y=blankNumber(r.mean_pg), sd=blankNumber(r.sd_pg), weighted=blankNumber(r.weighted_mean_pg), u=blankNumber(r.weighted_uncertainty_pg);
       if(!Number.isFinite(x)) {previous=undefined;previousWeighted=undefined;upper.push(null);lower.push(null);continue;}
       const s=spot(statKey(r),`Bin: ${r.batch_label??r.bin_key}${set?`. Set: ${set}`:''}. Assertions: ${r.n}. Mean: ${pg(r.mean_pg)} pg. SD: ${pg(r.sd_pg)} pg. Weighted: ${valueLabel(r.weighted_mean_pg,r.weighted_uncertainty_pg,r.weighted_uncertainty_sigma)}. ${statSummary(r)}`);
-      if(y!==null){const point:Point=[x,y];marks.push({spot:s,point,ink:ink(set),path:previous?[previous,point]:undefined});previous=point;}else previous=undefined;
+      if(y!==null){const point:Point=[x,y];marks.push({spot:s,point,markerSize:8,strokeWidth:1.8,ink:ink(set),path:previous?[previous,point]:undefined});previous=point;}else previous=undefined;
       upper.push(y!==null&&sd!==null?[x,y+sd]:null);lower.push(y!==null&&sd!==null?[x,y-sd]:null);
-      if(weighted!==null){const point:Point=[x,weighted];marks.push({spot:s,point,ink:ink(set),marker:'diamond',dash:[4,3],path:[...(previousWeighted?[previousWeighted,point,null]:[]),...(u===null?[]:[[x,weighted-u] as Point,[x,weighted+u] as Point])]});previousWeighted=point;}else previousWeighted=undefined;
+      if(weighted!==null){const point:Point=[x,weighted];marks.push({spot:s,point,markerSize:10,strokeWidth:1.8,ink:ink(set),marker:'diamond',dash:[4,3],path:[...(previousWeighted?[previousWeighted,point,null]:[]),...(u===null?[]:[[x,weighted-u] as Point,[x,weighted+u] as Point])]});previousWeighted=point;}else previousWeighted=undefined;
     }
     // A lone bin still needs a visible SD band; half a day is a display width.
     if(upper.length===1&&upper[0]&&lower[0]){const a=upper[0],b=lower[0];upper.splice(0,1,[a[0]-.5,a[1]],[a[0]+.5,a[1]]);lower.splice(0,1,[b[0]-.5,b[1]],[b[0]+.5,b[1]]);}

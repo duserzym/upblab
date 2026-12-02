@@ -25,3 +25,18 @@ it('keeps null-bin gaps and null uncertainty instead of drawing invented values'
   const rows=[blankStat(),blankStat({bin_key:'missing',bin_date:'2026-02-01',mean_pg:null,sd_pg:null,weighted_mean_pg:null,weighted_uncertainty_pg:null,weighted_uncertainty_sigma:null}),blankStat({bin_key:'later',bin_date:'2026-03-01',weighted_mean_pg:null,weighted_uncertainty_pg:null,weighted_uncertainty_sigma:null})];
   const plot=statisticPlot(rows,()=> '#4477aa');expect(plot.bands[0].upper[1]).toBeNull();expect(plot.marks.at(-1)?.path).toBeUndefined();expect(plot.marks).toHaveLength(3);
 });
+it('fits every source, stored uncertainty endpoint and aggregate band with room for rings in narrow and wide panes',async()=>{
+  const {markBounds,padBoundsForPixels}=await import('../components/review/plot-bounds');
+  for(const rows of [[blankStat()], [blankStat(),blankStat({bin_key:'later',bin_date:'2026-04-01',mean_pg:'0.5',sd_pg:'0.4',weighted_mean_pg:'0.2',weighted_uncertainty_pg:'0.3',set_key:'another-set'})]]){
+    const aggregate=statisticPlot(rows,()=> '#4477aa');
+    for(const {marks,bands} of [{marks:historyMarks(blankHistory),bands:[]},aggregate])for(const width of [95,500,1900]){
+      const fitted=padBoundsForPixels(markBounds(marks,bands,false,false),width,280,16);
+      const all=[...marks.flatMap(m=>[m.point,...(m.path??[])]),...bands.flatMap(b=>[...b.upper,...b.lower])].filter(p=>p!=null);
+      for(const p of all){
+        const x=(p[0]-fitted.x[0])/(fitted.x[1]-fitted.x[0])*width,y=(p[1]-fitted.y[0])/(fitted.y[1]-fitted.y[0])*280;
+        expect(x).toBeGreaterThanOrEqual(16);expect(x).toBeLessThanOrEqual(width-16);
+        expect(y).toBeGreaterThanOrEqual(16);expect(y).toBeLessThanOrEqual(264);
+      }
+    }
+  }
+});

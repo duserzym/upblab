@@ -111,16 +111,16 @@
 <style>
   p { margin: 0; }
   .usage { display: contents; }
-  /* Cap weeks at 11 px + gap in every period. A narrow container shrinks both
-     dimensions together; short ranges never stretch their cells. */
-  .heatmap { grid-column: 2; width: min(100%, calc(31px + var(--weeks) * 13px - 2px)); display: grid; position: relative; grid-template-columns: 25px minmax(0, 1fr); column-gap: 6px; row-gap: 3px; }
+  /* Weeks share the available timeline width. Keep rows compact even for
+     short periods; narrow calendars still shrink their cells together. */
+  .heatmap { grid-column: 2; width: 100%; min-width: 0; display: grid; position: relative; grid-template-columns: 32px minmax(0, 1fr); column-gap: 6px; row-gap: 3px; }
   .columns { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 2px; }
-  .months { grid-column: 2; height: 14px; font-size:var(--font-label); color: var(--text-muted); white-space: nowrap; }
+  .months { grid-column: 2; height: 17px; font-size:var(--font-label); color: var(--text-muted); white-space: nowrap; }
   .months span:nth-last-child(1) { justify-self: end; }
   .weekdays { display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); contain: size; gap: 2px; color: var(--text-muted); }
-  .weekdays span { font-size:var(--font-label); line-height: 1; align-self: center; }
+  .weekdays span { font-size:var(--font-label); line-height: 1; white-space: nowrap; align-self: center; }
   .days { grid-auto-flow: column; grid-template-rows: repeat(7, auto); align-self: start; }
-  .day, .spacer { width: 100%; aspect-ratio: 1; min-width: 0; }
+  .day, .spacer { width: 100%; aspect-ratio: 1; max-height: 11px; min-width: 0; }
   .day { display: block; padding: 0; border: 1px solid transparent; border-radius: 2px; background: var(--plot-grid); cursor: pointer; }
   .day[data-level="1"] { background: var(--set-1); }
   .day[data-level="2"] { background: var(--set-2); }

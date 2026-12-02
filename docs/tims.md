@@ -762,8 +762,14 @@ plot visible alongside the first heatmap at 1440 × 900 and 1280 × 800. The
 controls use compact rows; the source/statistics legend sits inside the plot
 frame. Tables, exclusions and entry forms scroll within the section. At
 1024 × 640 the plot also scrolls internally when needed. Capsule points use
-8 px source markers, capped stored-sigma uncertainty bars and rings around
-the current or selected use. **By capsule** chooses a registered set and
+10 px source markers, capped stored-sigma uncertainty bars and rings around
+the current or selected use. Date ticks use day and short month names, with the
+year at the first tick and each year change; their spacing follows the visible
+range and measured label width. Fit all leaves room for the stored uncertainty
+bars, aggregate SD bands and selection rings even in a narrow Review pane.
+Heatmap weeks fill the timeline beside the set name; day rows remain at most
+11 px tall, and weekday labels have a fixed 32 px column without wrapping.
+**By capsule** chooses a registered set and
 position. **Set average** uses batch or month bins. **All sets** shows the
 combined series across all labs visible to the account, with an optional
 per-set overlay and local legend toggles. Known sets use the device's existing
@@ -821,7 +827,9 @@ no entry action. Membership and the server's write scope remain authoritative.
 Review → TIMS → fraction details → **Blanks** uses the same capsule plot,
 highlights the selected use and explains an ineligible or unknown use. If that
 use is on an older page, the panel asks for more history instead of guessing
-its eligibility. **Open in Capsule sets** opens the exact set and position.
+its eligibility. **Open in Capsule sets** opens the exact set and position. In a narrow pane,
+blank records show labelled fields with a Sort selector for the same columns
+and directions as the full table.
 
 Synthetic unit coverage checks parsing, optional routes, paging, stale and
 missing values, server statistics, decimal preservation and write permissions.

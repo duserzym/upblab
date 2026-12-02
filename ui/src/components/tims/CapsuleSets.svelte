@@ -251,7 +251,7 @@
   .capsule-sets{flex:1;min-height:0;gap:8px;min-width:0;overflow:hidden;overflow-wrap:anywhere}
   .capsule-content{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
   .capsule-content.editing{display:none}
-  .usage-area{height:clamp(160px,28.5vh,248px);flex:none;min-width:0;overflow:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;scrollbar-gutter:stable}
+  .usage-area{height:clamp(160px,calc(28.5vh - 18px),230px);flex:none;min-width:0;overflow:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;scrollbar-gutter:stable}
   .usage-area > *{flex:none}
   .set-editor{flex:1;min-height:0;overflow:auto;margin:0}
   .set-editor form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}

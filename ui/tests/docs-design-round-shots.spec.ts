@@ -11,6 +11,7 @@ import {layoutFixtures} from './fixtures/home-layout';
 import {fixtures as timsFixtures, batch} from './fixtures/tims';
 import {workbenchFixtures} from './fixtures/review5b';
 import {blankFixtures} from './fixtures/tims-blanks';
+import {usageFixtures,usageToday} from './fixtures/tims-usage';
 import {reductionFixtures} from './fixtures/tims-reduction';
 import {demoApi} from './fixtures/demo-upbdb';
 import {routeTimsAtlas} from './tims-atlas-helpers';
@@ -42,7 +43,8 @@ async function required(control:Locator,description:string){
  await control.click();
 }
 async function boot(page:Page,tab:string,dark:boolean){
- const fixtures={...demoApi,...layoutFixtures,...reviewFixtures,...timsFixtures,...workbenchFixtures,...blankFixtures,...reductionFixtures,
+ await page.clock.setFixedTime(new Date(`${usageToday}T12:00:00Z`));
+ const fixtures={...demoApi,...layoutFixtures,...reviewFixtures,...timsFixtures,...workbenchFixtures,...blankFixtures,...usageFixtures,...reductionFixtures,
   '/v1/sessions?limit=200&with_context=true':[{...session,preferred_run:{id:'invented-preferred',status:'completed',completed_at:'2026-11-30T12:00:00Z'}}],
   '/v1/tims/reduction/runs?limit=200&q=&with_context=true':[{id:'["2026-11-30","Invented TIMS"]',analysis_date:'2026-11-30',instrument:'Invented TIMS',acquisition_count:2,fraction_count:2,samples:{count:1,items:[{id:'sample-a',name:'Synthetic-A'}]},batches:{count:1,items:[{id:batch.id,label:'Invented batch'}]},capsule_sets:{count:1,items:[{id:batch.capsule_set_id,label:batch.capsule_set.name}]},current_revision_count:1,draft_revision_count:0,stale_revision_count:0,last_changed:'2026-11-30T12:00:00Z'}],
  };
@@ -119,7 +121,11 @@ for(const shot of captures)test(`${shot.tab} ${shot.state} ${shot.width}x${shot.
    if(shot.state==='blank-history'){
     await expect(page.getByTestId('blank-history')).toBeVisible();
     await page.getByTestId('blank-history').scrollIntoViewIfNeeded();
-   }else await expect(page.getByRole('group',{name:/usage heatmap/}).first()).toBeVisible();
+   }
+   const calendar=page.getByRole('group',{name:/usage heatmap/}).first();
+   await expect(calendar).toBeVisible();
+   await expect(calendar.locator('[data-day="2026-11-24"]')).toHaveAttribute('data-level','4');
+   await expect(page.getByRole('region',{name:'Capsule usage',exact:true})).not.toContainText('Error:');
   }else if(shot.state==='calendar'||shot.state==='lanes'){
    await required(page.getByRole('radiogroup',{name:'Batch list view'}).getByRole('radio',{name:shot.state==='calendar'?'Calendar':'Lanes',exact:true}),'Batch list view');
   }else if(shot.state!=='batches'){

@@ -14,14 +14,15 @@
   import { frameQueue } from '../../lib/animation-frame';
   import { hitGrid, type HitPoint } from './plot-hit';
   import { reconcileTargets, type PointTarget } from './plot-targets';
-  import { markBounds } from './plot-bounds';
+  import { markBounds, padBoundsForPixels } from './plot-bounds';
   import type { Point } from '../../lib/concordia';
   import { color, isotopeLabel, type Mark, type Guide, type Band } from './plot-data';
   import { PLOT_VISIBILITY, plotVisibility, type PlotVisibility, type DrawnCounts, type DrawnSummary } from './plot-visibility';
   import { niceTicks, tickText } from './plot-ticks';
+  import { calendarTicks } from './plot-calendar';
   import { observePlotSize } from './plot-size';
   import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
+  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
     toolbar?: Snippet;
@@ -42,6 +43,10 @@
     logY?: boolean;
     xTicks?: string[];
     xValueFormat?: (value: number) => string;
+    /** Calendar dates stored as UTC epoch days, with measured tick spacing. */
+    xCalendar?: boolean;
+    /** Extra room for marker rings and uncertainty caps in the fitted view. */
+    fitPadding?: number;
     yAxisInset?: number;
     plotLabel?: string;
     pointActions?: boolean;
@@ -202,8 +207,18 @@
     return observePlotSize(host, (w, h) => { width = w; height = h; });
   });
   const valid = (p: Point | null | undefined): p is Point => !!p && p.every(Number.isFinite) && (!logX || p[0] > 0) && (!logY || p[1] > 0);
-  const fullBounds = $derived(fitBounds ?? markBounds(data.marks, data.bands, logX, logY, emptyBounds, compact));
+  const fullBounds = $derived.by(() => {
+    const fitted = fitBounds ?? markBounds(data.marks, data.bands, logX, logY, emptyBounds, compact);
+    return fitPadding ? padBoundsForPixels(fitted, width - 80 - (yAxisInset ? 24 : 18) - yAxisInset - 14, height - 60, fitPadding) : fitted;
+  });
   const bounds = $derived(viewport ?? fullBounds);
+  let cancelNavigation = () => {};
+  function fitAll() {
+    // Reset is a barrier: an older queued pan/up/wheel must not restore its
+    // captured viewport after the fitted view has been selected.
+    cancelNavigation();
+    viewport = null; box = null; clearPointHover();
+  }
   function zoom(factor: number, anchor: Point = [0.5, 0.5]) {
     viewport = zoomBounds(bounds, factor, anchor, zoomAxis);
   }
@@ -435,7 +450,10 @@
             if(mark.marker==='square') pen.fill.rect(x-r,y-r,2*r,2*r);
             else if(mark.marker==='triangle') {pen.fill.moveTo(x,y-r*1.3);pen.fill.lineTo(x+r,y+r);pen.fill.lineTo(x-r,y+r);pen.fill.closePath();}
             else if(mark.marker==='diamond') {pen.fill.moveTo(x,y-r*1.4);pen.fill.lineTo(x+r,y);pen.fill.lineTo(x,y+r*1.4);pen.fill.lineTo(x-r,y);pen.fill.closePath();}
-            else if(mark.marker==='cross') {pen.stroke.moveTo(x-r,y);pen.stroke.lineTo(x+r,y);pen.stroke.moveTo(x,y-r);pen.stroke.lineTo(x,y+r);}
+            else if(mark.marker==='cross') {
+              // Revision dashes belong to the path; the source marker stays solid.
+              ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r); ctx.stroke();
+            }
             else {pen.fill.moveTo(x+r,y);pen.fill.arc(x,y,r,0,2*Math.PI);}
           }
         }
@@ -455,6 +473,10 @@
       ctx.restore();
       // Serialize once per draw, with one record per series (never per spot).
       baseDrawn = drawn;
+      if (xCalendar && chart) {
+        const labels = labelledDates;
+        chart.dataset.xTicks = JSON.stringify(labels.map(t => ({text:t.label, left:u.valToPos(t.value,'x')-t.width/2, right:u.valToPos(t.value,'x')+t.width/2})));
+      }
       overlayHover(u);
     };
     // Keyboard and pointer targets over each point, placed after uPlot has laid
@@ -485,8 +507,18 @@
     const decades = (_u: uPlot, splits: number[]) => splits.map(v => v != null && v > 0 && Math.abs(Math.log10(v) - Math.round(Math.log10(v))) < 1e-9 ? v : null);
     const plotHost = host;
     const axisFont = `${getComputedStyle(host).getPropertyValue('--font-label').trim() || '13px'} system-ui`;
+    let labelledDates: ReturnType<typeof calendarTicks> = [];
+    let calendarCache: {lo:number;hi:number;pixels:number;ticks:typeof labelledDates} | undefined;
+    const calendarAxis = (u:uPlot, lo:number, hi:number) => {
+      const pixels = u.bbox.width / (u.ctx.canvas.width / u.width);
+      if (calendarCache?.lo === lo && calendarCache.hi === hi && calendarCache.pixels === pixels) return calendarCache.ticks;
+      const ticks = calendarTicks(lo, hi, pixels, text => {
+        u.ctx.save(); u.ctx.font = axisFont; const measured = u.ctx.measureText(text).width; u.ctx.restore(); return measured;
+      });
+      calendarCache = {lo,hi,pixels,ticks}; return ticks;
+    };
     const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
-      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
+      axes: [{ label: isotopeLabel(untrack(() => xLabel)), labelSize: compact ? 18 : 20, size: compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(xCalendar ? {splits:(u:uPlot,_axis:number,lo:number,hi:number)=>calendarAxis(u,lo,hi).map(t=>t.value), values:(u:uPlot,vals:number[])=>{labelledDates=calendarAxis(u,u.scales.x.min!,u.scales.x.max!).filter(t=>vals.includes(t.value));const labels=new Map(labelledDates.map(t=>[t.value,t.label]));return vals.map(v=>labels.get(v)??'');}} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
         { label: isotopeLabel(untrack(() => yLabel)), ...(yAxisInset ? {labelFont:`bold ${axisFont}`} : {}), labelSize: yAxisInset ? 24 : 18, size: 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
     };
@@ -554,7 +586,7 @@
         settle();
       }
     });
-    const reset = (e: MouseEvent) => { if(onbox){e.preventDefault();viewport=null;box=null;clearPointHover();} };
+    const reset = (e: MouseEvent) => { if(onbox){e.preventDefault();fitAll();} };
     const touches = new Map<number,Point>();
     let pinch: {distance:number;bounds:Bounds;anchor:Point} | null = null;
     const down = (e: PointerEvent) => {
@@ -624,6 +656,11 @@
     }
     const leave = () => { if (!drag) { latest = undefined; if (wheelFactor === 1) input.cancel(); clearPointHover(); rect = undefined; } };
     const cancel = () => { input.cancel(); latest = undefined; wheelFactor = 1; ending = undefined; drag = null; box = null; touches.clear();pinch=null; clearPointHover(); if (gesturing) settle(); };
+    cancelNavigation = () => {
+      cancel();
+      clearTimeout(settleTimer);
+      gesturing = false;
+    };
     const lostCapture = () => { if (!ending) cancel(); };
     const wheel = (e: WheelEvent) => {
       if (!onbox || !e.deltaY) return;
@@ -653,7 +690,7 @@
     surface.addEventListener('wheel', wheel, { passive: false });
     refreshTargets = () => { if (!gesturing) rect = undefined; placeTargets(plot); };
     return () => {
-      input.cancel(); clearTimeout(settleTimer); gesturing = false; paintHover = () => {};
+      input.cancel(); clearTimeout(settleTimer); gesturing = false; paintHover = () => {}; cancelNavigation = () => {};
       window.removeEventListener('scroll', invalidateRect, true);
       surface.removeEventListener('pointerenter', measure);
       window.removeEventListener('blur', cancel);
@@ -717,7 +754,7 @@
     <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
       <IconButton size="small" icon="zoom-in" label="Zoom in" onclick={() => zoom(0.67)} />
       <IconButton size="small" icon="zoom-out" label="Zoom out" onclick={() => zoom(1.5)} />
-      <IconButton size="small" icon="fit" label="Fit all" onclick={() => viewport = null} />
+      <IconButton size="small" icon="fit" label="Fit all" onclick={fitAll} />
       <IconButton size="small" icon="box-zoom" label="Box zoom" aria-pressed={tool === 'zoom'} onclick={() => tool = tool === 'zoom' ? 'pan' : 'zoom'} />
       <IconButton size="small" icon="more" label="More plot controls" popovertarget={navigationId} bind:element={navigationAnchor} />
     </div>
@@ -756,7 +793,7 @@
     <div class="navigation-secondary">{@render secondaryNavigation()}</div>
     <IconButton size="small" icon="zoom-in" label="Zoom in" title="Zoom in about the center" onclick={() => zoom(0.67)} />
     <IconButton size="small" icon="zoom-out" label="Zoom out" title="Zoom out about the center" onclick={() => zoom(1.5)} />
-    <IconButton size="small" icon="fit" label="Fit all" title="Fit all visible spots" onclick={() => viewport = null} />
+    <IconButton size="small" icon="fit" label="Fit all" title="Fit all visible spots" onclick={fitAll} />
   </div>
 {/if}
 {#if legend}<div class="legend small" aria-label="Sample legend">{#each data.legend as sample (sample.key)}

@@ -1,7 +1,8 @@
 import {expect,test,type Page} from '@playwright/test';
 import {installFakeTauri,type FakeOptions} from './fake-tauri';
 import {fixtures,batch,lab} from './fixtures/tims';
-import {blankFixtures,blankHistory,blankUse,blankStat,historyPath,seriesPath} from './fixtures/tims-blanks';
+import {blankFixtures,blankHistory,blankStatistics,blankUse,blankStat,historyPath,seriesPath} from './fixtures/tims-blanks';
+import {usageFixtures,usageToday} from './fixtures/tims-usage';
 import {openWorkbench,panelBoxes,stableBoxes,writes} from './workbench-helpers';
 import {reviewBatch} from './fixtures/review5b';
 import {calls} from './review-helpers';
@@ -11,8 +12,9 @@ const errors=new WeakMap<Page,string[]>();
 test.beforeEach(({page})=>{const found:string[]=[];errors.set(page,found);page.on('pageerror',e=>found.push(e.stack??e.message));});
 test.afterEach(async({page},info)=>{const found=errors.get(page)??[];if(found.length)await info.attach('Blank history browser errors',{body:found.join('\n\n'),contentType:'text/plain'});expect(found).toEqual([]);});
 async function start(page:Page,options:{viewer?:boolean;theme?:string;apiReplies?:FakeOptions['apiReplies']}={}){
+  await page.clock.setFixedTime(new Date(`${usageToday}T12:00:00Z`));
   await page.route('**/modules/manifest.json',r=>r.fulfill({json:{modules:[]}}));
-  const base={...fixtures,...blankFixtures,'/v1/labs':[{id:lab,name:'Invented lab',my_role:'member'}]};
+  const base={...fixtures,...blankFixtures,...usageFixtures,'/v1/labs':[{id:lab,name:'Invented lab',my_role:'member'}]};
   const scoped:Record<string,unknown>=Object.fromEntries(Object.entries(base).map(([path,value])=>[`${path}${path.includes('?')?'&':'?'}as=invented-viewer`,value]));
   // /labs?limit=500 is normalized by the fake only in the absence of view-as.
   scoped['/v1/labs?limit=500&as=invented-viewer']=[{id:lab,name:'Invented lab',my_role:'member'}];
@@ -40,6 +42,47 @@ async function expectPlotInViewport(page:Page,height:number){
   expect(layout.heatmapTop).toBeGreaterThanOrEqual(48);expect(layout.heatmapBottom).toBeLessThanOrEqual(layout.usageBottom+1);
   expect(layout.usageBottom).toBeLessThanOrEqual(layout.top);
 }
+// Check the live axis positions and all fixture coordinates, including bars and bands.
+async function expectBlankGeometry(area:ReturnType<Page['getByTestId']>, points:[number,number][], count:number){
+  const chart=area.getByTestId('review-plot');
+  await expect(chart).toHaveAttribute('data-point-count',String(count));
+  await expect(chart).toHaveAttribute('data-x-ticks',/.+/);
+  const geometry=await chart.evaluate(n=>{
+    const over=n.querySelector('.u-over')!.getBoundingClientRect();
+    const ticks=JSON.parse((n as HTMLElement).dataset.xTicks!) as {text:string;left:number;right:number}[];
+    return{bounds:JSON.parse((n as HTMLElement).dataset.viewport!) as {x:[number,number];y:[number,number]},width:over.width,height:over.height,ticks};
+  });
+  expect(geometry.ticks.length,'dated references remain visible in a narrow inspector').toBeGreaterThan(0);
+  expect(geometry.ticks[0].text).toMatch(/\d{4}$/);
+  let right=-Infinity;
+  for(const tick of geometry.ticks){
+    expect(tick.text).toMatch(/^\d{1,2} [A-Z][a-z]{2}(?: \d{4})?$/);
+    expect(tick.left).toBeGreaterThanOrEqual(0);expect(tick.right).toBeLessThanOrEqual(geometry.width+1);
+    expect(tick.left-right,'x tick labels have at least 8 px between them').toBeGreaterThanOrEqual(7.9);right=tick.right;
+  }
+  for(const [x,y] of points){
+    const px=(x-geometry.bounds.x[0])/(geometry.bounds.x[1]-geometry.bounds.x[0])*geometry.width;
+    const py=(y-geometry.bounds.y[0])/(geometry.bounds.y[1]-geometry.bounds.y[0])*geometry.height;
+    expect(px,'date, marker and ring clear the left frame').toBeGreaterThanOrEqual(14);
+    expect(px,'date, marker and ring clear the right frame').toBeLessThanOrEqual(geometry.width-14);
+    expect(py,'value, uncertainty and SD band clear the frame').toBeGreaterThanOrEqual(14);
+    expect(py).toBeLessThanOrEqual(geometry.height-14);
+  }
+  const targets=await chart.locator('.point-target').evaluateAll(nodes=>nodes.map(n=>{
+    const p=n.getBoundingClientRect(),frame=n.closest('.chart')!.querySelector('.u-over')!.getBoundingClientRect();
+    return{left:p.left-frame.left,right:frame.right-p.right,top:p.top-frame.top,bottom:frame.bottom-p.bottom};
+  }));
+  for(const target of targets)for(const gap of Object.values(target))expect(gap,'full point targets lie inside the data frame').toBeGreaterThanOrEqual(4);
+}
+const dateDay=(date:string)=>Date.parse(`${date}T00:00:00Z`)/86400000;
+const capsuleCoordinates=blankHistory.filter(r=>r.eligibility==='eligible'&&r.pb_blank_pg!==null).flatMap(r=>{
+  const x=dateDay(r.used_on),y=Number(r.pb_blank_pg),u=Number(r.uncertainty_pg??0);return [[x,y],[x,y-u],[x,y+u]] as [number,number][];
+});
+const statCoordinates=(rows:typeof blankStatistics)=>rows.flatMap(r=>{
+  const x=dateDay(r.bin_date!),mean=Number(r.mean_pg),sd=Number(r.sd_pg),weighted=Number(r.weighted_mean_pg),u=Number(r.weighted_uncertainty_pg);
+  return [[x,mean],[x,mean-sd],[x,mean+sd],[x,weighted],[x,weighted-u],[x,weighted+u]] as [number,number][];
+});
+
 const getPaths=async(page:Page)=>(await calls(page)).filter(([c])=>c==='api_get').map(([,a])=>String(a?.path));
 
 test('source markers, stored sigma, linked keyboard selection, sorting, exclusions, filters and no writes',async({page})=>{
@@ -67,6 +110,7 @@ test('set mean, SD band, weighted mean and source counts; all-set overlay toggle
   await panel(page).getByRole('combobox',{name:'Bin',exact:true}).selectOption('month');await expect(table.locator('tbody tr')).toHaveCount(2);
   await panel(page).getByRole('radio',{name:'All sets',exact:true}).click();await panel(page).getByLabel('Per-set overlay',{exact:true}).check();const legend=panel(page).getByLabel('Capsule set legend',{exact:true});
   await expect(legend.getByRole('button')).toHaveCount(2);await expect(table.locator('tbody tr')).toHaveCount(6);
+  await expectBlankGeometry(panel(page),statCoordinates([...blankStatistics,...blankStatistics.flatMap(r=>[blankStat({...r,set_key:batch.capsule_set_id}),blankStat({...r,set_key:'invented-other-set',mean_pg:'0.50'})])]),6);
   const count=(await getPaths(page)).filter(p=>p.includes('blank-series')||p.includes('capsule-blank-series')).length;
   await legend.getByRole('button',{name:'invented-other-set',exact:true}).click();await expect(table.locator('tbody tr')).toHaveCount(4);
   expect((await getPaths(page)).filter(p=>p.includes('blank-series')||p.includes('capsule-blank-series'))).toHaveLength(count);
@@ -133,7 +177,7 @@ for(const eligibility of ['eligible','not_eligible'] as const)test(`Review Blank
   await openWorkbench(page,{apiReplies:{[historyPath(undefined,1,'both',true)]:{status:200,body:{items}},'/v1/labs?limit=500':{status:200,body:[{id:lab,name:'Invented lab',my_role:'member'}]},[`/v1/tims/capsule-sets?limit=500&lab=${lab}`]:{status:200,body:[batch.capsule_set]}}});
   await page.getByRole('table',{name:'Individual results'}).getByRole('button',{name:new RegExp(selected.name)}).first().click();const boxes=await panelBoxes(page);
   await page.getByRole('tab',{name:'Blanks',exact:true}).click();await expect(panel(page)).toContainText(eligibility==='eligible'?'Selected fraction: eligible':'Selected fraction: not eligible Reason: apatite: common Pb would inflate the apparent blank');
-  await expect(plot(page)).toHaveAttribute('data-point-count','4');if(eligibility==='eligible')await expect(panel(page).locator('tr.current-use').first()).toBeVisible();stableBoxes(boxes,await panelBoxes(page));expect(await writes(page)).toEqual([]);
+  await expectBlankGeometry(panel(page),capsuleCoordinates,4);if(eligibility==='eligible')await expect(panel(page).locator('tr.current-use').first()).toBeVisible();stableBoxes(boxes,await panelBoxes(page));expect(await writes(page)).toEqual([]);
   const reviewHistory=page.getByTestId('review-view').getByTestId('blank-history');
   await reviewHistory.getByRole('button',{name:'Open in Capsule sets',exact:true}).click();await expect(page.getByRole('tab',{name:'TIMS',exact:true})).toHaveAttribute('aria-selected','true');
   const capsuleHistory=page.getByTestId('tims-view').getByTestId('blank-history');
@@ -141,10 +185,32 @@ for(const eligibility of ['eligible','not_eligible'] as const)test(`Review Blank
   await expect(reviewHistory.locator('.uplot')).toHaveCount(0);
 });
 
-for(const [width,height] of [[1440,900],[1280,800],[1024,640]])for(const theme of ['light','dark'])test(`stable frame and size fit ${width}×${height} ${theme}`,async({page})=>{
-  await page.setViewportSize({width,height});await start(page,{theme});const before=await frame(page);if(width>=1280)await expectPlotInViewport(page,height);
-  for(const name of ['Set average','All sets','By capsule']){await panel(page).getByRole('radio',{name,exact:true}).click();await expect(panel(page).getByText(/loaded rows/)).toBeVisible();expect(await frame(page)).toEqual(before);if(width>=1280)await expectPlotInViewport(page,height);}
+for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640],[2560,1440]])for(const theme of ['light','dark'])test(`stable frame and size fit ${width}×${height} ${theme}`,async({page})=>{
+  await page.setViewportSize({width,height});await start(page,{theme});const before=await frame(page);await expectBlankGeometry(panel(page),capsuleCoordinates,4);if(width>=1280)await expectPlotInViewport(page,height);
+  for(const name of ['Set average','All sets','By capsule']){await panel(page).getByRole('radio',{name,exact:true}).click();await expect(panel(page).getByText(/loaded rows/)).toBeVisible();await expectBlankGeometry(panel(page),name==='By capsule'?capsuleCoordinates:statCoordinates(blankStatistics),name==='By capsule'?4:2);expect(await frame(page)).toEqual(before);if(width>=1280)await expectPlotInViewport(page,height);}
   await panel(page).getByLabel('Show excluded',{exact:true}).check();await expect(panel(page).getByRole('table',{name:'Excluded and unrecorded capsule uses'})).toBeAttached();expect(await frame(page)).toEqual(before);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await panel(page).evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);expect(await panel(page).locator('.blank-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
   await panel(page).scrollIntoViewIfNeeded();await page.screenshot({path:`/private/tmp/claude-501/gaps-ref/d2-${width}-${height}-${theme}.png`});expect(await writes(page)).toEqual([]);
+});
+
+for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640],[2560,1440]])for(const theme of ['light','dark'])test(`Review Blanks dates, frame and labelled records fit ${width}×${height} ${theme}`,async({page})=>{
+  await page.setViewportSize({width,height});await openWorkbench(page,{store:{theme,themeChosen:true}});
+  const expand=page.getByRole('button',{name:'Expand Fraction details',exact:true});if(await expand.isVisible())await expand.click();
+  await page.getByRole('tab',{name:'Blanks',exact:true}).click();
+  const area=panel(page);await expectBlankGeometry(area,capsuleCoordinates,4);
+  await area.getByTestId('blank-plot-frame').scrollIntoViewIfNeeded();
+  expect(await area.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
+  const table=area.getByRole('table',{name:'Capsule blank points'});
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  if((await area.boundingBox())!.width<=560){
+    const sort=area.getByRole('combobox',{name:'Sort blank history',exact:true});await expect(sort).toBeVisible();
+    await sort.selectOption('used_on:asc');await expect(table.locator('tbody tr').first()).toHaveAttribute('data-blank-row','invented-stale');
+    const layout=await table.locator('tbody tr').first().evaluate(n=>[...n.querySelectorAll('td')].map(td=>{
+      const box=td.getBoundingClientRect(),value=td.querySelector('.record-value')!.getBoundingClientRect();
+      return{label:getComputedStyle(td,'::before').content,space:box.width,valueWidth:value.width,overflow:td.scrollWidth-td.clientWidth};
+    }));
+    expect(layout).toHaveLength(8);
+    for(const field of layout){expect(field.label).not.toBe('none');expect(field.valueWidth).toBeGreaterThan(60);expect(field.overflow).toBeLessThanOrEqual(1);}
+  }
+  expect(await writes(page)).toEqual([]);
 });

@@ -5,7 +5,7 @@
   import Plot from '../review/Plot.svelte';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import { blanks, blankScope, blankUnavailable, type BlankUse, type BlankStat, type BlankKind, type BlankBin, type BlankPage, type BlankObservationInput } from '../../lib/tims-blank-api';
-  import { historyMarks, statisticPlot, plottedUses, excludedUses, sourceLabels, revisionLabel, valueLabel, statKey, statSummary, pg, dayLabel } from '../../lib/tims-blank-display';
+  import { historyMarks, statisticPlot, plottedUses, excludedUses, sourceLabels, revisionLabel, valueLabel, statKey, statSummary, pg } from '../../lib/tims-blank-display';
   import type { CapsuleOut } from '../../lib/tims-api';
   import type { Bounds } from '../review/plot-viewport';
   import { markBounds } from '../review/plot-bounds';
@@ -19,6 +19,7 @@
     sets:CapsuleOut[]; lab:string; active?:boolean; capsule?:{set:string;position:number}|null; currentUse?:string; readonly?:boolean;
     palette?:{get:(id:string)=>typeof capsulePalette[number]};
   }=$props();
+  const historyColumns=[['used_on','Date / basis'],['batch_label','Batch'],['fraction_name','Fraction'],['mineral','Mineral'],['run_kind','Run kind'],['pb_blank_pg','Value ± u (σ)'],['source','Source'],['stale','Revision state']] as const;
   const parentVisible=getContext<()=>boolean>('upbstudio.review-visible')??(()=>true);
   // TIMS keeps its tabs mounted. Release this plot's canvas and observers when
   // its section is hidden, as well as when its enclosing Review view is hidden.
@@ -135,10 +136,24 @@
     <div class="plot-frame" data-testid="blank-plot-frame" data-sd-band={bands.some(b=>b.upper.some(Boolean))} data-weighted={series.some(r=>r.weighted_mean_pg!==null)&&level!=='capsule'}>
     <div class="plot-caption">
     <div class="read-status small" role="status">{error||(!available?blankUnavailable:busy?'Loading blank history…':!setId&&level!=='all'?'Choose a capsule set.':loaded?`${level==='capsule'?history.length:stats.length} loaded rows${cursor||overlayCursor?'. Partial history. Load more below.':''}`:'')}{#if error}<button class="btn small" onclick={()=>{seen=new Set();seenOverlay=new Set();void load();}}>Retry blank history</button>{/if}</div>
-    {#if level!=='capsule'}<p class="small muted" title={formula}><Facts values={{Band: 'Mean ± sample SD', '◆': 'Weighted mean ± stored uncertainty (1σ)'}} /> Missing uncertainty stays missing. Server bins are complete.</p>{:else}<p class="small muted"><Facts values={{'●': 'Reduction Pbc', '■': 'Measured lab blank', '▲': 'Assumption', '+': 'Stale', Bars: 'stored σ', Faded: 'superseded', Dates: 'measurement or chemistry'}} /></p>{/if}
+    {#if level!=='capsule'}
+      <ul class="plot-legend small muted" aria-label="Blank statistics legend" title={formula}>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 3H16V13H0Z" fill="currentColor" opacity=".15"/><path d="M0 8H16" stroke="currentColor"/></svg>Mean ± sample SD</li>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L13 8L8 14L3 8Z" fill="currentColor"/></svg>Weighted mean ± stored 1σ</li>
+        <li>Missing uncertainty stays missing. Server bins are complete.</li>
+      </ul>
+    {:else}
+      <ul class="plot-legend small muted" aria-label="Blank sources and notation">
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="currentColor"/></svg>Reduction Pbc</li>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3H13V13H3Z" fill="currentColor"/></svg>Measured lab blank</li>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2L13 13H3Z" fill="currentColor"/></svg>Entered assumption</li>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H14M8 2V14" stroke="currentColor" stroke-width="2"/></svg>Stale revision</li>
+        <li>Bars: stored σ</li><li>Faded: superseded</li><li>Dates: measurement or chemistry</li>
+      </ul>
+    {/if}
     {#if level==='all'}<p class="small muted">All sets visible to your account, across accessible labs. Active eligible assertions; sources can coexist.</p>{/if}
     </div>
-      <Plot compact plotLabel="Blank history" pointActions={false} hoverSummary {marks} {bands} fitBounds={fit} emptyBounds={{x:[0,1],y:[0,1]}} {selected} onselect={s=>void select(s.key)} onbox={()=>{}} bind:viewport sharedHover={false} keyboardPoints legend={false} xLabel="Date (UTC)" xValueFormat={dayLabel} yLabel="Pb blank (pg)" yAxisInset={10}>
+      <Plot compact plotLabel="Blank history" pointActions={false} hoverSummary {marks} {bands} fitBounds={fit} emptyBounds={{x:[0,1],y:[0,1]}} {selected} onselect={s=>void select(s.key)} onbox={()=>{}} bind:viewport sharedHover={false} keyboardPoints legend={false} xLabel="Date (UTC)" xCalendar fitPadding={16} yLabel="Pb blank (pg)" yAxisInset={10}>
         {#snippet toolbar()}
     {#if overlay&&level==='all'}<div class="row small overlay-legend" aria-label="Capsule set legend">{#each setKeys as key}<button class="btn small" style:color={ink(key)} aria-pressed={!hidden.includes(key)} onclick={()=>hidden=hidden.includes(key)?hidden.filter(k=>k!==key):[...hidden,key]}>{sets.find(s=>s.id===key)?.name??key}</button>{/each}</div>{/if}
         {/snippet}
@@ -148,8 +163,11 @@
     {#if level!=='capsule'}<div class="row count-strip small" aria-label="Blank counts per bin">{#each series as r (statKey(r))}<button class="btn small" title={statSummary(r)} onclick={()=>void select(statKey(r))}><Facts values={{Bin: r.batch_label??r.bin_key, Set: r.set_key ? sets.find(s=>s.id===r.set_key)?.code??r.set_key : null, n: r.n}} /></button>{/each}</div>{/if}
     <div class="table-scroll" bind:this={table} onkeydown={tableKey} role="grid" tabindex="0" aria-label="Blank history records">
       {#if level==='capsule'}
-        <table aria-label="Capsule blank points"><thead><tr>{#each [['used_on','Date / basis'],['batch_label','Batch'],['fraction_name','Fraction'],['mineral','Mineral'],['run_kind','Run kind'],['pb_blank_pg','Value ± u (σ)'],['source','Source'],['stale','Revision state']] as [key,title]}<th aria-sort={sort===key?(descending?'descending':'ascending'):'none'}><button onclick={()=>sortBy(key)}>{title}</button></th>{/each}</tr></thead><tbody>
-          {#each orderedUses as r (r.row_id)}<tr data-blank-row={r.row_id} aria-selected={selected===r.row_id} class:current-use={r.fraction_id===currentUse}><td>{displayDate(r.used_on)}<br /><span class="muted">{r.date_basis}</span></td><td>{r.batch_label}</td><td><button class="btn small" data-select onclick={()=>void select(r.row_id)}>{r.fraction_name}{r.fraction_id===currentUse?' (selected use)':''}</button></td><td>{r.mineral??'not recorded'}</td><td>{r.run_kind??'unknown'}</td><td>{valueLabel(r.pb_blank_pg,r.uncertainty_pg,r.uncertainty_sigma)}</td><td>{sourceLabels[r.source]}</td><td>{revisionLabel(r)}</td></tr>{/each}
+        <div class="record-sort"><label>Sort <select aria-label="Sort blank history" value={`${sort}:${descending?'desc':'asc'}`} onchange={event=>{const [key,direction]=event.currentTarget.value.split(':');sort=key;descending=direction==='desc';}}>
+          {#each historyColumns as [key,title]}<option value={`${key}:desc`}>{title}; descending</option><option value={`${key}:asc`}>{title}; ascending</option>{/each}
+        </select></label></div>
+        <table class="record-table" aria-label="Capsule blank points"><thead><tr>{#each historyColumns as [key,title]}<th aria-sort={sort===key?(descending?'descending':'ascending'):'none'}><button onclick={()=>sortBy(key)}>{title}</button></th>{/each}</tr></thead><tbody>
+          {#each orderedUses as r (r.row_id)}<tr data-blank-row={r.row_id} aria-selected={selected===r.row_id} class:current-use={r.fraction_id===currentUse}><td data-label="Date / basis"><span class="record-value">{displayDate(r.used_on)}<br /><span class="muted">{r.date_basis}</span></span></td><td data-label="Batch"><span class="record-value">{r.batch_label}</span></td><td data-label="Fraction"><span class="record-value"><button class="btn small" data-select onclick={()=>void select(r.row_id)}>{r.fraction_name}{r.fraction_id===currentUse?' (selected use)':''}</button></span></td><td data-label="Mineral"><span class="record-value">{r.mineral??'not recorded'}</span></td><td data-label="Run kind"><span class="record-value">{r.run_kind??'unknown'}</span></td><td data-label="Value ± u (σ)"><span class="record-value">{valueLabel(r.pb_blank_pg,r.uncertainty_pg,r.uncertainty_sigma)}</span></td><td data-label="Source"><span class="record-value">{sourceLabels[r.source]}</span></td><td data-label="Revision state"><span class="record-value">{revisionLabel(r)}</span></td></tr>{/each}
         </tbody></table>
         {#if loaded&&!eligible.length&&available}<p class="small muted">No eligible blank values in the loaded history.</p>{/if}
       {:else}
@@ -186,16 +204,30 @@
   </div>
 </section>
 <style>
-  .blank-history{flex:1;min-height:0;max-width:100%;min-width:0;padding:0;margin:0;overflow:hidden}
+  .blank-history{flex:1;min-height:0;max-width:100%;min-width:0;padding:0;margin:0;overflow:hidden;container:blank-history / inline-size}
   .blank-scroll{height:100%;overflow:auto;overflow-x:hidden;padding:8px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;scrollbar-gutter:stable;overflow-wrap:anywhere}
   .controls-frame:has(>p){height:128px;min-height:128px}.controls-frame{overflow:auto;height:var(--control-height);min-height:var(--control-height);flex:none;display:flex;flex-direction:column;gap:4px}
-  header .btn{height:26px;padding:3px 8px;font-size:var(--font-label);line-height:18px}header{justify-content:space-between;height:var(--control-height);min-height:var(--control-height);flex:none;overflow:hidden}h3,h4,p{margin:0}.row{flex-wrap:wrap;gap:6px}.filters{align-items:center;align-content:start;flex:none}
+  header .btn{height:var(--control-height);padding:3px 8px;font-size:var(--font-label);line-height:18px}header{justify-content:space-between;height:var(--control-height);min-height:var(--control-height);flex:none;overflow:hidden}h3,h4,p{margin:0}.row{flex-wrap:wrap;gap:6px}.filters{align-items:center;align-content:start;flex:none}
   label{display:flex;align-items:center;gap:5px;font-size:var(--font-label);min-width:0;white-space:nowrap}select,input,textarea{max-width:100%;min-width:0}select{font-size:var(--font-label);height:var(--control-height);padding:3px 5px;max-width:160px}input:not([type=checkbox]){width:125px}textarea{width:100%}
-  .plot-frame{height:calc(100% - 76px);min-height:350px;flex:none;display:flex;flex-direction:column;min-width:0}
-  .plot-caption{height:36px;min-height:36px;flex:none;display:flex;align-content:start;align-items:baseline;flex-wrap:wrap;gap:0 8px;overflow:auto;overflow-x:hidden}
-  .plot-caption .small{font-size:var(--font-label);line-height:18px}.read-status{flex:none;max-width:100%}.read-status:empty{display:none}.overlay-legend{flex:1;min-width:0;max-height:var(--control-height);overflow:auto;flex-wrap:nowrap;white-space:nowrap}.overlay-legend .btn{flex:none;font-size:var(--font-label);padding:2px 5px}
+  .plot-frame{height:calc(100% - 76px);min-height:368px;flex:none;display:flex;flex-direction:column;min-width:0}
+  .plot-caption{height:54px;min-height:54px;flex:none;display:flex;align-content:start;align-items:baseline;flex-wrap:wrap;gap:0 8px;overflow:auto;overflow-x:hidden}
+  .plot-caption .small{font-size:var(--font-label);line-height:18px}.read-status{flex:none;max-width:100%}.read-status:empty{display:none}.overlay-legend{flex:1;min-width:0;max-height:calc(2 * var(--control-height));overflow:auto;overflow-x:hidden;flex-wrap:wrap}.overlay-legend .btn{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:var(--font-label);padding:2px 5px}
   .table-scroll{max-height:240px;overflow:auto;overflow-x:hidden;flex:none;min-height:70px}.count-strip{min-height:var(--control-height);max-height:70px;overflow:auto;flex:none}
   table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:var(--font-label)}th,td{padding:5px 3px;text-align:left;vertical-align:top;border-bottom:1px solid var(--hairline);overflow-wrap:anywhere}th{position:sticky;top:0;background:var(--plot-bg);z-index:1}th button{font:inherit;white-space:normal;text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer}tr[aria-selected=true]{background:var(--accent-soft)}.current-use{outline:2px solid var(--focus);outline-offset:-1px}.small{font-size:var(--font-label)}.table-scroll .btn{font-size:var(--font-label);padding:2px;white-space:normal;text-align:left}form{padding:10px;min-width:0}form label{align-items:flex-start}form select{max-width:100%}
-  .compact{height:620px;min-height:620px;flex:none}.compact .controls-frame:has(>p){height:128px;min-height:128px}.controls-frame{overflow:auto;height:auto;min-height:0}.compact .plot-frame{height:344px;min-height:344px}.compact .plot-caption{height:72px;min-height:72px}
-  @media(max-width:1100px){.filters{gap:4px}.controls-frame:has(>p){height:128px;min-height:128px}.controls-frame{overflow:auto;height:64px;min-height:64px}.plot-frame{height:calc(100% - 108px)}}
+  .compact{height:760px;min-height:760px;flex:none}.compact .controls-frame:has(>p){height:auto;min-height:0;overflow:visible}.controls-frame{overflow:auto;height:auto;min-height:0}.compact .plot-caption{height:158px;min-height:158px}.compact .plot-frame{height:460px;min-height:460px}
+  .record-sort{display:none}
+  .plot-legend{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:2px 14px;min-width:0}
+  .plot-legend li{display:flex;align-items:center;gap:5px;min-width:0}
+  .plot-legend svg{width:16px;height:16px;flex:none}
+  @container blank-history (max-width:560px){
+    .record-table,.record-table tbody,.record-table tr{display:block}
+    .record-table thead{display:none}
+    .record-sort{display:block;position:sticky;top:0;background:var(--plot-bg);padding:4px 0;z-index:2}
+    .record-sort label{width:100%}.record-sort select{flex:1;max-width:100%}
+    .record-table tr{padding:6px 0;border-bottom:1px solid var(--hairline)}
+    .record-table td{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;border:0;padding:3px}
+    .record-table td::before{content:attr(data-label);color:var(--text-muted)}
+    .record-value{min-width:0}.record-table .btn{justify-self:start}
+  }
+  @media(max-width:1100px){.filters{gap:4px}.controls-frame:has(>p){height:128px;min-height:128px}.controls-frame{overflow:auto;height:64px;min-height:64px}.plot-frame{height:calc(100% - 108px);min-height:392px}.plot-caption{height:78px;min-height:78px}.compact .controls-frame{height:auto;min-height:0}.compact .plot-frame{height:460px;min-height:460px}}
 </style>

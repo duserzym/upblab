@@ -509,7 +509,7 @@ test('catalog colors survive duplicate pages, later pages, record reloads and na
   expect(state.reads).toHaveLength(1); expect(state.details).toHaveLength(0); expect(state.writes).toHaveLength(0);
 });
 
-for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640], [820, 800], [600, 800]]) for (const theme of ['light', 'dark', 'system-dark']) test(`set usage fits ${width}×${height} ${theme}`, async ({ page }, info) => {
+for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640], [2560, 1440], [820, 800], [600, 800]]) for (const theme of ['light', 'dark', 'system-dark']) test(`set usage fits ${width}×${height} ${theme}`, async ({ page }, info) => {
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ colorScheme: theme === 'system-dark' ? 'dark' : 'light' });
   const state = await start(page, { theme: theme === 'system-dark' ? 'system' : theme, catalog: [eightSets] }); await loaded(page);
@@ -549,6 +549,12 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640], [820, 800]
         label.textContent ? [Math.abs(center(label) - center(days[i]))] : []);
     });
     expect(Math.max(...labelOffsets), 'weekday labels align with their cells').toBeLessThanOrEqual(1);
+    const weekdays = await card(page).locator('.weekdays span').evaluateAll(nodes => nodes.filter(n=>n.textContent).map(n=>{
+      const range=document.createRange();range.selectNodeContents(n);
+      return {lines:range.getClientRects().length, textWidth:range.getBoundingClientRect().width, width:n.getBoundingClientRect().width};
+    }));
+    expect(weekdays).toHaveLength(3);
+    for(const day of weekdays){expect(day.lines,'weekday stays on one line').toBe(1);expect(day.textWidth).toBeLessThanOrEqual(day.width);}
     const geometry: { x: number; width: number; cell: number }[] = [];
     for (const set of eightSets) {
       const chart = card(page, `${set.name} ${set.code}`);
@@ -557,9 +563,13 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640], [820, 800]
       const heatmap = (await chart.locator('.heatmap').boundingBox())!;
       const rowBox = (await chart.boundingBox())!;
       const label = (await chart.locator('.set-heading').boundingBox())!;
-      expect(Math.abs(box!.width - box!.height), `${weeks}-week cells stay square`).toBeLessThanOrEqual(1);
+      expect(Math.abs(box!.height - Math.min(box!.width, 11)), `${weeks}-week rows stay compact as weeks fill the width`).toBeLessThanOrEqual(1);
       expect(box!.width).toBeGreaterThanOrEqual(width >= 1280 ? 9 : 3);
-      expect(box!.width).toBeLessThanOrEqual(12);
+      const expectedCell=(heatmap.width-32-6-(weeks-1)*2)/weeks;
+      expect(Math.abs(box!.width-expectedCell),'each week receives an equal share of the available timeline').toBeLessThanOrEqual(1);
+      expect(box!.height).toBeLessThanOrEqual(11);
+      expect(heatmap.width, 'calendar fills the timeline beside the set heading').toBeGreaterThanOrEqual(rowBox.width - (width <= 700 ? 18 : 193) - 1);
+      if (width === 1512) expect(heatmap.width / rowBox.width, 'calendar fills at least 80% of the set card').toBeGreaterThanOrEqual(.8);
       expect(heatmap.x + heatmap.width).toBeLessThanOrEqual(width + 1);
       if (width <= 700) expect(heatmap.y).toBeGreaterThanOrEqual(label.y + label.height);
       if (width >= 1280) {

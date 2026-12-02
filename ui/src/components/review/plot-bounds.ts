@@ -37,3 +37,12 @@ export function markBounds(marks: Mark[], bands: Band[], logX: boolean, logY: bo
   };
   return { x: pad(box.x, logX), y: pad(box.y, logY) };
 }
+
+/** Add a CSS-pixel safety margin to a linear fitted view, including narrow inspectors. */
+export function padBoundsForPixels(bounds: Bounds, width: number, height: number, padding: number): Bounds {
+  const pad = ([lo, hi]: Point, pixels: number): Point => {
+    const extra = (hi - lo) * padding / Math.max(1, pixels - 2 * padding);
+    return [lo - extra, hi + extra];
+  };
+  return { x: pad(bounds.x, width), y: pad(bounds.y, height) };
+}
