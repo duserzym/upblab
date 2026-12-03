@@ -44,7 +44,7 @@ export const basisValue = (value:unknown):string => value===undefined||value===n
 export function basisWarnings(datasets:Dataset[],level:string):string[] {
   const warnings:string[]=[];
   for (const [key,label] of basisFields) {
-    const values=new Set(datasets.map(d=>basisValue(d.basis[key])));
+    const values=new Set(datasets.map(d=>basisValue(key==='common_pb'?d.basis.common_pb_identity??d.basis[key]:d.basis[key])));
     if(values.size>1) warnings.push(`${label} differs between datasets.`);
   }
   for(const d of datasets) {
@@ -144,8 +144,8 @@ export function groupDatasets(datasets:Dataset[]):DatasetGroup[] {
   return [...groups].map(([id,members])=>{
     const first=members[0],rows=members.flatMap(d=>d.rows),basis:Record<string,unknown>={};
     for(const field of new Set(members.flatMap(d=>Object.keys(d.basis)))) {
-      const values=[...new Set(members.map(d=>basisValue(d.basis[field])))];
-      basis[field]=values.length===1?first.basis[field]:values.join(' / ');
+      const values=[...new Set(members.map(d=>basisValue(field==='common_pb'?d.basis.common_pb_identity??d.basis[field]:d.basis[field])))];
+      basis[field]=values.length===1?first.basis[field]:[...new Set(members.map(d=>basisValue(d.basis[field])))].join(' / ');
     }
     return {...first,id,members,rows,basis,
       ref:{...first.ref,label:first.group?`Method: TIMS. Date: ${displayDate(first.date)}. Fractions: ${new Set(members.flatMap(d=>d.fractionId?[d.fractionId]:d.rows.map(r=>r.key))).size}`:first.ref.label},
@@ -154,5 +154,5 @@ export function groupDatasets(datasets:Dataset[]):DatasetGroup[] {
   });
 }
 export function basisDifferences(datasets:Dataset[]):string[] {
-  return basisFields.filter(([field])=>new Set(datasets.map(d=>basisValue(d.basis[field]))).size>1).map(([,label])=>label);
+  return basisFields.filter(([field])=>new Set(datasets.map(d=>basisValue(field==='common_pb'?d.basis.common_pb_identity??d.basis[field]:d.basis[field]))).size>1).map(([,label])=>label);
 }

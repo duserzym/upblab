@@ -6,7 +6,7 @@ vi.mock('./review-results-api',()=>({resultRead:vi.fn()}));
 vi.mock('./tims-reduction-api',()=>({reduction:{fractions:vi.fn()},dateDetails:vi.fn()}));
 import { onlineForm } from './tims-api';
 import { createCompilation, editCompilation, sampleLaser, sampleTims, mergeDatasets } from './compilation-api';
-import { buildSpec, datasetRef, newSpec, levelRows, groupDatasets, styleDatasetMarks, styleDatasetGroups } from './compilation';
+import { buildSpec, datasetRef, newSpec, levelRows, groupDatasets, styleDatasetMarks, styleDatasetGroups, basisDifferences, basisWarnings } from './compilation';
 
 import {resultRead} from './review-results-api';
 import {reduction,dateDetails} from './tims-reduction-api';
@@ -40,6 +40,10 @@ it('maps the screenshot sample to three LA campaigns and one ten-fraction TIMS s
   const laser=await sampleLaser(sampleId),tims=await sampleTims(sampleId);
   expect(laser.datasets.map(d=>d.rows.length)).toEqual([30,28,32]);
   expect(tims.datasets).toHaveLength(10);
+  expect(basisDifferences([laser.datasets[0],...tims.datasets])).toContain('Common Pb');
+  expect(basisWarnings([laser.datasets[0],...tims.datasets],'internal')).toContain('Common Pb differs between datasets.');
+  expect(laser.datasets[0].basis.common_pb).toBe('Invented LA model');
+  expect(tims.datasets[0].basis.common_pb).toBe('Invented TIMS blank');
   const merged=mergeDatasets([], [...laser.datasets,...tims.datasets]),groups=groupDatasets(merged);
   expect(groups).toHaveLength(4);
   const run=groups.find(d=>d.ref.kind.startsWith('tims'))!;
@@ -69,4 +73,30 @@ it('maps the screenshot sample to three LA campaigns and one ten-fraction TIMS s
   expect(reduction.fractions).toHaveBeenCalledExactlyOnceWith({sample_id:sampleId},undefined);
   expect(dateDetails).toHaveBeenCalledTimes(1);
   expect(vi.mocked(dateDetails).mock.calls[0][0]).toEqual(dates.map(d=>d.id));
+});
+it('compares structured measured records and sources from result rows without extra reads',async()=>{
+ const measured=(revision:string)=>({decision:{common_pb_method:'207'},common_pb_options:{common_pb_model:'measured',measured:{records:[{revision_id:revision,content_hash:'invented-hash',label:'Same display label'}],combine:'single',resolved:{r76:.84}}}});
+ const stored=[measured('invented-r1'),measured('invented-r2'),{decision:{common_pb_method:'207'},common_pb_options:{common_pb_model:'stacey_kramers'}}];
+ vi.mocked(resultRead).mockReset().mockResolvedValue({body:{rows:stored.map((parameter_document,i)=>({session_id:`invented-session-${i}`,acquisition_id:`invented-acquisition-${i}`,parameter_document}))},next:null});
+ const {datasets}=await sampleLaser('invented-common-pb');
+ expect(basisDifferences(datasets.slice(0,2))).toContain('Common Pb');
+ expect(basisDifferences([datasets[0],datasets[2]])).toContain('Common Pb');
+ expect(resultRead).toHaveBeenCalledTimes(1);
+});
+it('preserves structured provenance nested in basis and compares hashes without mutable labels',async()=>{
+ const {readBasis}=await import('./compilation-api');
+ expect(readBasis({basis:{common_pb:'Invented stored model'},decision:{common_pb_method:'207'}}).common_pb).toBe('Invented stored model');
+ const stored=(hash:string,label:string)=>({basis:{common_pb:{model:'measured',records:[{revision_id:'invented-r1',content_hash:hash,label}],combine:'single'}}});
+ const dataset=(hash:string,label:string)=>({ref:datasetRef('tims_date_revision',hash,hash),rows:[],basis:readBasis(stored(hash,label))});
+ expect(basisDifferences([dataset('invented-h1','First label'),dataset('invented-h1','Renamed label')])).not.toContain('Common Pb');
+ expect(basisDifferences([dataset('invented-h1','Same label'),dataset('invented-h2','Same label')])).toContain('Common Pb');
+});
+
+it('uses the shared common Pb identity for Compile basis differences without mutable label mismatches',async()=>{
+ const {readBasis}=await import('./compilation-api');const {basisWarnings}=await import('./compilation');
+ const stored=(id:string,label:string)=>({common_pb:{model:'measured',source:'measured',records:[{revision_id:id,content_hash:'invented',label}],combine:'single',resolved:{r76:.84,r76_1s:.002,mswd:null}}});
+ const dataset=(id:string,label:string)=>({ref:datasetRef('tims_date_revision',id,id),rows:[],basis:readBasis(stored(id,label))});
+ const a=dataset('r1','Old display label'),b=dataset('r1','Renamed display label'),c=dataset('r2','Old display label');
+ expect(basisWarnings([a,b],'internal')).not.toContain('Common Pb differs between datasets.');
+ expect(basisWarnings([a,c],'internal')).toContain('Common Pb differs between datasets.');
 });

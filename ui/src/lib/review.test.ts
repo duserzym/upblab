@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalise } from './review-data';
+import { commonPbRun, clearCommonPbRunCache } from './common-pb-api';
 import { ApiReadError } from './server-error';
 import type { ApiReply } from './platform';
 import { reviewFixtures, table, rows, mountResults, session } from '../../tests/fixtures/review';
@@ -26,6 +27,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   settings.reviewSplit = false;
   settings.reviewScope = '';
+  clearCommonPbRunCache();
   review = new Review();
   get.mockImplementation(async (path) => { const key = path.replace('?limit=500', ''); return { status: key in reviewFixtures ? 200 : 404, body: reviewFixtures[key] } as never; });
   vi.mocked(sendCommand).mockResolvedValue(true);
@@ -689,4 +691,95 @@ it('retains complete usable fractions when a later revalidation page fails', asy
   await review.loadFractions(true, true);
   expect(review.fractions).toHaveLength(600);
   expect(review.fractionError).toContain('503');
+});
+
+const storedPb = {parameter_document: {
+  decision: {common_pb_method: '207'},
+  common_pb_options: {common_pb_model: 'measured', measured: {
+    records: [{revision_id: 'invented-r4', label: 'Invented L4', content_hash: 'invented'}],
+    combine: 'single', resolved: {r76: .84, r76_1s: .002},
+  }},
+}};
+for (const location of ['table', 'run', 'row', 'run list'] as const) {
+  it(`automatically shows common Pb from the already-loaded ${location} without a run-detail request`, async () => {
+    const previous = get.getMockImplementation()!;
+    get.mockImplementation(async path => {
+      if (path === `/v1/sessions/${session.id}/results?run=preferred`) return {status: 200, body: {
+        ...table,
+        ...(location === 'table' ? storedPb : {}),
+        run: {...table.run, ...(location === 'run' ? storedPb : {})},
+        rows: table.rows.map(row => ({...row, ...(location === 'row' ? storedPb : {})})),
+      }} as never;
+      if (location === 'run list' && path === `/v1/sessions/${session.id}/reductions`) return {
+        status: 200, body: [{id: 'run-preferred', ...storedPb}],
+      } as never;
+      return previous(path);
+    });
+    await review.open({kind: 'session', id: session.id});
+    expect(review.selected?.commonPb).toMatchObject({branch: '207', source: 'measured', records: [{revision_id: 'invented-r4'}]});
+    expect(review.rows.every(row => row.commonPb?.source === 'measured')).toBe(true);
+    expect(get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/'))).toHaveLength(0);
+  });
+}
+it('automatically reuses the fresh shared run cache across 3,000 rows with zero additional reads', async () => {
+  const previous = get.getMockImplementation()!;
+  get.mockImplementation(async path => path === '/v1/reductions/run-preferred'
+    ? {status: 200, body: storedPb} as never : previous(path));
+  const start = performance.now();
+  await commonPbRun('run-preferred');
+  const before = {requests: get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/')).length, milliseconds: performance.now() - start};
+  const cachedStart = performance.now();
+  get.mockImplementation(async path => path === `/v1/sessions/${session.id}/results?run=preferred`
+    ? {status: 200, body: {...table, rows: Array.from({length: 3000}, (_, i) => ({...rows[0], acquisition_id: `invented-${i}`}))}} as never
+    : previous(path));
+  await review.open({kind: 'session', id: session.id});
+  expect(review.rows).toHaveLength(3000);
+  expect(review.rows.every(row => row.commonPb?.records[0].revision_id === 'invented-r4')).toBe(true);
+  const after = {requests: get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/')).length - before.requests, milliseconds: performance.now() - cachedStart};
+  expect(before.requests).toBe(1); expect(after.requests).toBe(0);
+  console.info('common-pb automatic cache benchmark', JSON.stringify({rows: 3000, before, after, network: 'none; synthetic replies; before primes the shared cache; after includes ordinary Review reads'}));
+});
+it('keeps not recorded on cache misses, expiry, sign-out clearing and account changes without fetching', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+  await review.open({kind: 'session', id: session.id});
+  expect(review.selected?.commonPb?.source).toBe('not recorded');
+  const previous = get.getMockImplementation()!;
+  get.mockImplementation(async path => path === '/v1/reductions/run-preferred'
+    ? {status: 200, body: storedPb} as never : previous(path));
+  await commonPbRun('run-preferred');
+  get.mockClear();
+  now.mockReturnValue(61_000);
+  await review.load();
+  expect(review.selected?.commonPb?.source).toBe('not recorded');
+  await commonPbRun('run-preferred');
+  clearCommonPbRunCache();
+  await review.load();
+  expect(review.selected?.commonPb?.source).toBe('not recorded');
+  await commonPbRun('run-preferred');
+  identity.revision++;
+  await review.load();
+  expect(review.selected?.commonPb?.source).toBe('not recorded');
+  expect(get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/'))).toHaveLength(2);
+});
+it('keeps stored result provenance ahead of cached run settings', async () => {
+  const previous = get.getMockImplementation()!;
+  get.mockImplementation(async path => path === '/v1/reductions/run-preferred'
+    ? {status: 200, body: storedPb} as never
+    : path === `/v1/sessions/${session.id}/results?run=preferred`
+      ? {status: 200, body: {...table, parameter_document: {decision: {common_pb_method: 'none'}}}} as never
+      : previous(path));
+  await commonPbRun('run-preferred');
+  await review.open({kind: 'session', id: session.id});
+  expect(review.selected?.commonPb?.source).toBe('none');
+  expect(get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/'))).toHaveLength(1);
+});
+
+it('retains a recorded branch when a loaded run summary omits the composition source', async () => {
+  const previous = get.getMockImplementation()!;
+  get.mockImplementation(async path => path === `/v1/sessions/${session.id}/reductions`
+    ? {status: 200, body: [{id: 'run-preferred', parameter_document: {decision: {common_pb_method: '204'}}}]} as never
+    : previous(path));
+  await review.open({kind: 'session', id: session.id});
+  expect(review.selected?.commonPb).toMatchObject({branch: '204', source: 'not recorded'});
+  expect(get.mock.calls.filter(([path]) => path.startsWith('/v1/reductions/'))).toHaveLength(0);
 });

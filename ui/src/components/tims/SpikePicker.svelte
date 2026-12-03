@@ -1,5 +1,6 @@
 <script lang="ts">
   import Facts from '../ui/Facts.svelte';
+  import { spikeGroup,spikeGroups } from '../../lib/spike-format';
   import { untrack, onDestroy } from 'svelte';
   import { tims, type SpikeSolution, type VersionOut, type ListPage } from '../../lib/tims-api';
   import { identity } from '../../lib/identity.svelte';
@@ -68,7 +69,7 @@
   {#if open && onchange}
     <section class="panel stack" aria-label="Spike version picker">
       {#if busy}<p class="small" role="status">Loading spike solutions…</p>{/if}
-      <label>Solution <select aria-label="Solution" value={solution} onchange={e => chooseSolution(e.currentTarget.value)}><option value="">Choose solution</option>{#each solutions.filter(s => s.active) as s}<option value={s.id}>{s.name}{s.spike_type ? ` (type: ${s.spike_type})` : ''}</option>{/each}</select></label>
+      <label>Solution <select aria-label="Solution" value={solution} onchange={e => chooseSolution(e.currentTarget.value)}><option value="">Choose solution</option>{#each spikeGroups as group}<optgroup label={group}>{#each solutions.filter(s => s.active && spikeGroup(s)===group) as s}<option value={s.id}>{s.name}{s.spike_type ? ` (type: ${s.spike_type})` : ''}</option>{/each}</optgroup>{/each}</select></label>
       {#if page?.nextCursor}<button class="btn" type="button" disabled={busy} onclick={() => void load(true)}>Load more solutions</button>{/if}
       <label>Subfraction <select aria-label="Subfraction" value={subfraction} onchange={e => chooseSubfraction(e.currentTarget.value)}><option value="">Choose subfraction</option>{#each selected?.subfractions.filter(s => !lab || !s.lab_id || s.lab_id === lab) ?? [] as s}<option value={s.id}>{s.name}</option>{/each}</select></label>
       <label class="check"><input type="checkbox" bind:checked={older} /> Show older versions</label>

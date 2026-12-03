@@ -1,5 +1,6 @@
 <script lang="ts">
   import Facts from '../ui/Facts.svelte';
+  import CommonPbBasis from '../CommonPbBasis.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { identity } from '../../lib/identity.svelte';
   import { reduction, type ReductionFraction, type Revision, type RevisionKind, type Acquisition, type RunState, type Approval } from '../../lib/tims-reduction-api';
@@ -119,11 +120,11 @@
   {#if (kind === 'ratio' ? ratioPage : datePage)?.nextCursor}<button class="btn" disabled={busy} onclick={() => void more(kind)}>Load more {kind} revisions</button>{/if}
   <div class="row selectors"><label>Inspect revision<select aria-label="Inspect revision" bind:value={chosen} onchange={() => void inspect()}><option value="">Choose revision</option>{#each revisions as row}<option value={row.id}>State: {revisionState(row).text}. Created: {formatRunTime(row.created_at)}. Person: {personName(row.created_by_name)}</option>{/each}</select></label><label>Compare with<select aria-label="Compare revision" bind:value={other} onchange={() => void inspect()}><option value="">No comparison</option>{#each revisions as row}<option value={row.id}>State: {revisionState(row).text}. Created: {formatRunTime(row.created_at)}. Person: {personName(row.created_by_name)}</option>{/each}</select></label></div>
   {#if comparing}<p role="status">Loading immutable revision details…</p>{/if}
-  {#if selected}<section class="stack" aria-label="Inspected revision"><p class="small">Hash <code>{selected.revision_hash}</code></p>
+  {#if selected}<CommonPbBasis stored={selected.settings_canonical_json} /><section class="stack" aria-label="Inspected revision"><p class="small">Hash <code>{selected.revision_hash}</code></p>
     {#if kind === 'date'}<ReductionDates date={selected} ratios />{/if}
     {#if selected.id !== current?.id}<button class="btn primary" disabled={!editable || busy || loading || comparing || pending.some(entry => entry.objectKey === `reduction:${fraction}`) || !overview || kind === 'date' && (selected.is_stale || selected.ratio_revision_id !== overview?.current_ratio?.id)} onclick={() => void action(() => reduction.makeCurrent(lab, fraction, kind, selected!, current?.id ?? null))}>Make current</button>{/if}
     {#if kind === 'date' && (selected.is_stale || selected.ratio_revision_id !== overview?.current_ratio?.id)}<p class="warning">This date uses a noncurrent ratio and cannot be made current. Calculate a new date revision.</p>{/if}
-    {#if compared}<section class="stack" aria-label="Revision comparison"><h4>Changed parameters, ratios and dates</h4><p class="small"><Facts values={{Engine: `${selected.engine_version} → ${compared.engine_version}`, Parent: `${selected.parent_id ?? 'Root'} → ${compared.parent_id ?? 'Root'}`}} /></p>{#each differences as change}<div class="change small"><strong>{change.document} {change.key}</strong><code>{change.before}</code><code>→ {change.after}</code></div>{:else}<p>No changes in the stored documents.</p>{/each}</section>{/if}
+    {#if compared}<CommonPbBasis stored={compared.settings_canonical_json} /><section class="stack" aria-label="Revision comparison"><h4>Changed parameters, ratios and dates</h4><p class="small"><Facts values={{Engine: `${selected.engine_version} → ${compared.engine_version}`, Parent: `${selected.parent_id ?? 'Root'} → ${compared.parent_id ?? 'Root'}`}} /></p>{#each differences as change}<div class="change small"><strong>{change.document} {change.key}</strong><code>{change.before}</code><code>→ {change.after}</code></div>{:else}<p>No changes in the stored documents.</p>{/each}</section>{/if}
     {#each revisionDocuments(selected) as [label, text]}<details><summary>{label} (original canonical JSON)</summary><pre>{text}</pre></details>{/each}
     {#if parameterText}<details><summary>Parameters (original canonical JSON)</summary><pre>{parameterText}</pre></details>{/if}
   </section>{/if}

@@ -1,0 +1,27 @@
+import {expect,it} from 'vitest';
+import {readCommonPb,formatCommonPb,compactCommonPb,commonPbIdentity,commonPbMarker,compositionPair} from './common-pb';
+import {normalise} from './review-data';
+import {timsSpot} from './tims-review';
+import {frameCommonPb} from '../components/review/common-pb-framing';
+import {spikeGroup} from './spike-format';
+const pin={source:'measured',records:[{revision_id:'invented-r1',content_hash:'invented-h1',label:'Invented leach L4'}],combine:'weighted_mean',resolved:{r64:18,r74:15,r84:38,r76:.84,r76_1s:.003,n:2,mswd:1.2}};
+const la=(method='207')=>({pipeline:{config:{decision:{common_pb_method:method},common_pb_options:{common_pb_model:'measured',measured:pin}}}});
+it.each(['none','204','207','208'])('reads the explicit LA %s branch and pin without reduction',branch=>{const b=readCommonPb(la(branch));expect(b.branch).toBe(branch);expect(b.source).toBe('measured');expect(b.resolved).toBe(pin.resolved);expect(formatCommonPb(b)).toContain('Invented leach L4 · revision invented-r1 · weighted mean · MSWD 1.2');});
+it('also reads the currently published engine measured_common_pb keyword',()=>{expect(readCommonPb({common_pb_options:{common_pb_model:'measured',measured_common_pb:pin}}).records).toEqual(pin.records);});
+it('reads canonical TIMS Settings.common_pb and preserves an unrecorded branch',()=>{const b=readCommonPb({settings_canonical_json:JSON.stringify({common_pb:{model:'measured',...pin}})});expect(b.source).toBe('measured');expect(b.branch).toBe('not recorded');expect(commonPbMarker(b)).toMatchObject({value:.84,twoSigma:.006});});
+it('formats assigned stored values and Stacey-Kramers without evaluating either',()=>{expect(formatCommonPb(readCommonPb({common_pb:{model:'explicit',R64c:18,R74c:15,R84c:38}}))).toContain('206/204 18; 207/204 15; 208/204 38; 207/206 not recorded');expect(formatCommonPb(readCommonPb({decision:{common_pb_method:'204'},common_pb_options:{common_pb_model:'stacey_kramers'}}))).toBe('204 correction · Stacey-Kramers');expect(formatCommonPb(readCommonPb({common_pb_options:{common_pb_model:'none'}}))).toBe('none');});
+it.each([{},null,'bad JSON',{decision:{common_pb_method:'mystery'},common_pb_options:{common_pb_model:'other'}}])('does not infer missing or unknown models',input=>{expect(formatCommonPb(readCommonPb(input))).toBe('Branch not recorded · not recorded');expect(commonPbMarker(readCommonPb(input))).toBeNull();});
+it('never derives marker r76 or uncertainty from r64/r74/cov',()=>{const b=readCommonPb({common_pb:{model:'measured',...pin,resolved:{r64:18,r74:15,cov:[[1,0,0],[0,1,0],[0,0,1]]}}});expect(commonPbMarker(b)).toBeNull();const assigned=readCommonPb({common_pb_options:{common_pb_model:null,common_pb207_pb206:.8}});expect(commonPbMarker(assigned)).toMatchObject({value:.8,twoSigma:null});});
+it('basis identity distinguishes revision hashes and resolved basis but ignores labels, ordering and JSON key order',()=>{const a=readCommonPb(la());const b=structuredClone(a);b.records[0].label='Renamed display';expect(commonPbIdentity(b)).toBe(commonPbIdentity(a));b.records[0].revision_id='invented-r2';expect(commonPbIdentity(b)).not.toBe(commonPbIdentity(a));b.records[0].revision_id='invented-r1';b.resolved.r76=.85;expect(commonPbIdentity(b)).not.toBe(commonPbIdentity(a));});
+it('displays stored covariance diagonal at 2 sigma and only reported r76',()=>{const row={r64:18,r74:15,cov:[[.01,0,0],[0,.04,0],[0,0,.09]],reported:{r76:.83,r76_2s:.005}};expect(compositionPair(row,'r64')).toBe('18 ± 0.2 (2σ)');expect(compositionPair(row,'r76')).toBe('0.83 ± 0.005 (2σ)');expect(compositionPair({...row,reported:{}},'r76')).toBe('not recorded');expect(compositionPair({...row,cov:[[-1]]},'r64')).toBe('18 ± not recorded (2σ)');});
+it('retains structured provenance when normalising LA and TIMS rows',()=>{expect(normalise({acquisition_id:'a'}, {run:{run_id:'r',is_preferred:true,...la()}}).commonPb?.records[0].revision_id).toBe('invented-r1');expect(timsSpot({id:'r',fraction_id:'f',settings_canonical_json:JSON.stringify({common_pb:{model:'measured',...pin}})} as never).commonPb?.source).toBe('measured');});
+it('fits the complete stored marker bar inside the TW frame',()=>{const b=frameCommonPb({x:[10,15],y:[.05,.08]},[{key:'r',label:'Invented',value:.84,twoSigma:.02}]);expect(b.x[0]).toBeLessThan(0);expect(b.x[1]).toBeGreaterThan(0);expect(b.y[0]).toBeLessThan(.82);expect(b.y[1]).toBeGreaterThan(.86);});
+it('groups DS74 separately from U-Pb tracers',()=>{expect(spikeGroup({spike_type:'74'})).toBe('Pb isotope composition');expect(spikeGroup({spike_type:'202-205-233-235'})).toBe('U-Pb tracers');});
+it('reads the actual immutable UPbDB RunDetail.parameter_document PipelineConfig wrapper',()=>{const b=readCommonPb({parameter_document:{decision:{common_pb_method:'208'},common_pb_options:{common_pb_model:'measured',measured_common_pb:pin}}});expect(b.branch).toBe('208');expect(b.records[0].revision_id).toBe('invented-r1');});
+it('keeps the dock summary compact and the full provenance available for its tooltip',()=>{
+ const basis=readCommonPb(la());
+ expect(compactCommonPb(basis)).toBe('207 · measured Invented leach L4');
+ expect(formatCommonPb(basis)).toContain('revision invented-r1 · weighted mean · MSWD 1.2');
+ expect(compactCommonPb(readCommonPb({common_pb_options:{common_pb_model:'none'}}))).toBe('none');
+ expect(compactCommonPb(readCommonPb({common_pb:{model:'explicit',R64c:18}}))).toBe('assigned values');
+});

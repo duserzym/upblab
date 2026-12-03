@@ -3,6 +3,7 @@
   import Facts from '../ui/Facts.svelte';
   import { displayDate } from '../../lib/display-date';
   import { shell } from '../../lib/shell.svelte';
+  import CommonPbBasis from '../CommonPbBasis.svelte';
   import { untrack, setContext, onMount, type Snippet } from 'svelte';
   import BlankHistory from '../tims/BlankHistory.svelte';
   import ReductionDetail from '../tims/ReductionDetail.svelte';
@@ -178,6 +179,7 @@
       <div class="row">Ratios {#each overviewRevisions(entry.current_ratio,entry.latest_ratio) as ratio}<StatusChip {...revisionState(ratio)} />{:else}<StatusChip text="None" />{/each}</div>
       <button class="btn" disabled={!fraction} onclick={()=>detailOpen=true}>Review fraction {entry.name}</button>
     </section>{/if}
+    <CommonPbBasis stored={revision} />
     {#if tab==='Capsule'}<dl><dt>Set</dt><dd>{fraction?.capsule_set_name??batch?.capsule_set.name??'not recorded'}</dd><dt>Position</dt><dd>{fraction?.capsule_number??'not recorded'}</dd><dt>Batch</dt><dd>{batch?.started_on ? displayDate(batch.started_on) : entry?.batch_id??'not recorded'}</dd><dt>Status</dt><dd>{fraction?.status??'not recorded'}</dd><dt>Sample weight</dt><dd>{sampleWeightLabel(fraction)}</dd><dt>Revision</dt><dd><Facts values={{ID: revision?.id??'not recorded', State: revision?.is_current?'current':revision?.ever_approved?'previously approved':'draft', Staleness: revision?.is_stale?'stale':null}} /></dd></dl>
     {:else if tab==='Spike'}<dl><dt>Solution</dt><dd>{version?.solution_name??'not recorded'}</dd><dt>Pinned version</dt><dd>{version?.version??revision?.spike_version_id??'not recorded'}</dd><dt>Weight (g)</dt><dd>{spike?.spike_weight_g??'not recorded'} ± {spike?.weight_uncertainty_g??'not recorded'}</dd></dl>{#each spike?.tracer??[] as amount}<p>{amount.isotope}: {amount.mol} ± {amount.mol_u1s??'not recorded'} mol (1σ)</p>{/each}{#if !spike?.tracer?.length}<p class="muted">Tracer moles not recorded.</p>{/if}
     {:else if tab==='Blanks'}{#if batch&&fraction?.capsule_number}<BlankHistory sets={[batch.capsule_set]} lab={batch.lab_id} active={active&&tab==='Blanks'} capsule={{set:batch.capsule_set_id,position:fraction.capsule_number}} currentUse={fraction.id} readonly />{:else}<p>Capsule use not recorded for this fraction.</p>{/if}

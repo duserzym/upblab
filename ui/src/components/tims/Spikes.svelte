@@ -5,7 +5,7 @@
   import { identity } from '../../lib/identity.svelte';
   import { timsRights } from '../../lib/tims-rights.svelte';
   import { tims, TimsReadError, type ListPage, type SpikeSolution, type SpikeSubfraction, type CompactVersion, type VersionOut, type VersionStatus, type SpikeDefault } from '../../lib/tims-api';
-  import { isotopeLabel, subfractionLabel, versionStatusLabel } from '../../lib/spike-format';
+  import { isotopeLabel, subfractionLabel, versionStatusLabel, spikeGroup, spikeGroups } from '../../lib/spike-format';
   import { shortCitation } from '../../lib/spike-reference';
   import { preferredSheetVersion, sheetFirstVersions } from '../../lib/spike-preference';
   import { onlineOnlyReason, outbox } from '../../lib/outbox.svelte';
@@ -143,7 +143,8 @@
   <div class="master-detail">
     <section class="stack catalogue" aria-label="Spike solutions">
       <div class="solution-list">
-        {#each rows as solution (solution.id)}
+        {#each spikeGroups as group}{#if rows.some(s=>spikeGroup(s)===group)}<h3>{group}</h3>{/if}
+        {#each rows.filter(s=>spikeGroup(s)===group) as solution (solution.id)}
           {@const count = currentCount(solution)}
           {@const aliases = [...new Set(solution.aliases.filter(a => a !== solution.name))]}
           <button class="panel solution" aria-pressed={solutionId === solution.id} aria-label={solution.name} onclick={() => selectSolution(solution)}>
@@ -152,7 +153,8 @@
             {#if solution.isotopes.length}<span class="small muted" aria-label={solution.isotopes.join('; ')}>{#each solution.isotopes as isotope}<span>{isotopeLabel(isotope)}</span> {/each}</span>{/if}
             <span class="small muted">{count} current {count === 1 ? 'version' : 'versions'}</span>
           </button>
-        {:else}<p class="small muted">{busy ? 'Loading spikes…' : 'No visible spikes.'}</p>{/each}
+        {/each}{/each}
+        {#if !rows.length}<p class="small muted">{busy ? 'Loading spikes…' : 'No visible spikes.'}</p>{/if}
       </div>
       {#if page?.nextCursor}<button class="btn" disabled={busy} onclick={() => void load(true)}>Load more spikes</button>{/if}
     </section>
@@ -166,7 +168,7 @@
           {:else if defaultSupported && timsRights.canEditLabProtocol(lab)}<button class="btn small" type="button" disabled={!selected.active || defaultBusy || !!onlineOnlyReason()} onclick={() => void makeDefault()}>Make default</button>{/if}
           {#if selected.registry_id && selected.registry_id !== selected.name}<p class="small muted">{selected.registry_id}</p>{/if}
           {#if selected.description}<p class="small">{selected.description}</p>{/if}
-          <div class="row"><MetaChip text={selected.origin === 'registry' ? 'EARTHTIME' : 'Lab'} />{#if !selected.active}<StatusChip text="Inactive" />{/if}<span class="small muted" aria-label={selected.isotopes.length ? `${selected.isotopes.join('–')} tracer` : undefined}>{selected.isotopes.length ? `${selected.isotopes.map(isotopeLabel).join('–')} tracer` : `Spike type ${selected.spike_type}`}</span></div>
+          <div class="row"><MetaChip text={selected.origin === 'registry' ? 'EARTHTIME' : 'Lab'} />{#if !selected.active}<StatusChip text="Inactive" />{/if}<span class="small muted" aria-label={spikeGroup(selected)}>{spikeGroup(selected)} · {selected.isotopes.map(isotopeLabel).join('–') || `Spike type ${selected.spike_type}`}</span></div>
         </header>
         {#each selected.subfractions as sub (sub.id)}
           {@const current = sheetFirstVersions({ ...sub, versions: sub.versions.map(listedVersion) }, lab).filter(v => v.status === 'current')}

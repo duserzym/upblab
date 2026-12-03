@@ -20,6 +20,7 @@ const args = process.argv.slice(2);
 const baseIndex = args.indexOf('--base');
 const base = baseIndex >= 0 ? args[baseIndex + 1] : null;
 const dryRun = args.includes('--dry-run');
+const noBrowser = args.includes('--no-browser');
 
 /** Source areas and the Playwright specs that exercise them. First match wins per file. */
 export const SPEC_MAP = [
@@ -101,7 +102,8 @@ async function main() {
   if (p.bridge) jobs.push(['bridge build + tests', 'sh', ['-c', 'pnpm --filter @lab/bridge build && pnpm --filter @lab/bridge test'], root]);
   if (p.scripts) jobs.push(['scripts tests', 'sh', ['-c', 'node --test scripts/*.test.mjs'], root]);
   if (p.rust) jobs.push(['cargo test', 'cargo', ['test', '--manifest-path', 'src-tauri/Cargo.toml'], root]);
-  const playwright = p.specs.length
+  if (noBrowser && p.specs.length) console.log('Browser checks omitted by --no-browser; run these specs separately: ' + p.specs.join(', '));
+  const playwright = !noBrowser && p.specs.length
     ? ['playwright (chromium)', 'pnpm', ['exec', 'playwright', 'test', '--project=chromium', '--reporter=dot', ...p.specs.map(s => `tests/${s}`)], ui]
     : null;
   for (const [label, cmd, a] of [...jobs, ...(playwright ? [playwright] : [])]) console.log(`  ${label}: ${cmd} ${a.join(' ')}`);

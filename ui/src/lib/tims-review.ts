@@ -33,7 +33,7 @@ export function timsSpot(revision: DateRevision, fraction?: FractionOut, overvie
     values['238U/206Pb_2e'] = e68 === null ? null : e68/(r68*r68);
   }
   const source = fraction?.sources.find(s => !s.retired_at);
-  return normalise({ ...values, acquisition_id: revision.fraction_id, label: fraction?.name ?? overview?.name ?? revision.fraction_id,
+  return normalise({ ...values, settings_canonical_json: revision.settings_canonical_json, acquisition_id: revision.fraction_id, label: fraction?.name ?? overview?.name ?? revision.fraction_id,
     sample_id: fraction?.sample.id ?? overview?.sample_id, sample_name: fraction?.sample.name ?? overview?.sample_id ?? 'Not recorded',
     mount_id: source?.mount_id, grain_id: source?.grain_id, atlas_spot_id: source?.atlas_spot_id, preferred_date: values['206Pb/238U date'], preferred_date_2e: values['206Pb/238U date ±'], preferred_date_method:'206Pb/238U',
     preferred_date_pass: typeof results.accepted === 'boolean' ? results.accepted : typeof results.preferred_date_pass === 'boolean' ? results.preferred_date_pass : null,

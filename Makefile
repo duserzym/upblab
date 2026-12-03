@@ -64,7 +64,7 @@ build: ## Build the release app and installers (.app/.dmg on macOS, .msi/.exe on
 
 .PHONY: quick
 quick: ## Quick check: only the tests the changed files affect (Chromium), in parallel; see docs/testing.md
-	node scripts/quick-check.mjs
+	node scripts/quick-check.mjs $(QUICK_ARGS)
 
 .PHONY: check
 check: test ## Full check: everything; before a build or install, and after bridge, hosting, storage or database-writing changes

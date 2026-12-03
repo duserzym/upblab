@@ -241,11 +241,13 @@ test('an older Studio prompts before launch and Open anyway retains the selected
   await expect.poll(async () => (await calls(page)).some(([command, args]) => command === 'api_get'
     && args?.path === '/v1/acquisitions/acq-2/depth-profile?run=run-preferred')).toBe(true);
   const reads = (await calls(page)).filter(([command]) => command === 'api_get').length;
+  expect(await details(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollLeft === 0)).toBe(true);
   await details(page).getByRole('button', { name: 'Edit in UPbRPy Studio', exact: true }).click();
   const prompt = details(page).getByRole('status');
   await expect(prompt.locator('p')).toHaveText('Saved by UPbRPy Studio 0.1.3; you have 0.1.2. Update Studio to open it.');
   await expect(prompt).toBeInViewport({ ratio: 0.99 });
   await inside(prompt, details(page));
+  expect(await details(page).evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollLeft === 0)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && window.scrollX === 0)).toBe(true);
   expect(await launches(page, 'studio_launch')).toHaveLength(0);
   expect(await launches(page, 'auth_handoff')).toHaveLength(0);

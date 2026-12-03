@@ -15,7 +15,10 @@ ref) and runs only what they can affect, side by side:
   `src-tauri/` changed, the script tests when `scripts/` changed;
 - nothing for docs.
 
-`--dry-run` prints the plan. Typical time: 15 to 30 s; one Review-area change
+`--dry-run` prints the plan. When browser checks belong to a supervising session,
+`make quick QUICK_ARGS=--no-browser` runs the related unit checks and prints the
+Playwright specs still required. `make check -o e2e` runs the non-browser full
+check; it does not replace the full check before a build or install. Typical time: 15 to 30 s; one Review-area change
 runs 84 Playwright tests in about 20 s.
 
 The quick check says so, and asks for the full check, when a change touches

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Facts from '../ui/Facts.svelte';
+  import { compactCommonPb, formatCommonPb } from '../../lib/common-pb';
   import TimsFractions from './TimsFractions.svelte';
   import { oversight, READ_ONLY_REASON } from '../../lib/oversight.svelte';
   import { editInAtlas, openInStudio } from '../../lib/apps.svelte';
@@ -67,14 +68,21 @@
     </div>
     {#if spot.acquisitionId && spot.runId}
       <section class="run-info" data-testid="spot-run">
-        <h3>Run</h3><p class="mono small run" title={spot.runId}><Facts values={{ID: spot.runId.slice(0,12), Status: run?.is_preferred?'preferred':'not preferred'}} /></p>
+        <h3>Run</h3><div class="run-heading">
+        <p class="mono small run" title={spot.runId}><Facts values={{ID: spot.runId.slice(0,12), Status: run?.is_preferred?'preferred':'not preferred'}} /></p>
+          <p class="small basis" data-testid="common-pb-basis" title={`${spot.commonPb ? formatCommonPb(spot.commonPb) : 'not recorded'}. Source: stored result/run settings, or a run parameter document already in the shared 60 s cache. No additional request.`}>
+            <strong>Common Pb:</strong>
+            {spot.commonPb ? compactCommonPb(spot.commonPb) : 'not recorded'}
+          </p>
+        </div>
         <p class="small muted"><Facts values={{Pipeline: run?.pipeline_version??'not recorded', Operator: run?.run_by??'not recorded'}} /></p>
       </section>
     {/if}
   </div>
 {:else}<p class="muted">Select a spot to see its stored results.</p>{/if}
 <style>
-  .details {display:grid;gap:4px;min-width:0;}
+  .details {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;overflow-wrap:anywhere;}
+  .details > * {min-width:0;}
   h2,h3,p {margin:0;} h2 {font-size:var(--font-body);overflow-wrap:anywhere;min-width:0;}
   h3 {font-size:var(--font-label);line-height:12px;font-weight:500;color:var(--text-muted);margin:0 0 2px;}
   .small,.grid-kv {font-size:var(--font-label);line-height:1.3;}
@@ -87,6 +95,9 @@
   .value {font-size:var(--font-heading);font-weight:550;white-space:nowrap;color:var(--accent);}
   dd {min-width:0;} dt {min-width:0;overflow-wrap:normal;word-break:keep-all;} .num {white-space:nowrap;overflow-wrap:normal;}
   .run {overflow-wrap:anywhere;}
+  .run-heading {display:flex;align-items:baseline;gap:8px;min-width:0;}
+  .run-heading .run {flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .basis {flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   ul {margin:0;padding-left:16px;} .warning {color:var(--warning);}
   .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content;gap:1px 8px;margin:0;}
   .grid-kv dd {box-shadow:inset 0 -1px var(--hairline);}

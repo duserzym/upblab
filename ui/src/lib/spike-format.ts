@@ -53,3 +53,7 @@ export function formatSpikeValue(entry: CompositionValue, fullPrecision = false)
     uncertainty: uncertainty === undefined ? undefined : display(uncertainty, uncertaintyDigits) + suffix,
   };
 }
+
+/** DS74 is a Pb composition double spike, separately catalogued from U-Pb tracers. */
+export const spikeGroups = ['U-Pb tracers','Pb isotope composition'] as const;
+export const spikeGroup = (spike: {spike_type: string}) => spike.spike_type === '74' ? 'Pb isotope composition' : 'U-Pb tracers';

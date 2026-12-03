@@ -1,3 +1,4 @@
+import { readCommonPb,formatCommonPb,commonPbIdentity } from './common-pb';
 import { resultRead, resultPage } from './review-results-api';
 import { viewerRead, viewerSave } from './viewer-settings.svelte';
 import { onlineForm } from './tims-api';
@@ -20,7 +21,14 @@ export const archiveCompilation=(id:string,revision:number)=>onlineForm<Compilat
 export const readBasis=(r:Record<string,unknown>):Record<string,unknown>=>{
   const b=resultObject(r.basis??r.provenance);
   const uncertainty=b.uncertainty??r.uncertainty_level??'Stored 2σ; components not recorded';
-  return {...b,uncertainty,primary_reference_material:b.primary_reference_material??r.primary_reference_material,secondary_reference_material:b.secondary_reference_material??r.secondary_reference_material,decay_constants:b.decay_constants??r.decay_constants,common_pb:b.common_pb??r.common_pb,correction_207:b.correction_207??r.correction_207,tracer:b.tracer??r.spike_version_id,blank_model:b.blank_model??r.blank_model,internal_available:b.internal_available??/^(internal|analytical)$/i.test(String(uncertainty)),with_systematics_available:b.with_systematics_available??false};
+  const common=readCommonPb({...b,...r});
+  // Older result summaries contain a stored display label, without settings.
+  // Preserve it for comparison rather than replacing every source with unknown.
+  const legacy=b.common_pb??r.common_pb_model??r.common_pb;
+  const useLegacy=common.source==='not recorded'&&typeof legacy==='string';
+  const commonLabel=useLegacy?legacy:formatCommonPb(common);
+  const commonIdentity=useLegacy?b.common_pb_identity??JSON.stringify([common.branch,legacy]):commonPbIdentity(common);
+  return {...b,common_pb_identity:commonIdentity,uncertainty,primary_reference_material:b.primary_reference_material??r.primary_reference_material,secondary_reference_material:b.secondary_reference_material??r.secondary_reference_material,decay_constants:b.decay_constants??r.decay_constants,common_pb:commonLabel,correction_207:b.correction_207??r.correction_207,tracer:b.tracer??r.spike_version_id,blank_model:b.blank_model??r.blank_model,internal_available:b.internal_available??/^(internal|analytical)$/i.test(String(uncertainty)),with_systematics_available:b.with_systematics_available??false};
 };
 export async function sampleLaser(sample:string,cursor?:string):Promise<{datasets:Dataset[];next:string|null}> {
   const params=new URLSearchParams({limit:'200',...(cursor?{after:cursor}:{})});
@@ -60,7 +68,7 @@ export async function sampleTims(sample:string,cursor?:string):Promise<{datasets
     const runs=[...(f.runs??[])].sort((a,b)=>(b.acquired_at??'').localeCompare(a.acquired_at??''));
     const ref=datasetRef('tims_date_revision',d.id,`${f.name} · ${runs[0]?.acquired_at?.slice(0,10)??'Unknown analysis date'}`,[sample]);
     const spot=timsSpot(d,undefined,f);spot.key=`tims_date_revision:${d.id}:${spot.key}`;
-    groups.set(d.id,{ref,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readBasis({...resultObject(d.settings_canonical_json),...resultObject(d.canonical_results),...d,decay_constants:d.constants_version}),acquisitionIds:runs.map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
+    groups.set(d.id,{ref,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readBasis({...resultObject(d.canonical_results),...d,decay_constants:d.constants_version}),acquisitionIds:runs.map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
   }
   return {datasets:[...groups.values()],next:page.next};
 }

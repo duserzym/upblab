@@ -17,6 +17,7 @@
 // the new token, or their own sign-in screen after a sign-out.
 
 import { clearLaserSupport } from './laser-support';
+import { clearCommonPbRunCache } from './common-pb-api';
 import { grainImages } from './tims-grain-image-cache';
 import { oversight, WriteError } from './oversight.svelte';
 import { connectivity } from './connectivity.svelte';
@@ -148,7 +149,7 @@ function offlineCopy(res: Response): string | undefined {
   return res.headers.get('X-UPbDB-Offline-Copy')?.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 200) || undefined;
 }
 const memory = new Map<string, string>();
-const webReads = new Map<string, { etag: string; reply: ApiReply<unknown> }>();
+const webReads = new Map<string, { etag: string; reply: ApiReply<unknown>; asOf: string }>();
 
 /** Web delivery: fetch from the shell page, same origin as UPbDB at /desk/. */
 const webBackend: Backend = {
@@ -196,17 +197,23 @@ const webBackend: Backend = {
   async get<T>(t: AuthTarget, path: string) {
     const token = readToken(t);
     const key = JSON.stringify([t, token, path]), saved = webReads.get(key);
-    const { response: res, body, error } = await apiRequest(t, path, {
-      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(saved ? { 'If-None-Match': saved.etag } : {}) },
-    });
-    if (res.status === 304 && saved) return saved.reply as ApiReply<T>;
-    const reply = { offlineCopy: offlineCopy(res), status: res.status, body: body as T, error, nextCursor: res.headers.get('X-Next-Cursor') ?? undefined };
-    const etag = res.headers.get('ETag');
-    if (res.ok && !error && etag && token === readToken(t)) {
-      if (webReads.size >= 1000) webReads.delete(webReads.keys().next().value!);
-      webReads.set(key, { etag, reply });
+    try {
+      const { response: res, body, error } = await apiRequest(t, path, {
+        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(saved ? { 'If-None-Match': saved.etag } : {}) },
+      });
+      if (res.status === 304 && saved) return saved.reply as ApiReply<T>;
+      if (res.status >= 500 && saved && token === readToken(t)) return { ...saved.reply, cached: { asOf: saved.asOf, reason: 'server_error', detail: error ?? statusSentence(res.status) } } as ApiReply<T>;
+      const reply = { offlineCopy: offlineCopy(res), status: res.status, body: body as T, error, nextCursor: res.headers.get('X-Next-Cursor') ?? undefined };
+      const etag = res.headers.get('ETag');
+      if (res.ok && !error && etag && token === readToken(t)) {
+        if (webReads.size >= 1000) webReads.delete(webReads.keys().next().value!);
+        webReads.set(key, { etag, reply, asOf: new Date().toISOString() });
+      }
+      return reply;
+    } catch (error) {
+      if (saved && token === readToken(t)) return { ...saved.reply, cached: { asOf: saved.asOf, reason: 'unreachable', detail: String(error) } } as ApiReply<T>;
+      throw error;
     }
-    return reply;
   },
   async readPost<T>(t: AuthTarget, path: string, selection: unknown) {
     const token = readToken(t), serialized = JSON.stringify(selection);
@@ -215,7 +222,7 @@ const webBackend: Backend = {
     if(res.status===304&&saved)return saved.reply as ApiReply<T>;
     const reply = {status:res.status,body:body as T,error,offlineCopy:offlineCopy(res)};
     const etag=res.headers.get('ETag');
-    if(res.ok&&!error&&etag&&token===readToken(t)){if(webReads.size>=1000)webReads.delete(webReads.keys().next().value!);webReads.set(key,{etag,reply});}
+    if(res.ok&&!error&&etag&&token===readToken(t)){if(webReads.size>=1000)webReads.delete(webReads.keys().next().value!);webReads.set(key,{etag,reply,asOf:new Date().toISOString()});}
     return reply;
   },
   async write<T>(t: AuthTarget, path: string, method: string, body: unknown, onBehalf: boolean, idempotencyKey?: string) {
@@ -289,7 +296,7 @@ class Identity {
       const next = oversight.viewAs?.username ?? '';
       if (next === scope) return;
       scope = next; this.revision++;
-      webReads.clear(); grainImages.clear();
+      webReads.clear(); grainImages.clear(); clearCommonPbRunCache();
     });
   }
 
@@ -313,7 +320,7 @@ class Identity {
     this.state = next;
     const who = (s: AuthState) => (s.signedIn ? (s.account?.username ?? '?') : '');
     if (before.signedIn !== next.signedIn || (next.account && who(before) !== who(next))) {
-      oversight.reset(); webReads.clear(); grainImages.clear(); clearLaserSupport();
+      oversight.reset(); webReads.clear(); grainImages.clear(); clearLaserSupport(); clearCommonPbRunCache();
       const copy = connectivity.offlineCopy;
       connectivity.reset(); connectivity.offlineCopy = copy; this.revision += 1;
     }

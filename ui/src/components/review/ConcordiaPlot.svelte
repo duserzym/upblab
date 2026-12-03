@@ -1,6 +1,9 @@
 <script lang="ts">
   import Facts from '../ui/Facts.svelte';
   import { referenceBand } from '../../lib/chart-colors';
+  import { commonPbMarker, type CommonPbMarker } from '../../lib/common-pb';
+  import { frameCommonPb } from './common-pb-framing';
+  import { markBounds } from './plot-bounds';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { getContext, type Snippet } from 'svelte';
@@ -50,6 +53,13 @@
   const rawMarks = $derived(mode === 'tw' ? twMarks : wetherillMarks);
   const allMarks = $derived(styleMarks ? styleMarks(rawMarks) : rawMarks);
   const shown = $derived(plotVisibility({ marks: allMarks, hidden: new Set([...hidden, ...(visibility?.hidden() ?? [])]) }).marks);
+  let showCommonPb = $state(true);
+  const commonPb = $derived.by(() => {
+    const found = new Map<string,CommonPbMarker>();
+    for(const mark of shown)if(mark.spot.commonPb){const m=commonPbMarker(mark.spot.commonPb);if(m)found.set(m.key,m);}
+    return [...found.values()];
+  });
+  const pbShown = $derived(mode === 'tw' && showCommonPb ? commonPb : []);
   const points = $derived(shown.map(m => m.point!));
   const clusterKeys = $derived(clusterOnly?.length ? new Set(clusterOnly.map(r=>r.key)) : null);
   const cluster = $derived(compact ? mainClusterBounds(clusterKeys ? shown.filter(m=>clusterKeys.has(m.spot.key)) : shown, mode, decayBand) : clusterBounds(points));
@@ -65,12 +75,14 @@
   const [, oldY] = concordia(EARTH_AGE, 'tw');
   const earthView: Bounds = { x: [0, youngX * 1.08], y: [0, oldY * 1.1] };
   const [oldWetherillX, oldWetherillY] = concordia(EARTH_AGE);
+  const fitted = $derived(pbShown.length ? frameCommonPb(markBounds(shown,[],false,false,earthView,compact),pbShown) : undefined);
   const wetherillView: Bounds = { x: [0, oldWetherillX * 1.08], y: [0, oldWetherillY * 1.08] };
 
   function guidesForBounds(bounds: Bounds, toScreen: (p: Point) => Point) {
     const ages = visibleConcordiaAges(bounds.x, bounds.y, mode);
-    if (!ages) return [];
-    return [{ path: sampleCurve(t => concordia(t, mode), ages[0], ages[1], toScreen) },
+    if (!ages) return pbShown.map(m=>({path:m.twoSigma===null?[]:[[0,m.value-m.twoSigma],[0,m.value+m.twoSigma]] as Point[],point:[0,m.value] as Point,label:m.label}));
+    const references = pbShown.flatMap(m => [{path:m.twoSigma === null ? [] : [[0,m.value-m.twoSigma],[0,m.value+m.twoSigma]] as Point[],point:[0,m.value] as Point,label:m.label}]);
+    return [...references, { path: sampleCurve(t => concordia(t, mode), ages[0], ages[1], toScreen) },
       ...concordiaLabels(bounds.x, bounds.y, mode, compact && clusterFramed && decayBand && viewport ? .5e6 : 0).map(({ age, label }) => ({ path: [], point: concordia(age, mode), label }))];
   }
 
@@ -78,7 +90,7 @@
     const keys = new Set(clusterOnly?.map(r=>r.key));
     const bounds = mainClusterBounds(shown.filter(m=>keys.has(m.spot.key)), mode, decayBand);
     if (!bounds) return;
-    viewport = bounds;
+    viewport = frameCommonPb(bounds,pbShown);
     clusterFramed = true;
     oncluster?.();
   }
@@ -105,7 +117,7 @@
     {#if mode === 'tw'}
     <button class="btn plot-control" title="Fit the reference curve from 100 to 4540 Ma" onclick={() => viewport = earthView}>Earth-age view</button>
   {/if}
-  <button class="btn plot-control" disabled={!cluster} title={compact?"Fit all non-outlier fractions and their full 2σ ellipses":"Fit the middle of the distribution, leaving extremes outside the view"} onclick={() => {viewport = cluster; clusterFramed = true; if(clusterOnly?.length)oncluster?.();}}>Fit cluster</button>
+  <button class="btn plot-control" disabled={!cluster} title={compact?"Fit all non-outlier fractions and their full 2σ ellipses":"Fit the middle of the distribution, leaving extremes outside the view"} onclick={() => {viewport = cluster ? frameCommonPb(cluster,pbShown) : null; clusterFramed = true; if(clusterOnly?.length)oncluster?.();}}>Fit cluster</button>
   <button class="btn plot-control" aria-pressed={ellipses} title="Show or hide the 2σ uncertainty ellipses" onclick={() => ellipses = !ellipses}>2σ ellipses</button>
   <IconButton size="small" icon="hide" label="Hide selected" disabled={!selected || !shown.some(m => m.spot.key === selected)} onclick={() => selected && onhide([selected])} />
   {#if boxedKeys.length}
@@ -133,10 +145,15 @@
 </div>
 {/snippet}
 {#if !compact}<label class="band-option"><input type="checkbox" checked={decayBand} onchange={e => { decayBand = e.currentTarget.checked; void viewerSave(viewer, String(decayBand)); }} />Concordia uncertainty (decay constants)</label>{/if}
-<Plot {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? readableBasis() : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
+{#if mode === 'tw' && commonPb.length}<div class="common-pb-legend" aria-label="Common Pb plot legend">
+  <button class="btn plot-control" aria-pressed={showCommonPb} onclick={()=>{showCommonPb=!showCommonPb;viewport=null;}}>Common Pb markers</button>
+  {#each commonPb as m}<span class="small" data-testid="common-pb-marker">{m.label}: 207Pb/206Pb {m.value} ± {m.twoSigma ?? 'not recorded'} (2σ), at 238U/206Pb = 0</span>{/each}
+</div>{/if}
+<Plot fitBounds={fitted} {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? readableBasis() : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
 <div class="decay-basis" title={decayBand ? readableBasis() : ''} data-testid="decay-basis">{decayBand ? readableBasis() : ' '}</div>
 <style>
+  .common-pb-legend{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;max-height:74px;overflow:auto;flex:none;font-size:var(--font-label);overflow-wrap:anywhere;min-width:0}.common-pb-legend span{min-width:0;max-width:100%;}
   .band-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
   .decay-basis{height:16px;flex:none;font-size:var(--font-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);}
   .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }

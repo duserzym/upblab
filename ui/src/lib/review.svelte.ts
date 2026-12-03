@@ -1,3 +1,5 @@
+import { cachedCommonPbRun } from './common-pb-api';
+import { readCommonPb } from './common-pb';
 import { mountFractions, tims, TimsReadError, type FractionOut, type BatchDetail } from './tims-api';
 import { batchAffected } from './tims-overlay';
 import { indexFractions, spotFractions } from './review-data';
@@ -151,6 +153,22 @@ export class Review {
   runs = $state<RunOut[]>([]);
   run = $state<RunBrief | null>(null);
   runInfo = $state<Record<string, RunBrief>>({});
+  /** Prefer stored result provenance; fall back only to metadata already in memory. */
+  private storedCommonPb(rows: ReviewSpot[], runs: RunOut[] = []) {
+    const bases = new Map(runs.map(run => [run.id, readCommonPb(run)]));
+    const checked = new Set<string>();
+    return rows.map(row => {
+      if (!row.runId || row.commonPb && (row.commonPb.source !== 'not recorded' || row.commonPb.branch !== 'not recorded')) return row;
+      if (!checked.has(row.runId) && (!bases.has(row.runId) || bases.get(row.runId)?.source === 'not recorded' && bases.get(row.runId)?.branch === 'not recorded')) {
+        const cached = cachedCommonPbRun(row.runId);
+        if (cached) bases.set(row.runId, readCommonPb(cached.body));
+      }
+      checked.add(row.runId);
+      const basis = bases.get(row.runId);
+      return basis && (basis.source !== 'not recorded' || basis.branch !== 'not recorded') ? { ...row, commonPb: basis } : row;
+    });
+  }
+
   // A details-panel selection may coexist with sample-group presentation (solo).
   groupView = $state(true);
   selectedKey = $state<string | null>(null);
@@ -448,7 +466,7 @@ export class Review {
         }
       }
     }
-    return { rows, runs, run, info };
+    return { rows: this.storedCommonPb(rows, runs), runs, run, info };
   }
 
   async loadDepth({ preserve = false, strict = false } = {}) {
@@ -544,7 +562,7 @@ export class Review {
           return;
       }
       const found = this.rows.find(r => r.atlasSpotId === event.spot && (!r.atlasProjectId || r.atlasProjectId === event.project));
-      const selected = found ?? normalise({ ...reply.spot, ...raw, atlas_project_id: event.project, atlas_spot_id: event.spot, label: raw?.label ?? reply.spot.label ?? event.name });
+      const selected = found ?? this.storedCommonPb([normalise({ ...reply.spot, ...raw, atlas_project_id: event.project, atlas_spot_id: event.spot, label: raw?.label ?? reply.spot.label ?? event.name }, reply)])[0];
       this.select(selected, false);
       return selected;
     }

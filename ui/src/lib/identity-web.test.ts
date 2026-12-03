@@ -227,3 +227,40 @@ it('revalidates bounded read-only POSTs per selection and supports View as witho
   await expect(identity.readPost('/v1/fractions' as typeof path,{ids:['b']})).rejects.toThrow('Invalid bulk');
   oversight.select(null);
 });
+
+it('revalidates every common-Pb page and lazy detail, retains offline snapshots, isolates account/server and clears on sign-out', async () => {
+  const {oversight}=await import('./oversight.svelte');oversight.reset();
+  const {compositionPage,compositionDetail}=await import('./common-pb-api');
+  let token:string|null='invented-account-a';
+  vi.stubGlobal('sessionStorage',{getItem:()=>token,removeItem:()=>{token=null;},setItem:(_k:string,v:string)=>{token=v;}});
+  identity.target={server:'https://pb-cache.invalid',key:'pb-cache'};identity.state={signedIn:true,account:{id:'a',username:'a'},offline:false};
+  const paths:string[]=[];
+  const fetch=vi.fn(async(url:string,init:RequestInit)=>{paths.push(url);const headers=new Headers(init.headers);if(headers.has('If-None-Match'))return new Response(null,{status:304});const detail=url.endsWith('/invented-r');return Response.json(detail?{revision_id:'invented-r',history:[{revision_id:'earlier'}]}:[{revision_id:url.includes('after=')?'invented-next':'invented-r'}],{headers:{ETag:detail?'detail-tag':url.includes('after=')?'next-tag':'first-tag',...(!detail&&!url.includes('after=')?{'X-Next-Cursor':'next'}:{})}});});
+  vi.stubGlobal('fetch',fetch);
+  const first=await compositionPage('invented-s');expect(fetch).toHaveBeenCalledTimes(1);expect(paths.some(p=>p.endsWith('/invented-r'))).toBe(false);
+  await compositionPage('invented-s',first.next!);await compositionDetail('invented-r');
+  expect((await compositionPage('invented-s')).next).toBe('next');await compositionPage('invented-s','next');await compositionDetail('invented-r');
+  expect(fetch.mock.calls.slice(3).map(([,init])=>new Headers(init.headers).get('If-None-Match'))).toEqual(['first-tag','next-tag','detail-tag']);
+  fetch.mockRejectedValueOnce(new Error('Synthetic offline'));expect((await compositionPage('invented-s')).cached).toBe(true);
+  fetch.mockResolvedValueOnce(new Response('Synthetic gateway unavailable',{status:503}));expect((await compositionDetail('invented-r')).cached).toBe(true);
+  token='invented-account-b';identity.state={signedIn:true,account:{id:'b',username:'b'},offline:false};
+  await compositionPage('invented-s');expect(new Headers(fetch.mock.calls.at(-1)![1].headers).has('If-None-Match')).toBe(false);
+  identity.target={server:'https://another-pb-cache.invalid',key:'another-pb-cache'};await compositionPage('invented-s');expect(new Headers(fetch.mock.calls.at(-1)![1].headers).has('If-None-Match')).toBe(false);
+  await identity.logout();token='invented-account-b';identity.state={signedIn:true,account:{id:'b',username:'b'},offline:false};await compositionPage('invented-s');expect(new Headers(fetch.mock.calls.at(-1)![1].headers).has('If-None-Match')).toBe(false);
+});
+
+it('shares run provenance for 60 seconds, revalidates its ETag and clears it on sign-out',async()=>{
+ const {commonPbRun,clearCommonPbRunCache}=await import('./common-pb-api');clearCommonPbRunCache();
+ const {oversight}=await import('./oversight.svelte');oversight.reset();
+ let token:string|null='invented-run-account';
+ vi.stubGlobal('sessionStorage',{getItem:()=>token,removeItem:()=>{token=null;}});
+ identity.target={server:'https://pb-run-cache.invalid',key:'pb-run-cache'};identity.state={signedIn:true,account:{id:'invented-run-account',username:'invented-run-account'},offline:false};
+ const fetch=vi.fn(async(_url:string,init:RequestInit)=>new Headers(init.headers).has('If-None-Match')?new Response(null,{status:304}):Response.json({parameter_document:{decision:{common_pb_method:'207'}}},{headers:{ETag:'invented-run-etag'}}));
+ vi.stubGlobal('fetch',fetch);
+ await commonPbRun('invented-web-run');await commonPbRun('invented-web-run');expect(fetch).toHaveBeenCalledTimes(1);
+ await commonPbRun('invented-web-run',true);expect(fetch).toHaveBeenCalledTimes(2);
+ expect(new Headers(fetch.mock.calls[1][1].headers).get('If-None-Match')).toBe('invented-run-etag');
+ fetch.mockRejectedValueOnce(new Error('Synthetic offline'));expect((await commonPbRun('invented-web-run',true)).cached).toBe(true);
+ await identity.logout();token='invented-run-account';identity.state={signedIn:true,account:{id:'invented-run-account',username:'invented-run-account'},offline:false};
+ await commonPbRun('invented-web-run');expect(new Headers(fetch.mock.calls.at(-1)![1].headers).has('If-None-Match')).toBe(false);
+});

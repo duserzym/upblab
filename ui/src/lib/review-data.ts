@@ -1,3 +1,4 @@
+import { readCommonPb, type CommonPbBasis } from './common-pb';
 /** Stored results only. These helpers reshape API replies; they never reduce data. */
 export type Value = number | string | boolean | null;
 export type ResultRow = Record<string, unknown>;
@@ -10,6 +11,7 @@ export type ReviewScope = {
   id: string;
 };
 export interface RunBrief {
+  [key: string]: unknown;
   run_id: string;
   upbrpy_version?: string;
   is_preferred: boolean;
@@ -18,6 +20,7 @@ export interface RunBrief {
   started_at?: string;
 }
 export interface ResultTable {
+  [key: string]: unknown;
   session_id?: string;
   session_key?: string;
   run?: RunBrief | null;
@@ -31,6 +34,7 @@ export interface DepthProfile {
   run: RunBrief | null;
 }
 export interface ReviewSpot {
+  commonPb?: CommonPbBasis;
   key: string;
   acquisitionId: string | null;
   spotId: string | null;
@@ -102,6 +106,7 @@ export function normalise(row: ResultRow, table: Partial<ResultTable> = {}): Rev
     mountId: str(row.mount_id), sessionId: str(row.session_id) ?? table.session_id ?? null,
     sessionKey: str(row.session_key) ?? table.session_key ?? null, runId: str(row.run_id) ?? table.run?.run_id ?? null,
     kind, isReference: reference, values, flags,
+    commonPb: readCommonPb({...table,...table.run,...row}),
     date: value === null ? null : { value, two_sigma: number(values.preferred_date_2e), method: str(values.preferred_date_method), passes: typeof values.preferred_date_pass === 'boolean' ? values.preferred_date_pass : null },
   };
 }
