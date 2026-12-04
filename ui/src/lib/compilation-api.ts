@@ -57,7 +57,7 @@ export async function sampleLaser(sample:string,cursor?:string):Promise<{dataset
   }
   return {datasets:[...groups.values()],next:r.next};
 }
-export async function sampleTims(sample:string,cursor?:string):Promise<{datasets:Dataset[];next:string|null}> {
+export async function sampleTims(sample:string,cursor?:string):Promise<{datasets:Dataset[];next:string|null;runNext?:string|null;notes?:string[]}> {
   const page=await reduction.fractions({sample_id:sample},cursor),details=new Map<string,DateRevision>();
   await dateDetails(page.items.flatMap(f=>f.current_date?[f.current_date.id]:f.latest_date?[f.latest_date.id]:[]),items=>items.forEach(d=>details.set(d.id,d)));
   const groups=new Map<string,Dataset>();
@@ -68,9 +68,30 @@ export async function sampleTims(sample:string,cursor?:string):Promise<{datasets
     const runs=[...(f.runs??[])].sort((a,b)=>(b.acquired_at??'').localeCompare(a.acquired_at??''));
     const ref=datasetRef('tims_date_revision',d.id,`${f.name} · ${runs[0]?.acquired_at?.slice(0,10)??'Unknown analysis date'}`,[sample]);
     const spot=timsSpot(d,undefined,f);spot.key=`tims_date_revision:${d.id}:${spot.key}`;
-    groups.set(d.id,{ref,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readBasis({...resultObject(d.canonical_results),...d,decay_constants:d.constants_version}),acquisitionIds:runs.map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
+    groups.set(d.id,{ref,hasDateRevision:true,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readBasis({...resultObject(d.canonical_results),...d,decay_constants:d.constants_version}),acquisitionIds:runs.map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
   }
-  return {datasets:[...groups.values()],next:page.next};
+  let datasets=[...groups.values()],runNext:string|null|undefined;const notes:string[]=[];
+  // Older cached/summary overviews may omit acquisition metadata. Reuse the
+  // existing bounded acquisition list and join only explicit IDs/fraction IDs.
+  // A revision creation timestamp is never an analysis date.
+  if(datasets.some(d=>!d.date))try {
+    const runs=await reduction.runs();runNext=runs.next;datasets=withTimsRuns(datasets,runs.items);
+  }catch(error){notes.push(`TIMS analysis dates unavailable: ${String(error)}`);}
+  return {datasets,next:page.next,runNext,notes};
+}
+export function withTimsRuns(datasets:readonly Dataset[],runs:readonly Acquisition[]):Dataset[] {
+  const byFraction=new Map<string,Acquisition[]>(),byId=new Map(runs.map(run=>[run.id,run]));
+  for(const run of runs)if(run.fraction_id){const list=byFraction.get(run.fraction_id)??[];list.push(run);byFraction.set(run.fraction_id,list);}
+  return datasets.map(dataset=>{
+    if(!dataset.ref.kind.startsWith('tims'))return dataset;
+    const linked=[...(dataset.fractionId?byFraction.get(dataset.fractionId)??[]:[]),...(dataset.acquisitionIds??[]).flatMap(id=>byId.has(id)&&(!dataset.fractionId||byId.get(id)!.fraction_id===dataset.fractionId)?[byId.get(id)!]:[])];
+    const latest=linked.filter(run=>!!run.acquired_at&&Number.isFinite(Date.parse(run.acquired_at))).sort((a,b)=>Date.parse(b.acquired_at!)-Date.parse(a.acquired_at!))[0];
+    if(!latest || dataset.date&&Date.parse(dataset.date)>=Date.parse(latest.acquired_at!))return dataset;
+    const day=latest.acquired_at!.slice(0,10),instrument=latest.instrument||dataset.instrument||'';
+    return {...dataset,date:latest.acquired_at!,instrument,acquisitionIds:[...new Set([...(dataset.acquisitionIds??[]),...linked.map(run=>run.id)])],
+      group:{id:JSON.stringify(['tims',day,instrument]),label:`TIMS · ${day}`},
+      ref:{...dataset.ref,label:`${dataset.rows[0]?.label??'TIMS fraction'} · ${day}`}};
+  });
 }
 export function mergeDatasets(existing:Dataset[],incoming:Dataset[]):Dataset[] {
   const map=new Map(existing.map(d=>[`${d.ref.kind}:${d.ref.ref_id}`,d]));

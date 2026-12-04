@@ -4,7 +4,7 @@ import type { Mark } from '../components/review/plot-data';
 import type { SourceOut } from './tims-api';
 export const GRAIN_COLOUR = Symbol('grain-colour');
 export type ColourMode = 'default' | 'grain';
-export interface GrainColourContext { mode: () => ColourMode }
+export interface GrainColourContext { mode: () => ColourMode; styles?: () => ReadonlyMap<string, ReturnType<typeof grainStyle>>; fitKey?: () => unknown }
 export function readColour(value?: string): ColourMode {
   try { const v = JSON.parse(value ?? 'null'); return v?.version === 1 && v.mode === 'grain' ? 'grain' : 'default'; } catch { return 'default'; }
 }
@@ -18,7 +18,7 @@ export function sourceGrain(sources: readonly SourceOut[], spots: ReadonlyMap<st
     if (s.loose_grain_id) return loose.get(s.loose_grain_id)?.grain ?? null;
     const spot = s.spot_id ? spots.get(s.spot_id) : undefined;
     const id = s.grain_id ?? spot?.grainId;
-    return id ? { id, label: s.grain_label ?? spot?.grainLabel ?? id, mount_id: s.mount_id ?? spot?.mountId ?? '', mount_label: s.mount_label } : null;
+    return id ? { id, label: s.grain_label ?? spot?.grainLabel ?? id, mount_id: s.mount_id ?? spot?.mountId ?? '', mount_label: s.mount_label ?? (!s.mount_id || s.mount_id===spot?.mountId ? spot?.mountLabel : null) } : null;
   });
   if (!refs.length || refs.some(r => !r) || new Set(refs.map(r => r!.id)).size !== 1) return null;
   return refs[0];
@@ -46,7 +46,7 @@ export function grainStyle(id: string | null): Pick<Mark, 'ink' | 'marker' | 'da
   const cycle = Math.floor(h / seriesColors.length);
   return { ink: seriesColors[h % seriesColors.length], marker: ['circle', 'square', 'diamond', 'triangle'][cycle % 4], dash: [[], [5, 3], [2, 2]][Math.floor(cycle / 4) % 3], strokeWidth: 1.8 };
 }
-export function grainMarks(marks: Mark[]): Mark[] { return marks.map(m => ({ ...m, ...grainStyle(m.spot.grainId), ...(m.marker==='cross'?{marker:m.marker,dash:m.dash}:{}), ...(m.ink === '#888888' && m.spot.date?.passes === false ? {ink:m.ink} : {}) })); }
+export function grainMarks(marks: Mark[], styles?: ReadonlyMap<string, ReturnType<typeof grainStyle>>): Mark[] { return marks.map(m => ({ ...m, ...(m.spot.grainId && styles?.get(m.spot.grainId) || grainStyle(m.spot.grainId)), ...(m.marker==='cross'?{marker:m.marker,dash:m.dash}:{}), ...(m.ink === '#888888' && m.spot.date?.passes === false ? {ink:m.ink} : {}) })); }
 export function grainLegend(rows: readonly ReviewSpot[]) {
   const entries = new Map<string, { id: string | null; label: string; count: number }>();
   for (const row of rows) {

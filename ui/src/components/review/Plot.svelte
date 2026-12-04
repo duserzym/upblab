@@ -63,7 +63,7 @@
   } = $props();
   const visibility = getContext<PlotVisibility | undefined>(PLOT_VISIBILITY);
   const grainColour = getContext<GrainColourContext | undefined>(GRAIN_COLOUR);
-  const colouredMarks = $derived(followGrain && grainColour?.mode() === 'grain' ? grainMarks(marks) : marks);
+  const colouredMarks = $derived(followGrain && grainColour?.mode() === 'grain' ? grainMarks(marks, grainColour.styles?.()) : marks);
   const hiddenKeys = $derived(new Set([...hidden, ...(visibility?.hidden() ?? [])]));
   const data = $derived(plotVisibility({ marks: colouredMarks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
   const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth})])));
@@ -226,6 +226,8 @@
     cancelNavigation();
     viewport = null; box = null; clearPointHover();
   }
+  // A Compile view change uses the same navigation barrier as Fit all.
+  $effect(() => { if (grainColour?.fitKey) { grainColour.fitKey(); untrack(fitAll); } });
   function zoom(factor: number, anchor: Point = [0.5, 0.5]) {
     viewport = zoomBounds(bounds, factor, anchor, zoomAxis);
   }

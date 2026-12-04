@@ -92,3 +92,10 @@ it('retains pending later-page/history source ids and selection across first-pag
  const restarted=readCompileRecall(JSON.stringify({...saved,...partial}));
  expect(restoreCompileSelection(restarted,saved.included).pending).toEqual([]);expect(restarted.selected).toBe('later-row');
 });
+
+it('retains stored mount labels from explicitly linked spots without borrowing another mount name',()=>{
+ const spot=row('spot-grain');spot.spotId='registered-spot';
+ const linked={...source,mount_id:spot.mountId,grain_id:spot.grainId,spot_id:spot.spotId,mount_label:null};
+ expect(sourceGrain([linked],new Map([[spot.spotId,spot]]))?.mount_label).toBe('Synthetic mount');
+ expect(sourceGrain([{...linked,mount_id:'different'}],new Map([[spot.spotId,spot]]))?.mount_label).toBeNull();
+});

@@ -3,9 +3,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./viewer-settings.svelte', () => ({viewerRead:vi.fn(),viewerSave:vi.fn()}));
 vi.mock('./tims-api', () => ({onlineForm:vi.fn()}));
 vi.mock('./review-results-api',()=>({resultRead:vi.fn()}));
-vi.mock('./tims-reduction-api',()=>({reduction:{fractions:vi.fn()},dateDetails:vi.fn()}));
+vi.mock('./tims-reduction-api',()=>({reduction:{fractions:vi.fn(),runs:vi.fn()},dateDetails:vi.fn()}));
 import { onlineForm } from './tims-api';
-import { createCompilation, editCompilation, sampleLaser, sampleTims, mergeDatasets } from './compilation-api';
+import { createCompilation, editCompilation, sampleLaser, sampleTims, withTimsRuns, mergeDatasets } from './compilation-api';
 import { buildSpec, datasetRef, newSpec, levelRows, groupDatasets, styleDatasetMarks, styleDatasetGroups, basisDifferences, basisWarnings } from './compilation';
 
 import {resultRead} from './review-results-api';
@@ -117,4 +117,48 @@ it('uses the shared common Pb identity for Compile basis differences without mut
  const a=dataset('r1','Old display label'),b=dataset('r1','Renamed display label'),c=dataset('r2','Old display label');
  expect(basisWarnings([a,b],'internal')).not.toContain('Common Pb differs between datasets.');
  expect(basisWarnings([a,c],'internal')).toContain('Common Pb differs between datasets.');
+});
+
+it('restores missing run dates with one bounded acquisition page joined by explicit fraction IDs',async()=>{
+ const missing=overview.slice(0,3).map(f=>({...f,runs:[]}));
+ vi.mocked(reduction.fractions).mockReset().mockResolvedValue({items:missing,next:null});
+ vi.mocked(dateDetails).mockReset().mockImplementation(async(ids,publish)=>{publish(dates.filter(d=>ids.includes(d.id)));return [];});
+ vi.mocked(reduction.runs).mockReset().mockResolvedValue({items:acquisitions.slice(0,3),next:'later-runs'});
+ const restored=await sampleTims(sampleId);
+ expect(restored.datasets.map(d=>d.date)).toEqual(Array(3).fill(acquisitions[0].acquired_at));
+ expect(restored.datasets.every(d=>!d.ref.label!.includes('Unknown'))).toBe(true);
+ expect(restored.datasets.every(d=>d.hasDateRevision)).toBe(true);expect(restored.runNext).toBe('later-runs');
+ expect(reduction.runs).toHaveBeenCalledExactlyOnceWith();
+ const unrelated={...acquisitions[0],fraction_id:'another-fraction',id:'unrelated',acquired_at:'2026-12-01'};
+ const empty={...restored.datasets[0],date:'',acquisitionIds:[]};
+ expect(withTimsRuns([empty],[unrelated])[0].date).toBe('');
+ expect(withTimsRuns([{...empty,acquisitionIds:[unrelated.id]}],[unrelated])[0].date).toBe('');
+ expect(withTimsRuns([empty],[{...acquisitions[0],acquired_at:null}])[0].date).toBe('');
+});
+it('pages a 4000-fraction catalog without per-fraction acquisition reads and measures restore work',async()=>{
+ const catalog:import('./tims-reduction-api').ReductionFraction[]=Array.from({length:4000},(_,i)=>({...overview[i%overview.length],fraction_id:`large-f${i}`,current_date:{...dates[0],id:`large-d${i}`,fraction_id:`large-f${i}`},latest_date:null,runs:[]}));
+ const runCatalog=catalog.map((f,i)=>({...acquisitions[0],id:`large-a${i}`,fraction_id:f.fraction_id}));
+ vi.mocked(reduction.fractions).mockReset().mockResolvedValue({items:catalog.slice(0,200),next:'fractions-200'});
+ vi.mocked(dateDetails).mockReset().mockResolvedValue([]);
+ vi.mocked(reduction.runs).mockReset().mockResolvedValue({items:runCatalog.slice(0,200),next:'acquisitions-200'});
+ const beforeStart=performance.now();
+ // Model the former two-read sample loader before the new acquisition fallback.
+ const priorPage=await reduction.fractions({sample_id:'large-sample'});
+ await dateDetails(priorPage.items.flatMap(f=>f.current_date?[f.current_date.id]:[]),()=>{});
+ const before=priorPage.items.map(f=>{const runs=[...f.runs].sort((a,b)=>(b.acquired_at??'').localeCompare(a.acquired_at??''));return runs[0]?.acquired_at??'';});
+ const beforeMs=performance.now()-beforeStart;
+ expect(reduction.fractions).toHaveBeenCalledTimes(1);expect(dateDetails).toHaveBeenCalledTimes(1);
+ vi.mocked(reduction.fractions).mockClear();vi.mocked(dateDetails).mockClear();
+ const start=performance.now();const after=await sampleTims('large-sample');const afterMs=performance.now()-start;
+ expect(before.every(value=>!value)).toBe(true);expect(after.datasets).toHaveLength(200);expect(after.datasets.every(d=>!!d.date)).toBe(true);
+ expect(after.next).toBe('fractions-200');expect(after.runNext).toBe('acquisitions-200');
+ expect(reduction.fractions).toHaveBeenCalledTimes(1);expect(dateDetails).toHaveBeenCalledTimes(1);expect(reduction.runs).toHaveBeenCalledTimes(1);
+ console.info('Compile missing acquisition metadata',JSON.stringify({catalog:4000,loadedFractions:200,before:{reads:2,ms:beforeMs,resolvedDates:0},after:{reads:3,ms:afterMs,resolvedDates:200},network:'none; immediate invented replies; modeled former two-read loader; new loader includes complete dataset mapping'}));
+});
+
+it('advances explicit acquisition pages to a newer linked run without regressing dates on older pages',()=>{
+ const fraction=overview[0].fraction_id,base={ref:datasetRef('tims_date_revision','date','Invented fraction'),fractionId:fraction,rows:[],basis:{},date:'2026-11-30T12:00:00Z'};
+ const newer={...acquisitions[0],id:'newer-linked',fraction_id:fraction,acquired_at:'2026-12-02T10:00:00Z'};
+ const advanced=withTimsRuns([base],[newer])[0];expect(advanced.date).toBe(newer.acquired_at);expect(advanced.group?.label).toBe('TIMS · 2026-12-02');
+ expect(withTimsRuns([advanced],[acquisitions[0]])[0]).toBe(advanced);
 });
