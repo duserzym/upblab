@@ -179,3 +179,8 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
    collapse. Fields keep a readable minimum before these headers reflow. */
 .content [data-design-header][data-wrapped="true"] { flex-wrap:wrap; row-gap:6px; }
 [data-design-header] { max-width:100%; }
+
+/* ---- review polish ------------------------------------------------------- */
+.review .la-review .tree { padding: 6px; gap: 6px; }
+.review .la-review .layout-toggle[aria-expanded='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.tims-review .layout-actions [data-panels-trigger] { border-radius: var(--radius-sm); }

@@ -13,7 +13,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions (Pointer header drag has a keyboard move menu.) -->
   <header class:movable={!!ongrab} onpointerdown={ongrab} onpointermove={onmove} onpointerup={onrelease} onpointercancel={onrelease} onlostpointercapture={onrelease}>{#if ongrab&&!collapsed}<span class="drag-grip" aria-hidden="true">⠿</span>{/if}<h2 title={title}>{title}</h2><span class="actions">
     {#if movement&&!collapsed}{@render movement()}{/if}
-    {#if hide}<IconButton size="small" icon="close" label={`${hideLabel} ${title}`} disabled={hideDisabled} title={hideDisabled ? 'At least one plot must stay visible.' : `${hideLabel} ${title}`} onclick={hide} />{/if}
+    {#if hide}<IconButton class="panel-close" size="small" icon="close" label={`${hideLabel} ${title}`} disabled={hideDisabled} title={hideDisabled ? 'At least one plot must stay visible.' : `${hideLabel} ${title}`} onclick={hide} />{/if}
     {#if collapse}<IconButton size="small" icon={collapsed ? 'show' : 'hide'} label={`${collapsed ? 'Expand' : 'Collapse'} ${title}`} onclick={collapse} />{/if}
     {#if collapsed&&!collapse}<IconButton size="small" icon="show" label={`Expand ${title}`} onclick={maximize} />{/if}
     {#if !collapsed}<IconButton size="small" icon={maximized ? 'restore' : 'maximize'} label={`${maximized ? 'Restore' : 'Maximize'} ${title}`} onclick={maximize} />{/if}
@@ -23,15 +23,26 @@
 <style>
   .workspace-panel { container-type:inline-size; contain: layout paint; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
   .focused { border-color: color-mix(in srgb, var(--accent) 65%, var(--hairline)); }
-  header { min-height: var(--control-height); flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 5px; padding: 2px 6px 2px 8px; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); min-width: 0; }
+  header { min-height: calc(var(--control-height) + 2px); flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 4px; padding: 1px 4px 1px 6px; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 36%, var(--plot-bg)); min-width: 0; }
   .movable { cursor: grab; touch-action: none; }
-  .movable:hover { background: color-mix(in srgb, var(--row-hover) 70%, color-mix(in srgb, var(--bg) 52%, var(--plot-bg))); }
+  .movable:hover { background: color-mix(in srgb, var(--row-hover) 65%, color-mix(in srgb, var(--bg) 36%, var(--plot-bg))); }
   .movable:active { cursor: grabbing; }
   .drag-grip { flex: none; color: var(--text-faint); font-size: var(--font-label); line-height: 1; user-select: none; }
   .movable:hover .drag-grip { color: var(--text-muted); }
   h2 { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
   .workspace-panel[data-panel=left]:not(.collapsed) > header h2 {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
-  .actions { margin-left: auto; display: flex; align-items: center; gap: 1px; flex: none; color: var(--text-muted); }
+  .actions { margin-left: auto; display: flex; align-items: center; gap: 0; flex: none; color: var(--text-muted); }
+  .actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); color: var(--text-muted); border-radius: calc(var(--radius-sm) - 2px); }
+  .actions :global(button.small svg) { width: 15px; height: 15px; }
+  .actions :global(button.small:hover:not(:disabled)) { background: var(--row-hover); border-color: transparent; color: var(--text); }
+  .actions :global(button.small:focus-visible) { outline-offset: -2px; }
+  .actions :global(button.small:disabled) { opacity: 0.35; }
+  .actions :global(button.panel-close svg) { width: 14px; height: 14px; }
+  .actions :global(button.panel-close:hover:not(:disabled)) { color: var(--text); background: var(--row-hover); border-color: transparent; }
+  @container (max-width: 220px) {
+    .workspace-panel:not(.collapsed) > header { padding: 1px 3px 1px 4px; gap: 2px; }
+    .workspace-panel:not(.collapsed) .actions :global(button.small) { width: 22px; }
+  }
   .panel-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; padding: 6px 8px; gap: 5px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .panel-content[hidden] { display: none; }
   .workspace-panel[data-panel=left] .panel-content { padding: 6px; gap: 4px; }

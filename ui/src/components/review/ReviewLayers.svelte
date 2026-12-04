@@ -265,24 +265,22 @@
   .visibility span {display:grid;place-items:center;width:13px;height:13px;border:1px solid var(--text-faint);border-radius:3px;font-size:var(--font-label);line-height:1;}
   .visibility[aria-checked=true] span,.visibility[aria-checked=mixed] span {color:var(--accent);border-color:var(--accent);background:var(--accent-soft);}
   .name {min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 1px;}
-  .count {color:var(--text-muted);font-size:var(--font-label);}
+  .count {color:var(--text-muted);font-size:var(--font-label);padding-right:4px;font-variant-numeric:tabular-nums;}
   .handle {cursor:grab;opacity:0.45;width:var(--control-compact);height:var(--control-compact);min-height:var(--control-compact);padding:0;}
   .handle:hover,.handle:focus-visible {opacity:1;}
   @container (max-width: 240px) {
-    /* The selected date is also in metadata. Keep the row's name and pointer
-       target inside a narrow rail instead of letting a fixed date overflow. */
-    .spot small {display:none;}
-
-    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:var(--control-compact);opacity:0;pointer-events:none;background:var(--plot-bg);}
+    .children {margin-left:4px;padding-left:2px;}
+    .visibility,.disclosure {width:22px;min-width:22px;}
+    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:22px;opacity:0;pointer-events:none;background:var(--plot-bg);}
     .layer-row:hover .handle,.layer-row:focus-within .handle,.handle:focus-visible {opacity:1;pointer-events:auto;}
   }
   .drop-before {box-shadow:inset 0 2px var(--accent);}
   .drop-after {box-shadow:inset 0 -2px var(--accent);}
   .dimmed .name,.dimmed .spot {opacity:0.60;}
   .spot {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:1px 4px;flex:1;
-    padding:3px 2px;border:1px solid transparent;text-align:left;}
-  .spot span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .spot small {flex:none;font-size:var(--font-label);white-space:nowrap;}
+    overflow:hidden;padding:3px 4px 3px 3px;border:1px solid transparent;text-align:left;}
+  .spot span {flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .spot small {flex:none;font-size:var(--font-label);font-variant-numeric:tabular-nums;white-space:nowrap;}
   .spot:global(.selected) {background:var(--accent-soft);border-color:var(--accent);}
   .spot:global(.hovered) {outline:2px solid var(--focus);outline-offset:-1px;}
 </style>

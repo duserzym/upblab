@@ -230,7 +230,7 @@
     <section data-collapsed={!!rail} data-review-panel={pane} class="tile" class:rail={!!rail} class:rail-x={rail === 'x'} class:drag-source={drag?.moving && drag.pane === pane} hidden={!shown} aria-label={title[pane]}
       style={tileStyle(rect)}>
       {#if rail}
-        <span class="rail-close"><IconButton size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} onclick={() => togglePane(pane)} /></span>
+        <span class="rail-close"><IconButton class="panel-close" size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} onclick={() => togglePane(pane)} /></span>
         {#if pane === 'details' && rail === 'y' && detailsRail}
           {@render detailsRail(() => maximise(pane))}
         {:else}
@@ -241,7 +241,7 @@
       <header hidden={!!rail} onpointerdown={e=>grab(e,pane)} onpointermove={slide} onpointerup={release} onpointercancel={release} onlostpointercapture={release} ondblclick={event => headerDoubleClick(event, pane)}>
         <div class="heading"><button class="grip" title="Drag to another panel edge to move" aria-label={`Drag ${title[pane]}`}><span aria-hidden="true">⠿</span></button><div class="tile-title">{#if pane === 'images' && imagesTitle}{@render imagesTitle()}{:else}<span title={title[pane]}>{title[pane]}</span>{/if}</div></div>
         <div class="header-actions">{#if headerActions}{@render headerActions(pane)}{/if}
-        <IconButton size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} title={pane === 'plots' ? 'At least one plot must stay visible.' : `Close ${title[pane]}`} onclick={() => togglePane(pane)} />
+        <IconButton class="panel-close" size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} title={pane === 'plots' ? 'At least one plot must stay visible.' : `Close ${title[pane]}`} onclick={() => togglePane(pane)} />
         {#if pane!=='plots'}<IconButton size="small" icon="hide" label={`Collapse ${title[pane]}`} onclick={()=>{maximised=null;collapsed=[...collapsed,pane];save(layout);}} />{/if}<IconButton size="small" icon={maximised === pane ? 'restore' : 'maximize'} label={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}`} aria-pressed={maximised === pane} title={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}. ${maximised === pane ? 'Restore panel' : 'Maximise panel'}`} onclick={() => maximise(pane)} />
         {#if pane === 'images'}
           <IconButton size="small" icon="more" label="Move SEM images" title="Move panel" aria-expanded={imagesMenu} aria-controls="dock-images" onclick={() => imagesMenu = !imagesMenu} />
@@ -293,20 +293,29 @@
   .tile.rail:not(.rail-x) {padding-right:var(--control-compact);}
   .tile.rail { border: 0; box-shadow: inset 0 0 0 1px var(--hairline); }
   .tile[hidden], .tile header[hidden], .body[hidden], .dock[hidden] { display: none; }
-  .tile header { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: var(--control-height); padding: 0 6px 0 4px; flex: none; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); cursor: grab; touch-action: none; }
-  .tile header:hover { background: color-mix(in srgb, var(--row-hover) 70%, color-mix(in srgb, var(--bg) 52%, var(--plot-bg))); }
+  .tile header { display: flex; align-items: center; justify-content: space-between; gap: 2px; height: calc(var(--control-height) + 2px); min-height: calc(var(--control-height) + 2px); padding: 0 4px; flex: none; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 36%, var(--plot-bg)); cursor: grab; touch-action: none; }
+  .tile header:hover { background: color-mix(in srgb, var(--row-hover) 65%, color-mix(in srgb, var(--bg) 36%, var(--plot-bg))); }
   .tile header:active { cursor: grabbing; }
-  .heading, .header-actions { display: flex; align-items: center; min-width: 0; gap: 2px; }
-  .heading { flex: 1; }
-  .header-actions { flex: none; color: var(--text-muted); }
+  .heading, .header-actions { display: flex; align-items: center; min-width: 0; }
+  .heading { flex: 1; gap: 2px; }
+  .header-actions { flex: none; gap: 0; color: var(--text-muted); }
+  .header-actions :global(.atlas-edit) { margin-right: 3px; }
+  .header-actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); color: var(--text-muted); border-radius: calc(var(--radius-sm) - 2px); }
+  .header-actions :global(button.small svg) { width: 15px; height: 15px; }
+  .header-actions :global(button.small:hover:not(:disabled)) { background: var(--row-hover); border-color: transparent; color: var(--text); }
+  .header-actions :global(button.small:focus-visible) { outline-offset: -2px; }
+  .header-actions :global(button.small:disabled) { opacity: 0.35; }
+  .header-actions :global(button.panel-close svg), .rail-close :global(button.panel-close svg) { width: 14px; height: 14px; }
+  .header-actions :global(button.panel-close:hover:not(:disabled)), .rail-close :global(button.panel-close:hover:not(:disabled)) { color: var(--text); background: var(--row-hover); border-color: transparent; }
   .tile-title { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile[data-review-panel="images"] .tile-title :global(.mount-title) { text-align: left; }
   .rail-close {position:absolute;top:0;right:0;z-index:1;}
   .rail-x .rail-button {padding-bottom:var(--control-compact);}
-  .rail-button { flex: 1; min-width: 0; padding: 0; border: 0; background: color-mix(in srgb, var(--bg) 65%, var(--plot-bg)); color: var(--text-muted); font-size: var(--font-label); font-weight: 550; cursor: pointer; }
+  .rail-button { flex: 1; min-width: 0; padding: 0; border: 0; background: color-mix(in srgb, var(--bg) 55%, var(--plot-bg)); color: var(--text-muted); font-size: var(--font-label); font-weight: 550; cursor: pointer; }
   .rail-button:hover { background: var(--row-hover); color: var(--text); }
   .rail-x .rail-button { writing-mode: vertical-rl; transform: rotate(180deg); }
   .grip, .dock-menu { border: 0; background: transparent; color: var(--text); padding: 2px 5px; font-size: var(--font-label); white-space: nowrap; border-radius: var(--radius-sm); }
-  .grip { flex: none; display: inline-grid; place-items: center; padding: 2px 4px; cursor: grab; touch-action: none; }
+  .grip { flex: none; display: inline-grid; place-items: center; width: 14px; min-height: var(--control-compact); height: var(--control-compact); padding: 0; cursor: grab; touch-action: none; }
   .grip span { color: var(--text-faint); line-height: 1; }
   .grip:hover span { color: var(--text-muted); }
   .grip:active { cursor: grabbing; }
@@ -314,12 +323,15 @@
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-long) { display: none; }
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short) { display: inline; }
   }
-  @container (max-width:340px) {
-    .header-actions :global(.atlas-edit .edit-short), .header-actions :global(.atlas-edit .edit-long) { display:none; }
-    /* Preserve a readable mount opener before the fixed-size actions. */
-    .tile[data-review-panel="images"] header {height:auto;min-height:calc(2 * var(--control-height));flex-wrap:wrap;gap:0;}
-    .tile[data-review-panel="images"] .heading {flex-basis:100%;height:var(--control-height);}
-    .tile[data-review-panel="images"] .header-actions {margin-left:auto;}
+  @container (max-width: 280px) {
+    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short),
+    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-long) { display: none; }
+    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit) { width: 28px; padding: 0; gap: 0; margin-right: 2px; justify-content: center; }
+  }
+  @container (max-width: 220px) {
+    .tile header { padding: 0 3px; gap: 2px; }
+    .grip { width: 12px; }
+    .header-actions :global(button.small) { width: 22px; }
   }
   .dock-menu { cursor: pointer; font-weight: 700; font-size: var(--font-label); }
   .grip:hover, .dock-menu:hover { background: var(--row-hover); }
