@@ -33,5 +33,31 @@
 {#each rows as row (row.key)}{@const d=timsCells(row)}<tr data-key={row.key} aria-selected={row.key===selected} onclick={()=>onselect(row)}><td><button onclick={()=>onselect(row)}>{row.label} {capsules[row.key]??''}</button>{#if row.flags.length}<small>{#each row.flags as flag}<span>{flag}</span> {/each}</small>{/if}</td><td title={row.sampleName}>{row.sampleName}</td>{#each axes as axis,index}<td>{#if d}{@const key=['68','75','76'][index]}<span title={timsPairTitle(d[ratios?'ratio'+key:'date'+key+'_ma'] as number|string|null,d[ratios?'ratio'+key+'_2s_pct':'date'+key+'_2s_ma'] as number|string|null,ratios)}>{ratios?formatTimsRatio(d['ratio'+key] as number|string|null,d['ratio'+key+'_2s_pct'] as number|string|null):formatTimsPair(d['date'+key+'_ma'] as number|string|null,d['date'+key+'_2s_ma'] as number|string|null)}</span>{:else}{fmt(row.values[axis])}<span class="unc"> ± {fmt(row.values[axis+(ratios?'_2e':' ±')])}</span>{/if}</td>{/each}<td>{fmt(row.values.err_corr)}</td><td>{d?formatTimsMetric(d.pbc_pg,'pbc_pg'):fmt(row.values['Pbc (pg)'])}</td><td>{fmt(row.values['disc%'])}</td></tr>{/each}
 </tbody></table></div>
 <style>
-.table-tools{flex:none;gap:5px;flex-wrap:wrap;font-size:var(--font-label)}.btn{font-size:var(--font-label);padding:1px 6px}.table-scroll{flex:1;min-width:0;min-height:0;overflow:auto}table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--font-label);font-variant-numeric:tabular-nums}th,td{text-align:right;padding:5px 3px;border-bottom:1px solid var(--hairline);overflow:hidden;text-overflow:ellipsis}th{position:sticky;top:0;background:var(--plot-bg);font-weight:500;white-space:normal}th:first-child{width:18%}th:nth-child(2){width:15%}th:nth-last-child(-n+3){width:7%}td:first-child,th:first-child,td:nth-child(2){text-align:left}td{white-space:nowrap}td button{font:inherit;font-weight:600;color:var(--text);border:0;background:transparent;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0}.unc{display:block;color:var(--text-muted)}tr[aria-selected=true]{background:var(--accent-soft)}small{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--warning)}tr:hover{background:var(--row-hover)}
+  .table-tools { flex: none; gap: 6px; flex-wrap: wrap; align-items: center; font-size: var(--font-label); padding: 2px 2px 4px; }
+  .table-tools .btn { font-size: var(--font-label); font-weight: 500; padding: 0 10px; border-radius: var(--radius-sm); }
+  .table-tools .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .table-tools .btn:last-child { margin-left: auto; }
+  .table-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--font-label); font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--plot-bg); font-weight: 600; color: var(--text-muted); line-height: 1.25; vertical-align: bottom; white-space: normal; overflow-wrap: anywhere; border-bottom-color: color-mix(in srgb, var(--text) 16%, transparent); }
+  th:first-child { width: 11.5%; }
+  th:nth-child(2) { width: 12%; }
+  th:nth-child(3), th:nth-child(4), th:nth-child(5) { width: 19.5%; }
+  th:nth-child(6) { width: 5.5%; }
+  th:nth-child(7) { width: 6.5%; }
+  th:nth-child(8) { width: 6%; }
+  td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align: left; }
+  td { white-space: normal; overflow-wrap: break-word; line-height: 1.3; color: var(--text); }
+  td:nth-child(2) { color: var(--text-muted); overflow-wrap: anywhere; }
+  td:nth-child(6), td:nth-child(7), td:nth-child(8) { overflow-wrap: anywhere; }
+  td button { font: inherit; font-weight: 600; color: var(--text); border: 0; background: transparent; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 2px 0; cursor: pointer; }
+  td button:hover { color: var(--accent); }
+  .unc { display: block; color: var(--text-muted); font-size: 0.92em; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--row-hover); }
+  tr[aria-selected=true] { background: var(--accent-soft); }
+  tr[aria-selected=true] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  tr[aria-selected=true] td button { color: var(--accent); }
+  small { display: block; overflow-wrap: anywhere; color: var(--warning); font-size: 0.92em; margin-top: 1px; }
 </style>

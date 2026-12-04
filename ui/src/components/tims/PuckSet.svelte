@@ -119,51 +119,70 @@
   .miniature .capsule-label{grid-template-rows:var(--name-height);}
   .miniature .readiness-mark,.miniature .loose-label,.miniature .caption span{display:none;}
   .miniature h4{font-size:var(--font-label);line-height:14px;}
-  .miniature .fraction-mark{font-size:var(--font-label);}
+  .miniature .fraction-mark{font-size:clamp(8.5px,calc(var(--well-size) * 0.43),10px);letter-spacing:-0.04em;line-height:1;padding:0;}
+  .miniature .empty-mark{font-size:11px;color:var(--text-faint);opacity:0.75;}
   .puck-set { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; }
   .puck-canvas { position: relative; }
   .puck, .positions, .caption { position: absolute; }
   .positions { border-radius: var(--radius); background: var(--row-hover); }
   .positions.ring { isolation: isolate; background: none; }
   .capsule-label { position: absolute; display: grid; grid-template-rows: var(--name-height) 17px 17px; justify-items: center; line-height: 17px; }
-  .capsule-label strong { display: block; width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: var(--label-font); line-height: 17px; }
-  .readiness-mark { display: block; width: 100%; height: 17px; font-size: var(--mark-font); line-height: 17px; white-space: nowrap; }
+  .capsule-label strong { display: block; width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: var(--label-font); font-weight: 600; line-height: 17px; color: var(--text-muted); }
+  .readiness-mark { display: block; width: 100%; height: 17px; font-size: var(--mark-font); line-height: 17px; white-space: nowrap; color: var(--text-faint); font-variant-numeric: tabular-nums; }
   .ring::before {
     content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     z-index: -1;
-    background: radial-gradient(circle at 40% 30%, var(--plot-bg), var(--glass-strong) 68%, var(--bg));
-    border: 1px solid var(--hairline); box-shadow: inset 0 0 0 calc(var(--well-size) / 8) var(--glass);
+    background: radial-gradient(circle at 38% 28%, var(--plot-bg) 0%, color-mix(in srgb, var(--bg) 68%, var(--plot-bg)) 70%, color-mix(in srgb, var(--hairline) 80%, var(--bg)) 100%);
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+    box-shadow: inset 0 1px 0 var(--glass-border), inset 0 0 0 calc(var(--well-size) / 10) color-mix(in srgb, var(--glass) 60%, transparent);
   }
   .bsu::before { clip-path: polygon(0 0, 100% 0, 100% 100%, 57% 100%, 57% 89%, 43% 89%, 43% 100%, 0 100%); }
   .bsu::after {
     content: ''; position: absolute; inset: 89% 43% 0; pointer-events: none;
-    border: 1px solid var(--hairline); border-bottom: 0;
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); border-bottom: 0;
   }
   .stem-bore {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: 20%; aspect-ratio: 1; border-radius: 50%; background: var(--bg);
-    border: 1px solid var(--hairline); box-shadow: inset 0 4px 6px var(--glass-edge), 0 1px 0 var(--glass-border);
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    box-shadow: inset 0 2px 4px var(--glass-edge), 0 1px 0 var(--glass-border);
   }
   .capsule {
     position: absolute; display: block; min-width: 0; padding: 0; background: transparent;
     border: 0; box-shadow: none; color: var(--text-muted); font-size:var(--font-label); line-height: 1;
+    cursor: pointer;
   }
   .well {
     position: relative; overflow: hidden; display: grid; place-items: center; width: var(--well-size, 38px); aspect-ratio: 1; border-radius: 50%;
-    background: var(--glass-edge); border: 1px solid var(--hairline);
-    box-shadow: inset 0 3px 5px var(--glass-edge), 0 1px 0 var(--glass-border);
+    background: color-mix(in srgb, var(--bg) 78%, var(--plot-bg));
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+    box-shadow: inset 0 1px 3px var(--glass-edge), 0 1px 0 var(--glass-border);
   }
-  .filled .well { background: var(--plot-bg); border-color: var(--capsule-ink,var(--accent)); box-shadow: inset 0 0 0 2px var(--accent-soft), 0 2px 4px var(--glass-edge); }
-  .capsule:hover .well, .capsule[aria-pressed=true] .well { background: var(--accent-soft); border-color: var(--accent); }
-  .capsule[aria-pressed=true] .well { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .capsule[aria-pressed=true] strong { color: var(--accent); }
-  .empty-mark { font-size:var(--font-body); font-weight: 400; }
-  .fraction-mark { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filled .well {
+    background: color-mix(in srgb, var(--capsule-ink, var(--accent)) 9%, var(--plot-bg));
+    border: 1.5px solid var(--capsule-ink, var(--accent));
+    box-shadow: 0 1px 2px var(--glass-edge);
+  }
+  .capsule:hover .well {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .capsule:hover .capsule-label strong { color: var(--text); }
+  .capsule[aria-pressed=true] .well {
+    background: var(--accent-soft);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 0 2px var(--plot-bg), 0 0 0 3.5px var(--accent);
+  }
+  .capsule:focus-visible { outline: none; }
+  .capsule:focus-visible .well { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .capsule[aria-pressed=true] strong { color: var(--accent); font-weight: 700; }
+  .empty-mark { font-size:var(--font-body); font-weight: 400; color: var(--text-faint); }
+  .fraction-mark { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
   .caption { display: flex; justify-content: center; align-items: center; gap: 4px; white-space: nowrap; }
   .loose-grain-mark { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; font-size: var(--loose-font); line-height: 17px; }
   .loose-label { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--loose-font); line-height: 17px; visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-grain-mark { visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-label { visibility: visible; }
   .caption span { font-size:var(--font-label); line-height: 16px; }
-  h4 { margin: 0; font-size:var(--font-label); line-height: 16px; }
+  h4 { margin: 0; font-size:var(--font-label); font-weight: 600; color: var(--text); line-height: 16px; letter-spacing: -0.01em; }
 </style>

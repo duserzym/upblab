@@ -111,9 +111,20 @@
   </div>
 </section>
 <style>
-  .grain-trace {min-width:0;gap:10px;border-block:1px solid var(--hairline);padding-block:10px;font-size:var(--font-label);overflow-wrap:anywhere;}
-  header {display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;} h3 {font-size:var(--font-heading);margin:0;}
-  .trace-image {display:flex;gap:12px;align-items:center;min-width:0;}.image-link {min-width:0;gap:5px;}
-  .trace-dataset {display:grid;gap:5px;min-width:0;}.trace-link {display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:space-between;color:var(--accent);font-size:var(--font-label);background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;}
-  .trace-link:hover {text-decoration:underline;}.trace-link:focus-visible {outline:2px solid var(--focus);outline-offset:2px;}.trace-link:active {background:var(--press);}p {margin:0;}
+  .grain-trace { min-width: 0; max-width: 640px; gap: 12px; border-top: 1px solid var(--hairline); padding: 12px 0 8px; margin-top: 4px; font-size: var(--font-label); overflow-wrap: anywhere; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+  h3 { font-size: var(--font-body); font-weight: 600; color: var(--text); margin: 0; letter-spacing: -0.01em; }
+  .trace-image { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--plot-bg) 65%, transparent); }
+  .image-link { min-width: 0; gap: 4px; }
+  .image-link strong { font-weight: 600; color: var(--text); }
+  .trace-dataset { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--hairline); }
+  .trace-dataset strong { font-size: var(--font-label); font-weight: 600; color: var(--text-muted); margin-bottom: 3px; }
+  .trace-link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; justify-content: space-between; width: 100%; min-height: var(--control-compact); color: var(--accent); font-size: var(--font-label); font-weight: 550; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 4px 6px; text-align: left; cursor: pointer; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .trace-image .trace-link { width: auto; padding: 4px 0; }
+  .trace-link span:last-child:not(:first-child) { color: var(--text); font-weight: 450; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .trace-link:hover { background: var(--row-hover); text-decoration: none; }
+  .trace-link:hover span:first-child, .trace-image .trace-link:hover { text-decoration: underline; }
+  .trace-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .trace-link:active { background-image: linear-gradient(var(--press), var(--press)); }
+  p { margin: 2px 0; line-height: 1.45; }
 </style>

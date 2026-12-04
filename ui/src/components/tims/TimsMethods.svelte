@@ -25,7 +25,7 @@
         {#if method.scheduledOn && !method.performedOn}<dt>Scheduled</dt><dd>{displayDate(method.scheduledOn)}</dd>{/if}
         {#if method.operator}<dt>Operator</dt><dd>{method.operator}</dd>{/if}
         {#each method.fields as field (field.key)}
-          <dt>{field.label}</dt><dd>{field.value}{#if field.difference}<span class="difference" data-recipe-difference>{field.difference}</span>{/if}</dd>
+          <dt>{field.label}</dt><dd class:has-diff={!!field.difference}><span class="value">{field.value}</span>{#if field.difference}<span class="difference" data-recipe-difference>{field.difference}</span>{/if}</dd>
         {/each}
         {#if method.outcome}<dt>Outcome</dt><dd>{method.outcome.replace(/_/g, ' ')}</dd>{/if}
       </dl>
@@ -36,18 +36,34 @@
   {:else}<p class="muted">No recorded method steps for this batch.</p>{/each}
 </section>
 <style>
-  .methods { min-width:0; margin-top:16px; font-size:var(--font-label); }
-  h3 { margin:0 0 8px; font-size:var(--font-heading); }
-  .method-nav { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
-  .method-nav button { min-width:0; max-width:100%; min-height:var(--control-compact); text-align:left; overflow-wrap:anywhere; font:inherit; color:var(--text); background:var(--glass); border:1px solid var(--hairline); border-radius:var(--radius-sm); padding:3px 7px; }
-  .method-nav button:focus-visible, .method:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-  .method { border-top:1px solid var(--hairline); padding:12px 0; scroll-margin-top:8px; }
-  h4 { margin:0 0 6px; font-size:var(--font-heading); font-weight:650; color:var(--text); overflow-wrap:anywhere; }
-  dl { display:grid; grid-template-columns:minmax(75px,.9fr) minmax(0,1.6fr); gap:6px 10px; margin:8px 0; }
-  dt { color:var(--text-muted); overflow-wrap:anywhere; }
-  dd { margin:0; min-width:0; color:var(--text); overflow-wrap:anywhere; }
-  p { margin:5px 0; overflow-wrap:anywhere; }
-  .difference { display:block; margin-top:4px; color:var(--warning); font-weight:600; }
-  .provenance { font-size:var(--font-label); }
-  .notes { white-space:pre-wrap; }
+  .methods { min-width: 0; max-width: 680px; margin-top: 16px; font-size: var(--font-label); }
+  h3 { margin: 0 0 8px; font-size: var(--font-label); font-weight: 600; color: var(--text-muted); }
+  .method-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .method-nav button { min-width: 0; max-width: 100%; min-height: var(--control-compact); text-align: left; overflow-wrap: anywhere; font: inherit; font-weight: 500; color: var(--text); background: var(--glass); border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 3px 9px; cursor: pointer; }
+  .method-nav button:hover { border-color: var(--accent); background: var(--row-hover); }
+  .method-nav button:focus-visible, .method:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .method { border-top: 1px solid var(--hairline); padding: 14px 0; scroll-margin-top: 8px; }
+  h4 { margin: 0 0 4px; font-size: var(--font-heading); font-weight: 650; color: var(--text); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .method > p.muted:first-of-type { margin-top: 0; margin-bottom: 8px; }
+  dl { display: grid; grid-template-columns: minmax(92px, 140px) minmax(0, 1fr); gap: 6px 16px; margin: 10px 0; max-width: 640px; }
+  dt { color: var(--text-muted); font-weight: 450; line-height: 1.45; overflow-wrap: anywhere; }
+  dd { margin: 0; min-width: 0; color: var(--text); line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  dd.has-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .value { min-width: 0; overflow-wrap: anywhere; }
+  p { margin: 6px 0; line-height: 1.45; overflow-wrap: anywhere; }
+  .difference {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--font-label);
+    font-weight: 550;
+    line-height: 1.35;
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+  }
+  .provenance { font-size: var(--font-label); color: var(--text-faint); margin-top: 8px; }
+  .notes { margin-top: 8px; padding: 6px 10px; border-left: 2px solid var(--hairline); color: var(--text); white-space: pre-wrap; }
 </style>

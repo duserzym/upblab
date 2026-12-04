@@ -45,5 +45,15 @@
   {/if}
 </div>
 <style>
-  .decay-caption{flex:none;min-width:0;min-height:28px;color:var(--text-muted);font-size:var(--font-label);line-height:1.45;overflow-wrap:anywhere}.caption-trigger{display:flex;align-items:center;gap:4px;min-width:0}.caption-trigger span{overflow-wrap:anywhere}.caption-lines{padding:3px 0}.caption-popover{position:fixed;inset:auto;margin:0;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:12px;border:1px solid var(--hairline);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-muted);font-size:var(--font-label);line-height:1.5;overflow-wrap:anywhere;box-shadow:var(--glass-shadow)}.popover-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text)}p{margin:0;padding:2px 0}sup,sub{font-size:.8em;line-height:0}
+  .decay-caption { flex: none; min-width: 0; min-height: 28px; color: var(--text-muted); font-size: var(--font-label); line-height: 1.45; overflow-wrap: anywhere; }
+  .caption-trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 6px 2px 2px; border-radius: var(--radius-sm); }
+  .caption-trigger span { color: var(--text-muted); overflow-wrap: anywhere; }
+  .caption-lines { padding: 6px 8px 4px; border-top: 1px solid var(--hairline); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 1px; }
+  .caption-lines p:last-child { color: var(--text-faint); padding-top: 2px; }
+  .caption-popover { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: var(--radius-sm); background: var(--plot-bg); color: var(--text); font-size: var(--font-label); font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; box-shadow: var(--glass-shadow); }
+  .popover-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--hairline); color: var(--text); }
+  .popover-heading strong { font-weight: 600; }
+  .caption-popover p:last-child { color: var(--text-muted); margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--hairline); }
+  p { margin: 0; padding: 2px 0; }
+  sup, sub { font-size: 0.8em; line-height: 0; }
 </style>

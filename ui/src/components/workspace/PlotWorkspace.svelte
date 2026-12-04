@@ -55,14 +55,14 @@
   {#if visibility}<details class="panels-menu"><summary class="btn layout-action">Panels</summary><div class="panel-choices">{#each panels as p}<label><input type="checkbox" checked={shown(p.id)} disabled={lastPlot(p.id)} onchange={()=>hide(p.id)} />{p.title}</label>{/each}<small class="muted">At least one plot must stay visible.</small></div></details>{/if}
   <button class="btn layout-action" aria-pressed={layout.stacked} onclick={()=>{layout={...layout,stacked:!layout.stacked};layout.tree=orientPlots(layout.tree,plotIds,layout.stacked);save();}}>Stack plots</button>
   <button class="btn layout-action" onclick={reset}>Reset layout</button>
-  {#if geo.reflowed}<IconButton size="small" icon="info" label="Panels arranged to fit this window" title="Panels arranged to fit this window. Widen the window to restore your saved arrangement." />{/if}
+  {#if geo.reflowed}<span class="reflow-indicator"><IconButton size="small" icon="info" label="Panels arranged to fit this window" title="Panels arranged to fit this window. Widen the window to restore your saved arrangement." /></span>{/if}
 {/snippet}
 {#if header}{@render header(layoutActions)}{:else}<div class="workspace-tools"><span class="muted">Drag headers to move panels</span>{@render layoutActions()}</div>{/if}
 <div class="workspace" class:manipulating={dragging?.moving} bind:this={surface} bind:clientWidth={width} bind:clientHeight={height} data-viewer={viewer}>
   {#each panels as panel (panel.id)}
     {@const r=maximized===panel.id?{x:0,y:0,width,height}:geo.tiles[panel.id]}
     {#if r}
-      <div class="slot" class:drop-target={dragging?.moving&&dragging.pane!==panel.id} hidden={!!maximized&&maximized!==panel.id} style={tileStyle(r)}>
+      <div class="slot" class:drag-source={dragging?.moving&&dragging.pane===panel.id} class:drop-target={dragging?.moving&&dragging.pane!==panel.id} hidden={!!maximized&&maximized!==panel.id} style={tileStyle(r)}>
         {#snippet movement()}
           <IconButton size="small" icon="more" id={`${viewer}-move-${panel.id}`} label={`Move ${panel.title}`} title="Move panel" popovertarget={`${viewer}-menu-${panel.id}`} />
           <div class="move-menu" id={`${viewer}-menu-${panel.id}`} popover="auto" use:containedPopover={{anchor:()=>surface?.querySelector<HTMLElement>(`#${viewer}-move-${panel.id}`)??undefined,w:330,h:260}}>
@@ -75,14 +75,45 @@
         <WorkspacePanel id={panel.id} title={panel.title} {movement} ongrab={e=>grab(e,panel.id)} onmove={slide} onrelease={release} railAxis={geo.rails[panel.id]} collapsed={!maximized&&!!geo.rails[panel.id]} collapse={panel.id==='left'||panel.id==='right'?()=>{const key=panel.id==='left'?'leftCollapsed':'rightCollapsed';layout={...layout,[key]:!layout[key]};if(!layout[key]&&workspaceGeometry(layout,width,height,tims,plotIds).rails[panel.id])maximized=panel.id;save();}:undefined} maximize={()=>maximized=maximized===panel.id?null:panel.id} maximized={maximized===panel.id} hide={visibility?()=>hide(panel.id):undefined} hideDisabled={lastPlot(panel.id)}>
           {@render panel.content()}
         </WorkspacePanel>
-        {#if dragging?.moving&&dragging.target===panel.id}<div class="drop-edge {dragging.edge}">Dock {dragging.edge} of {panel.title}</div>{/if}
+        {#if dragging?.moving&&dragging.target===panel.id}<div class="drop-edge {dragging.edge}"><span>Dock {dragging.edge} of {panel.title}</span></div>{/if}
       </div>
     {/if}
   {/each}
   {#if !maximized}{#each geo.dividers as d (d.path.join('.'))}<div class="divider" style={tileStyle(d.rect)}><Splitter label={`Resize panels ${d.path.join('.')||'root'}`} horizontal={d.axis==='y'} value={d.position/Math.max(1,d.area[d.axis==='x'?'width':'height']-8)} min={d.minRatio} max={d.maxRatio} ondelta={delta=>change(d,delta)} onend={save} onreset={()=>resetDivider(d)} /></div>{/each}{/if}
 </div>
 <style>
-  .workspace{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}.slot{position:absolute;display:flex;min-width:0;min-height:0;overflow:hidden}.slot[hidden]{display:none}.slot :global(.workspace-panel){flex:1}.divider{position:absolute;display:flex}.divider :global(.splitter){flex:1}.manipulating{user-select:none}.drop-target{outline:1px dashed var(--accent);outline-offset:-2px}.drop-edge{position:absolute;inset:0;background:var(--accent-soft);border:2px solid var(--accent);pointer-events:none;display:grid;place-items:center;color:var(--text);font-size:var(--font-label);padding:8px}.drop-edge.left{right:50%}.drop-edge.right{left:50%}.drop-edge.top{bottom:50%}.drop-edge.bottom{top:50%}
-  .workspace-tools{display:flex;align-items:center;gap:8px;flex:none;min-height:var(--control-height);font-size:var(--font-label)}.workspace-tools span{margin-right:auto}.layout-action{padding:2px 7px;font-size:var(--font-label);white-space:nowrap}.panels-menu{position:relative}.panels-menu summary{list-style:none;cursor:pointer}.panel-choices{position:absolute;right:0;top:100%;z-index:5;display:grid;gap:6px;width:230px;max-height:260px;overflow:auto;padding:10px;background:var(--bg);border:1px solid var(--hairline);border-radius:var(--radius-sm)}.panel-choices label{display:flex;gap:6px;align-items:center;font-size:var(--font-label)}
-  .move-menu{background:var(--bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:10px;font-size:var(--font-label)}.destination{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,28px);align-items:center;gap:3px;margin-top:6px}.destination span{overflow-wrap:anywhere}.destination .btn{padding:3px;min-width:0}
+  .workspace { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+  .slot { position: absolute; display: flex; min-width: 0; min-height: 0; overflow: hidden; }
+  .slot[hidden] { display: none; }
+  .slot :global(.workspace-panel) { flex: 1; }
+  .drag-source { opacity: 0.55; }
+  .divider { position: absolute; display: flex; }
+  .divider :global(.splitter) { flex: 1; position: relative; background: transparent; }
+  .divider :global(.splitter::after) { content: ''; position: absolute; width: 3px; height: 28px; left: calc(50% - 1.5px); top: calc(50% - 14px); border-radius: 3px; background: transparent; }
+  .divider :global(.splitter.horizontal::after) { width: 28px; height: 3px; left: calc(50% - 14px); top: calc(50% - 1.5px); }
+  .divider :global(.splitter:hover), .divider :global(.splitter:focus-visible) { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: none; }
+  .divider :global(.splitter:hover::after), .divider :global(.splitter:focus-visible::after) { background: var(--accent); }
+  .divider :global(.splitter:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .manipulating { user-select: none; -webkit-user-select: none; }
+  .drop-target { outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -3px; border-radius: var(--radius-sm); }
+  .drop-edge { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 2px solid var(--accent); border-radius: var(--radius-sm); pointer-events: none; display: grid; place-items: center; padding: 8px; z-index: 2; }
+  .drop-edge span { background: var(--plot-bg); color: var(--text); border: 1px solid var(--accent); border-radius: 999px; padding: 4px 10px; font-size: var(--font-label); font-weight: 550; box-shadow: var(--glass-shadow); text-align: center; }
+  .drop-edge.left { right: 50%; }
+  .drop-edge.right { left: 50%; }
+  .drop-edge.top { bottom: 50%; }
+  .drop-edge.bottom { top: 50%; }
+  .workspace-tools { display: flex; align-items: center; gap: 8px; flex: none; min-height: var(--control-height); font-size: var(--font-label); }
+  .workspace-tools span { margin-right: auto; }
+  .layout-action { padding: 0 10px; font-size: var(--font-label); font-weight: 500; border-radius: var(--radius-sm); white-space: nowrap; }
+  .layout-action[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .reflow-indicator { display: inline-flex; align-items: center; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
+  .panels-menu { position: relative; }
+  .panels-menu summary { list-style: none; cursor: pointer; }
+  .panel-choices { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; gap: 6px; width: 230px; max-height: 260px; overflow: auto; padding: 10px 12px; background: var(--plot-bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); box-shadow: var(--glass-shadow); }
+  .panel-choices label { display: flex; gap: 6px; align-items: center; font-size: var(--font-label); }
+  .move-menu { background: var(--plot-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--font-label); box-shadow: var(--glass-shadow); }
+  .move-menu strong { display: block; font-weight: 600; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--hairline); }
+  .destination { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 32px); align-items: center; gap: 4px; margin-top: 6px; }
+  .destination span { overflow-wrap: anywhere; color: var(--text-muted); }
+  .destination .btn { padding: 0; min-width: 0; justify-content: center; border-radius: var(--radius-sm); }
 </style>
