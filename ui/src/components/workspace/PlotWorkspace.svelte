@@ -7,6 +7,7 @@
   import { dock, edgeAt, resize, type Edge, type Rect } from '../../lib/review-layout';
   import { defaultDocked, readDocked, workspaceGeometry, orientPlots, workspaceRatio, type PanelId, type DockedWorkspace } from '../../lib/docked-workspace';
   import { panelVisibility, visiblePlots } from '../../lib/workspace-layout';
+  import { observeLayoutSize } from '../../lib/layout-size';
   import { viewerRead, viewerSave, viewerScope } from '../../lib/viewer-settings.svelte';
   let { viewer, left, right, bottom, plots, leftTitle = 'Capsules & chemistry', rightTitle = 'Fraction details', bottomTitle = 'Individual results', header, visibility = false }: {
     viewer: string; left: Snippet; right: Snippet; bottom: Snippet; plots: {id: string; title: string; content: Snippet}[];
@@ -32,6 +33,7 @@
   function reset(){layout=defaultDocked(tims,plotIds,width);maximized=null;save();}
   function move(pane:PanelId,target:PanelId,edge:Edge){layout={...layout,tree:dock(geo.tree,pane,target,edge)};save();}
   function tileStyle(r:Rect){return `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;}
+  function measure(node:HTMLDivElement){return {destroy:observeLayoutSize(node,(w,h)=>{width=w;height=h;})};}
   function grab(e:PointerEvent,pane:PanelId){
     if(e.button!==0||maximized||(e.target as Element).closest('button,input,select,a'))return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -58,11 +60,11 @@
   {#if geo.reflowed}<span class="reflow-indicator"><IconButton size="small" icon="info" label="Panels arranged to fit this window" title="Panels arranged to fit this window. Widen the window to restore your saved arrangement." /></span>{/if}
 {/snippet}
 {#if header}{@render header(layoutActions)}{:else}<div class="workspace-tools"><span class="muted">Drag headers to move panels</span>{@render layoutActions()}</div>{/if}
-<div class="workspace" class:manipulating={dragging?.moving} bind:this={surface} bind:clientWidth={width} bind:clientHeight={height} data-viewer={viewer}>
+<div class="workspace" class:manipulating={dragging?.moving} bind:this={surface} use:measure data-viewer={viewer}>
   {#each panels as panel (panel.id)}
-    {@const r=maximized===panel.id?{x:0,y:0,width,height}:geo.tiles[panel.id]}
-    {#if r}
-      <div class="slot" class:drag-source={dragging?.moving&&dragging.pane===panel.id} class:drop-target={dragging?.moving&&dragging.pane!==panel.id} hidden={!!maximized&&maximized!==panel.id} style={tileStyle(r)}>
+    {@const active=shown(panel.id)&&(!maximized||maximized===panel.id)}
+    {@const r=maximized===panel.id?{x:0,y:0,width,height}:geo.tiles[panel.id]??{x:0,y:0,width:0,height:0}}
+      <div class="slot" class:drag-source={dragging?.moving&&dragging.pane===panel.id} class:drop-target={dragging?.moving&&dragging.pane!==panel.id} hidden={!active} style={tileStyle(r)}>
         {#snippet movement()}
           <IconButton size="small" icon="more" id={`${viewer}-move-${panel.id}`} label={`Move ${panel.title}`} title="Move panel" popovertarget={`${viewer}-menu-${panel.id}`} />
           <div class="move-menu" id={`${viewer}-menu-${panel.id}`} popover="auto" use:containedPopover={{anchor:()=>surface?.querySelector<HTMLElement>(`#${viewer}-move-${panel.id}`)??undefined,w:330,h:260}}>
@@ -72,12 +74,11 @@
             {/each}
           </div>
         {/snippet}
-        <WorkspacePanel id={panel.id} title={panel.title} {movement} ongrab={e=>grab(e,panel.id)} onmove={slide} onrelease={release} railAxis={geo.rails[panel.id]} collapsed={!maximized&&!!geo.rails[panel.id]} collapse={panel.id==='left'||panel.id==='right'?()=>{const key=panel.id==='left'?'leftCollapsed':'rightCollapsed';layout={...layout,[key]:!layout[key]};if(!layout[key]&&workspaceGeometry(layout,width,height,tims,plotIds).rails[panel.id])maximized=panel.id;save();}:undefined} maximize={()=>maximized=maximized===panel.id?null:panel.id} maximized={maximized===panel.id} hide={visibility?()=>hide(panel.id):undefined} hideDisabled={lastPlot(panel.id)}>
+        <WorkspacePanel id={panel.id} title={panel.title} {active} {movement} ongrab={e=>grab(e,panel.id)} onmove={slide} onrelease={release} railAxis={geo.rails[panel.id]} collapsed={!maximized&&!!geo.rails[panel.id]} collapse={panel.id==='left'||panel.id==='right'?()=>{const key=panel.id==='left'?'leftCollapsed':'rightCollapsed';layout={...layout,[key]:!layout[key]};if(!layout[key]&&workspaceGeometry(layout,width,height,tims,plotIds).rails[panel.id])maximized=panel.id;save();}:undefined} maximize={()=>maximized=maximized===panel.id?null:panel.id} maximized={maximized===panel.id} hide={visibility?()=>hide(panel.id):undefined} hideDisabled={lastPlot(panel.id)}>
           {@render panel.content()}
         </WorkspacePanel>
         {#if dragging?.moving&&dragging.target===panel.id}<div class="drop-edge {dragging.edge}"><span>Dock {dragging.edge} of {panel.title}</span></div>{/if}
       </div>
-    {/if}
   {/each}
   {#if !maximized}{#each geo.dividers as d (d.path.join('.'))}<div class="divider" style={tileStyle(d.rect)}><Splitter label={`Resize panels ${d.path.join('.')||'root'}`} horizontal={d.axis==='y'} value={d.position/Math.max(1,d.area[d.axis==='x'?'width':'height']-8)} min={d.minRatio} max={d.maxRatio} ondelta={delta=>change(d,delta)} onend={save} onreset={()=>resetDivider(d)} /></div>{/each}{/if}
 </div>

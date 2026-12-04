@@ -4,6 +4,7 @@
   import { capsulePreparations, readCapsulePreparation } from '../../lib/tims-capsule-intake';
   import { batchReadiness } from '../../lib/tims-readiness';
   import { puckBoardLayout, miniaturePuckBoard, type Box } from '../../lib/tims-puck-layout';
+  import { observeLayoutSize } from '../../lib/layout-size';
   import GrainImage from './GrainImage.svelte';
 
   let { batch, geometry, geometryError, selected, selection = [], onselect, ongesture, compact = false, statusColour = false, miniature = false }: {
@@ -29,12 +30,13 @@
     return records;
   });
 
-  // These bindings use ResizeObserver. The flex area depends only on the window,
+  // The flex area depends only on the window,
   // never on selection, guidance content or geometry loading state. Keep 1 px
   // clear because clientWidth/clientHeight round fractional CSS measurements.
   const longNames = $derived(pucks.flat().some(position => (batch.capsule_set.capsule_labels[position - 1] ?? batch.capsule_set.code + position).length > 3));
   const nameLines = $derived(longNames ? (miniature ? 3 : 2) : 1);
   let width = $state(284), height = $state(280), viewportWidth = $state(1280);
+  function measureBoard(node:HTMLDivElement){return {destroy:observeLayoutSize(node,(w,h)=>{width=w;height=h;})};}
   const layout = $derived(miniature ? miniaturePuckBoard({pucks:pucks.length,perPuck:batch.capsule_set.positions_per_puck,width:Math.max(0,width-1),height:Math.max(0,height-1),nameLines}) : puckBoardLayout({ pucks: pucks.length, perPuck: batch.capsule_set.positions_per_puck,
     width: Math.max(0, width - 1), height: Math.max(0, height - 1), columns: viewportWidth < 1280 ? 1 : 2, nameLines }));
   // Measure the rendered font, including fallback glyphs, rather than guessing
@@ -60,7 +62,7 @@
 </script>
 
 <svelte:window bind:innerWidth={viewportWidth} />
-<div class="puck-set" class:compact class:miniature class:long-names={miniature && longNames} bind:clientWidth={width} bind:clientHeight={height}>
+<div class="puck-set" class:compact class:miniature class:long-names={miniature && longNames} use:measureBoard>
   <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--name-height:${nameLines * 17}px;--label-font:var(--font-label);--mark-font:var(--font-label);--loose-font:var(--font-label)`}>
   {#each pucks as puck, index (puck[0])}
     <section class="puck" aria-label={`Puck ${index + 1}`} style={boxStyle({ ...layout.offsets[index], width: layout.puck.width, height: layout.puck.height })}>
@@ -179,7 +181,7 @@
   .empty-mark { font-size:var(--font-body); font-weight: 400; color: var(--text-faint); }
   .fraction-mark { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
   .caption { display: flex; justify-content: center; align-items: center; gap: 4px; white-space: nowrap; }
-  .loose-grain-mark { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; font-size: var(--loose-font); line-height: 17px; }
+  .loose-grain-mark { position: absolute; left: 50%; transform: translateX(-50%); max-width: none; font-size: var(--loose-font); font-weight:500; letter-spacing:-0.02em; line-height: 17px; }
   .loose-label { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--loose-font); line-height: 17px; visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-grain-mark { visibility: hidden; }
   .capsule:global([data-loose-overflow=true]) .loose-label { visibility: visible; }

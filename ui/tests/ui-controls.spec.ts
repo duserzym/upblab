@@ -98,7 +98,8 @@ for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
     await page.setViewportSize({ width, height });
     await openHeader(page, 'light');
     const sections = page.getByRole('navigation', { name: 'TIMS sections', exact: true });
-    await expect(sections.getByRole('listitem')).toHaveCount(5);
+    await expect(sections.getByRole('listitem')).toHaveCount(6);
+    await expect(sections.getByRole('button', { name: 'Review by sample', exact: true })).toBeVisible();
     await expect(sections.getByRole('button', { name: 'Batches', exact: true })).toHaveAttribute('aria-current', 'page');
     await page.getByTestId('tims-capsule').first().click();
     const inspector = page.getByRole('region', { name: 'Capsule details', exact: true });

@@ -9,7 +9,7 @@ import {calls} from './review-helpers';
 const panel=(page:Page)=>page.getByTestId('blank-history');
 const plot=(page:Page)=>panel(page).getByTestId('review-plot');
 const errors=new WeakMap<Page,string[]>();
-test.beforeEach(({page})=>{const found:string[]=[];errors.set(page,found);page.on('pageerror',e=>found.push(e.stack??e.message));});
+test.beforeEach(({page})=>{const found:string[]=[];errors.set(page,found);page.on('pageerror',e=>found.push(e.stack||e.message));});
 test.afterEach(async({page},info)=>{const found=errors.get(page)??[];if(found.length)await info.attach('Blank history browser errors',{body:found.join('\n\n'),contentType:'text/plain'});expect(found).toEqual([]);});
 async function start(page:Page,options:{viewer?:boolean;theme?:string;apiReplies?:FakeOptions['apiReplies']}={}){
   await page.clock.setFixedTime(new Date(`${usageToday}T12:00:00Z`));

@@ -1,10 +1,13 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { getContext, setContext, type Snippet } from 'svelte';
   import IconButton from '../ui/IconButton.svelte';
-  let { id, title, children, maximize, collapsed = false, collapse, maximized = false, hide, hideDisabled = false, railAxis, movement, ongrab, onmove, onrelease }: {
-    id: string; title: string; children: Snippet; maximize: () => void; collapsed?: boolean; collapse?: () => void; maximized?: boolean; hide?: () => void; hideDisabled?: boolean; railAxis?: 'x'|'y'; movement?: Snippet; ongrab?: (e:PointerEvent)=>void; onmove?: (e:PointerEvent)=>void; onrelease?: (e:PointerEvent)=>void;
+  let { id, title, children, maximize, active = true, collapsed = false, collapse, maximized = false, hide, hideDisabled = false, railAxis, movement, ongrab, onmove, onrelease }: {
+    id: string; title: string; children: Snippet; maximize: () => void; active?: boolean; collapsed?: boolean; collapse?: () => void; maximized?: boolean; hide?: () => void; hideDisabled?: boolean; railAxis?: 'x'|'y'; movement?: Snippet; ongrab?: (e:PointerEvent)=>void; onmove?: (e:PointerEvent)=>void; onrelease?: (e:PointerEvent)=>void;
   } = $props();
   let focused = $state(false);
+  const parentVisible=getContext<()=>boolean>('upbstudio.review-visible')??(()=>true);
+  // Retain panel state while releasing hidden canvases, observers and hit targets.
+  setContext('upbstudio.review-visible',()=>active&&!collapsed&&parentVisible());
 </script>
 <section class="workspace-panel" class:focused class:collapsed class:horizontal-rail={collapsed&&railAxis==='y'} data-panel={id} aria-label={title} tabindex="-1" onpointerdown={e=>{if(!(e.target as Element).closest('button,input,select,a,textarea,[tabindex="0"]'))e.currentTarget.focus({preventScroll:true});}} onfocusin={() => focused = true} onfocusout={() => focused = false}>
   <!-- svelte-ignore a11y_no_static_element_interactions (Pointer header drag has a keyboard move menu.) -->
