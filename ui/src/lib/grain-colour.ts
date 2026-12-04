@@ -1,4 +1,4 @@
-import { grainDisplayLabel } from './compile-labels';
+import { grainDisplayLabel } from './grain-labels';
 import { seriesColors } from './chart-colors';
 import type { ReviewSpot } from './review-data';
 import type { Mark } from '../components/review/plot-data';
