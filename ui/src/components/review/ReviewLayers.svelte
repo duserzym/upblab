@@ -270,8 +270,8 @@
   .handle:hover,.handle:focus-visible {opacity:1;}
   @container (max-width: 240px) {
     .children {margin-left:4px;padding-left:2px;}
-    .visibility,.disclosure {width:22px;min-width:22px;}
-    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:22px;opacity:0;pointer-events:none;background:var(--plot-bg);}
+    .visibility,.disclosure {width:24px;min-width:24px;}
+    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:24px;opacity:0;pointer-events:none;background:var(--plot-bg);}
     .layer-row:hover .handle,.layer-row:focus-within .handle,.handle:focus-visible {opacity:1;pointer-events:auto;}
   }
   .drop-before {box-shadow:inset 0 2px var(--accent);}

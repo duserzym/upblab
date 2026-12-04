@@ -300,7 +300,7 @@
   .heading { flex: 1; gap: 2px; }
   .header-actions { flex: none; gap: 0; color: var(--text-muted); }
   .header-actions :global(.atlas-edit) { margin-right: 3px; }
-  .header-actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); color: var(--text-muted); border-radius: calc(var(--radius-sm) - 2px); }
+  .header-actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); border-radius: calc(var(--radius-sm) - 2px); }
   .header-actions :global(button.small svg) { width: 15px; height: 15px; }
   .header-actions :global(button.small:hover:not(:disabled)) { background: var(--row-hover); border-color: transparent; color: var(--text); }
   .header-actions :global(button.small:focus-visible) { outline-offset: -2px; }
@@ -327,6 +327,12 @@
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short),
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-long) { display: none; }
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit) { width: 28px; padding: 0; gap: 0; margin-right: 2px; justify-content: center; }
+  }
+  @container (max-width: 240px) {
+    /* Keep the mount opener usable when a single row cannot leave it 80px. */
+    .tile[data-review-panel="images"] header { height: auto; min-height: calc(2 * var(--control-height)); flex-wrap: wrap; gap: 0; }
+    .tile[data-review-panel="images"] .heading { flex-basis: 100%; height: var(--control-height); }
+    .tile[data-review-panel="images"] .header-actions { margin-left: auto; }
   }
   @container (max-width: 220px) {
     .tile header { padding: 0 3px; gap: 2px; }

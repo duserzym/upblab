@@ -32,7 +32,7 @@
   h2 { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
   .workspace-panel[data-panel=left]:not(.collapsed) > header h2 {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
   .actions { margin-left: auto; display: flex; align-items: center; gap: 0; flex: none; color: var(--text-muted); }
-  .actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); color: var(--text-muted); border-radius: calc(var(--radius-sm) - 2px); }
+  .actions :global(button.small) { width: 24px; height: var(--control-compact); min-height: var(--control-compact); border-radius: calc(var(--radius-sm) - 2px); }
   .actions :global(button.small svg) { width: 15px; height: 15px; }
   .actions :global(button.small:hover:not(:disabled)) { background: var(--row-hover); border-color: transparent; color: var(--text); }
   .actions :global(button.small:focus-visible) { outline-offset: -2px; }
