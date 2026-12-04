@@ -131,8 +131,12 @@ shell chrome. No data, calculations, navigation or server reads change.
 
 ### Shared plot workspace (2026-11-30)
 
-`components/workspace/PlotWorkspace.svelte` arranges two or three plots above a
-fixed bottom results track, between collapsible rails. Each panel owns its
+`components/workspace/PlotWorkspace.svelte` uses the Review dock split tree for
+resizable, movable panels. Drag a header to a highlighted panel edge, or use
+the header Move panel menu. TIMS starts with Fraction details below the plots
+and Individual results at the lower right; LA keeps its existing default.
+Reset layout restores sizes and positions. Layouts too large for the window
+reflow without overwriting the saved arrangement. Each panel owns its
 scrolling, controls, tooltips and paint. Selection and band/basis changes do not
 change tracks; warnings and basis lines reserve space. Splitters accept pointer
 and keyboard arrows (Shift for 40 px), Home/double-click reset and ARIA range
@@ -145,7 +149,10 @@ image tile, presets and rail behavior. Both docks reuse the existing Plot canvas
 viewport, bounds, hit grid and point targets. Plot ResizeObserver uses actual
 panel dimensions; ticks use at least 11 px text, with numeric 1–2–5 steps and
 precision sufficient to distinguish narrow TIMS ranges. The curve uncertainty
-basis has a fixed slot, and data picking has priority over band hover.
+basis uses four wrapping caption lines, with real isotope and exponent markup.
+Small panels show an info button; hover or keyboard/button activation opens the
+full caption in a viewport-contained popover. Data picking has priority over
+band hover.
 
 Round C: Home groups its upload targets by Images, LA-ICP-MS and TIMS while
 retaining the neutral sibling upload buttons. Compile opts into shared

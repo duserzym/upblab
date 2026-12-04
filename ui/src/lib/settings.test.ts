@@ -10,16 +10,20 @@ let dark: boolean;
 let changes: Set<(event: { matches: boolean }) => void>;
 let root: { setAttribute: ReturnType<typeof vi.fn> };
 let settings: InstanceType<typeof Settings>;
+let journal: string | null;
 
 beforeEach(() => {
   stored = {};
+  journal = null;
   dark = false;
   changes = new Set();
   root = { setAttribute: vi.fn() };
-  vi.stubGlobal('document', { documentElement: root });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { documentElement: root, visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('localStorage', {
-    getItem: () => JSON.stringify(stored),
-    setItem: (_key: string, value: string) => { stored = JSON.parse(value); },
+    getItem: (key: string) => key.endsWith('.pending') ? journal : JSON.stringify(stored),
+    setItem: (key: string, value: string) => { if (key.endsWith('.pending')) journal = value; else stored = JSON.parse(value); },
+    removeItem: (key: string) => { if (key.endsWith('.pending')) journal = null; },
   });
   vi.stubGlobal('matchMedia', vi.fn(() => ({
     matches: dark,
@@ -89,6 +93,7 @@ describe('Home section preferences', () => {
         stored = snapshot as unknown as Record<string, unknown>;
       },
     } });
+    await settings.load();
     const first = settings.toggleHomePin('server|demo', { kind: 'session', id: 's1', label: 'Session' });
     const second = settings.toggleHomePin('server|demo', { kind: 'mount', id: 'm1', label: 'Mount' });
     const third = settings.update({ homeSections: { view: 'records' } });
@@ -273,4 +278,127 @@ it('retains scoped workspace settings in memory when persistence is denied', asy
   vi.stubGlobal('localStorage',{getItem:()=>null,setItem:()=>{throw new Error('denied');}});
   await settings.update({viewerWorkspaces:{'["server","viewer","compile"]':'{"left":200}'}});
   expect(settings.snapshot().viewerWorkspaces).toEqual({'["server","viewer","compile"]':'{"left":200}'});
+});
+
+it('persists versioned user view defaults in stable shell settings across reloads and unrelated updates',async()=>{
+  const {defaultDocked}=await import('./docked-workspace');
+  const {readUsage}=await import('./usage-defaults');
+  const {viewerKey}=await import('./workspace-layout');
+  await settings.load();
+  const account=viewerKey('invented-server','one','review-tims-usage'),layout=viewerKey('invented-server','one','review-tims');
+  const preferences=JSON.stringify({version:1,timsView:'samples',rankedAxis:'207Pb/235U date',sort:'oldest',ratios:true});
+  await settings.update({viewerWorkspaces:{[account]:preferences,[layout]:JSON.stringify(defaultDocked(true,['concordia','ranked']))}},{keysOnly:true});
+  await settings.update({lastTab:'compile'});await settings.load();
+  expect(settings.viewerWorkspaces[account]).toBe(preferences);expect(readUsage(settings.viewerWorkspaces[account]).timsView).toBe('samples');
+  expect(JSON.parse(settings.viewerWorkspaces[layout]).version).toBe(1);
+  expect(settings.viewerWorkspaces[viewerKey('invented-server','two','review-tims-usage')]).toBeUndefined();
+});
+
+describe('interrupted preference saves', () => {
+  it('reads stored settings before writing an early edit and preserves other accounts', async () => {
+    const { viewerKey } = await import('./workspace-layout');
+    const one = viewerKey('server', 'one', 'review-tims-usage');
+    const two = viewerKey('server', 'two', 'review-tims-usage');
+    const older = JSON.stringify({ version: 0, sort: 'oldest', timsView: 'samples' });
+    let release!: (value: Partial<ReturnType<typeof settings.snapshot>>) => void;
+    const write = vi.fn(async (snapshot: ReturnType<typeof settings.snapshot>) => { stored = { ...snapshot }; });
+    Object.assign(settings, { backend: { read: () => new Promise(resolve => { release = resolve; }), write } });
+    const loading = settings.load();
+    const saving = settings.update({ viewerWorkspaces: { [two]: '{"version":1,"timsView":"samples"}' } }, { keysOnly: true });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(write).not.toHaveBeenCalled();
+    expect(JSON.parse(journal!).patch).toEqual({ viewerWorkspaces: { [two]: '{"version":1,"timsView":"samples"}' } });
+    release({ serverUrl: 'https://stored.example', viewerWorkspaces: { [one]: older }, lastTab: 'review' });
+    await Promise.all([loading, saving]);
+    expect(settings.viewerWorkspaces[one]).toBe(older);
+    expect(settings.viewerWorkspaces[two]).toContain('samples');
+    expect(stored).toMatchObject({ serverUrl: 'https://stored.example', lastTab: 'review', viewerWorkspaces: settings.viewerWorkspaces });
+    expect(journal).toBeNull();
+  });
+
+  it.each(['pagehide', 'beforeunload', 'visibilitychange'])('recovers the newest account preference on %s before native IPC finishes', async event => {
+    const { viewerKey } = await import('./workspace-layout');
+    const { readUsage } = await import('./usage-defaults');
+    const one = viewerKey('server', 'one', 'review-tims-usage');
+    const two = viewerKey('server', 'two', 'review-tims-usage');
+    stored = { viewerWorkspaces: { [one]: '{"version":0,"sort":"oldest"}', [two]: '{"version":1,"ratios":true}' } };
+    let finish!: () => void;
+    Object.assign(settings, { backend: {
+      read: async () => stored,
+      write: async () => new Promise<void>(resolve => { finish = resolve; }),
+    } });
+    await settings.load();
+    const saving = settings.update({ viewerWorkspaces: { ...settings.viewerWorkspaces, [one]: '{"version":1,"sort":"oldest","timsView":"samples"}' } }, { keysOnly: true });
+    // The journal is synchronous: no IPC or lifecycle microtask has run yet.
+    expect(readUsage(JSON.parse(journal!).patch.viewerWorkspaces[one]).timsView).toBe('samples');
+    if (event === 'visibilitychange') {
+      Object.assign(document, { visibilityState: 'hidden' });
+      document.dispatchEvent(new Event(event));
+    } else window.dispatchEvent(new Event(event));
+    const reloaded = new Settings();
+    try {
+      await reloaded.load();
+      expect(readUsage(reloaded.viewerWorkspaces[one])).toMatchObject({ timsView: 'samples', sort: 'oldest' });
+      expect(readUsage(reloaded.viewerWorkspaces[two])).toMatchObject({ timsView: 'runs', ratios: true });
+      await reloaded.flush();
+      expect(stored.viewerWorkspaces).toEqual(reloaded.viewerWorkspaces);
+      expect(journal).toBeNull();
+    } finally { reloaded.dispose(); }
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    finish(); await saving;
+  });
+
+  it('keeps failed native edits until a later save durably writes all pending fields', async () => {
+    const write = vi.fn().mockRejectedValueOnce(new Error('offline store')).mockResolvedValue(undefined);
+    Object.assign(settings, { backend: { read: async () => ({}), write } });
+    await settings.load();
+    await expect(settings.update({ reviewScope: 'stored scope' }, { keysOnly: true })).rejects.toThrow('offline store');
+    expect(JSON.parse(journal!).patch.reviewScope).toBe('stored scope');
+    await settings.update({ viewerWorkspaces: { account: '{"version":1}' } }, { keysOnly: true });
+    expect(write.mock.calls[1][1]).toEqual(expect.arrayContaining(['reviewScope', 'viewerWorkspaces']));
+    expect(journal).toBeNull();
+  });
+
+  it('does not replace an unreadable store with defaults and recovers when reading succeeds', async () => {
+    const warning=vi.spyOn(console,'warn').mockImplementation(()=>{});
+    const read=vi.fn().mockRejectedValueOnce(new Error('temporarily unavailable')).mockResolvedValue({lastTab:'review',serverUrl:'https://stored.example'});
+    const write=vi.fn(async(_snapshot:ReturnType<typeof settings.snapshot>)=>{});
+    Object.assign(settings,{backend:{read,write}});
+    try {
+      await settings.update({reviewScope:'changed before read'});
+      expect(write).not.toHaveBeenCalled();
+      expect(JSON.parse(journal!).patch).toEqual({reviewScope:'changed before read'});
+      await settings.update({reviewSplit:true});
+      expect(write).toHaveBeenCalledOnce();
+      expect(write.mock.calls[0][0]).toMatchObject({lastTab:'review',serverUrl:'https://stored.example',reviewScope:'changed before read',reviewSplit:true});
+      expect(journal).toBeNull();
+    } finally { warning.mockRestore(); }
+  });
+
+  it('retains a recoverable journal if the larger web settings save is denied', async () => {
+    await settings.load();
+    vi.stubGlobal('localStorage',{
+      getItem:(key:string)=>key.endsWith('.pending')?journal:JSON.stringify(stored),
+      setItem:(key:string,value:string)=>{if(key.endsWith('.pending'))journal=value;else throw new Error('quota');},
+      removeItem:()=>{journal=null;},
+    });
+    await settings.update({reviewScope:'recoverable'});
+    expect(JSON.parse(journal!).patch.reviewScope).toBe('recoverable');
+  });
+
+  it('checkpoints only the changed viewer entry in a large preference map', async () => {
+    stored={viewerWorkspaces:Object.fromEntries(Array.from({length:1000},(_,i)=>[`account-${i}`,'{"version":1}']))};
+    await settings.load();
+    const saving=settings.update({viewerWorkspaces:{...settings.viewerWorkspaces,'account-5':'{"version":1,"timsView":"samples"}'}},{keysOnly:true});
+    expect(JSON.parse(journal!).patch).toEqual({viewerWorkspaces:{'account-5':'{"version":1,"timsView":"samples"}'}});
+    await saving;
+    expect(Object.keys(settings.viewerWorkspaces)).toHaveLength(1000);
+    expect(journal).toBeNull();
+  });
+
+  it.each(['{', '{"version":99,"patch":{"lastTab":"bad"}}', '{"version":1,"patch":{"lastTab":4,"unknown":"bad"}}'])('ignores corrupt recovery metadata %s', async value => {
+    journal = value; stored = { lastTab: 'review' };
+    await settings.load();
+    expect(settings.lastTab).toBe('review');
+  });
 });

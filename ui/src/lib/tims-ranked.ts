@@ -65,12 +65,12 @@ export function timsDateAxes(rows: ReviewSpot[]): DateAxis[] {
     return (ai < 0 ? 10 : ai) - (bi < 0 ? 10 : bi) || a.localeCompare(b);
   }).map(key => ({key,label:key.replace(/ date(?= \(|$)/,'').replace(/ date$/,'')}));
 }
-export function rankedMarks(rows: ReviewSpot[], axis: string, mean?: EngineMean | null): Mark[] {
+export function rankedMarks(rows: ReviewSpot[], axis: string, mean?: EngineMean | null, sort: 'youngest'|'oldest' = 'youngest'): Mark[] {
   const included = mean ? new Set(mean.included_fraction_ids) : null;
   return rows.flatMap(spot => {
     const value = finiteCell(spot.values[axis]);
     return value === null ? [] : [{spot,value}];
-  }).sort((a,b) => a.value-b.value || a.spot.key.localeCompare(b.spot.key)).map(({spot,value}, i) => {
+  }).sort((a,b) => (sort==='oldest'?-1:1)*(a.value-b.value) || a.spot.key.localeCompare(b.spot.key)).map(({spot,value}, i) => {
     const sigma=finiteCell(spot.values[axis+' ±']), excluded=!!included&&!included.has(spot.key);
     const displayed={...spot,date:{value,two_sigma:sigma!==null&&sigma>=0?sigma:null,method:axis.replace(/ date(?= \(|$)/,'').replace(/ date$/,''),passes:spot.date?.passes??null}};
     return {spot:displayed,point:[i+1,value],path:sigma!==null&&sigma>=0?[[i+1,value-sigma],[i+1,value+sigma]]:undefined,

@@ -38,7 +38,7 @@ for(const [width,height] of [[1440,900],[1280,800]]){
     for(const name of ['Capsule','Spike','Blanks','Grain & spots','Metadata','History']){
       await details.getByRole('tab',{name,exact:true}).click();await expect(details.getByRole('tabpanel',{name,exact:true})).toBeVisible();await shot(`details-${name.toLowerCase().replaceAll(/[^a-z]+/g,'-')}`);
     }
-    await details.getByRole('tab',{name:'Metadata',exact:true}).click();await expect(details.locator('[data-recipe-difference]')).toContainText('190 °C');await shot('methods');
+    await details.getByRole('tab',{name:'Metadata',exact:true}).click();await details.getByRole('button',{name:'Maximize Fraction details',exact:true}).click();await expect(details.locator('[data-recipe-difference]')).toContainText('190 °C');await details.locator('[data-recipe-difference]').first().scrollIntoViewIfNeeded();await shot('methods');await details.getByRole('button',{name:'Restore Fraction details',exact:true}).click();
     await details.getByRole('tab',{name:'Grain & spots',exact:true}).click();await expect(details.getByTestId('grain-trace')).toBeVisible();await shot('grain-trace');
     const la=details.getByTestId('grain-trace').getByRole('button',{name:/Zircon_1/});
     await la.click();await expect(page.getByRole('radio',{name:'LA-ICP-MS',exact:true})).toHaveAttribute('aria-checked','true');

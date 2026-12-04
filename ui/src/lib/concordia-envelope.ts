@@ -108,14 +108,22 @@ export function basisText(sigmaLevel = 2) {
     `238U/235U = ${U} (Hiess et al., 2012; held fixed).`;
 }
 
-/** Readable disclosure derived from the same metadata as the geometry. */
-export function readableBasis() {
-  const superscript = (value: string) => value.replace(/[-+0-9]/g, c => ({'-':'⁻','+':'⁺','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'}[c]!));
-  const decay = (label: string, c: {value:number;sigma2:number}) => {
+/** Caption fields come from the same immutable metadata as the band geometry. */
+export function decayCaption() {
+  const decay = (isotope: string, c: {value:number;sigma2:number;source:string}) => {
     const [mantissa, exponent] = c.value.toExponential().split('e');
-    return `λ${label} = ${mantissa} × 10${superscript(String(Number(exponent)))} yr⁻¹ ± ${Number((100*c.sigma2/c.value).toPrecision(6))} % (2σ)`;
+    return {isotope,mantissa,exponent:String(Number(exponent)),percent:String(Number((100*c.sigma2/c.value).toPrecision(6))),citation:c.source.split(';')[0].replace(/[()]/g,'')};
   };
-  return `${decay('238', DECAY_CONSTANTS.lambda238)}; ${decay('235', DECAY_CONSTANTS.lambda235)} (Jaffey et al., 1971); ²³⁸U/²³⁵U = ${DECAY_CONSTANTS.u238u235.value} held fixed (Hiess et al., 2012). First-order at fixed x.`;
+  return {decays:[decay('238',DECAY_CONSTANTS.lambda238),decay('235',DECAY_CONSTANTS.lambda235)],
+    uranium:String(DECAY_CONSTANTS.u238u235.value),uraniumCitation:DECAY_CONSTANTS.u238u235.source.split(';')[0].replace(/[()]/g,''),
+    method:'Band: first-order propagation at fixed x'};
+}
+/** Plain text remains available to canvas hover and accessible descriptions. */
+export function readableBasis() {
+  const c=decayCaption();
+  const superscript=(s:string)=>s.replace(/[-+0-9]/g,ch=>({'-':'⁻','+':'⁺','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'}[ch]!));
+  return c.decays.map(d=>`λ${d.isotope} = ${d.mantissa} × 10${superscript(d.exponent)} yr⁻¹ ± ${d.percent} % (2σ), ${d.citation}`).join('\n')+
+    `\n²³⁸U/²³⁵U = ${c.uranium} (held fixed), ${c.uraniumCitation}\n${c.method}`;
 }
 /** Visible X range, including band crossings when the nominal curve is offscreen. */
 export function envelopeForX(mode: 'wetherill' | 'tw', x: Point) {

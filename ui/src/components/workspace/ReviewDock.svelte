@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { viewerRead, viewerSave } from '../../lib/viewer-settings.svelte';
+  import { viewerRead, viewerSave, viewerScope } from '../../lib/viewer-settings.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { containedPopover } from '../../lib/contained-popover';
   import type { Snippet } from 'svelte';
@@ -22,8 +22,22 @@
   let draft = $state.raw<Layout>();
   let drag = $state<{ pane: Pane; pointer: number; x: number; y: number; moving: boolean; target?: Pane; edge?: Edge }>();
   let sizing = $state<{ pointer: number; offset: number }>();
-  const layout = $derived(draft ?? readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth));
+  const stored = $derived(viewerRead(split ? 'review-la-split' : 'review-la-solo'));
+  // Legacy machine-wide layouts are claimed once by the first active account.
+  // Once a scoped LA layout exists, another account starts from its own defaults.
+  const legacy = $derived(Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo);
+  const layout = $derived(draft ?? readLayout(stored ?? legacy, split, settings.reviewDataWidth));
+  $effect(()=>{
+    if(!active||!ready||Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')))return;
+    const migrated:Record<string,string>={};
+    for(const [view,raw,images] of [['review-la-split',settings.reviewDockSplit,true],['review-la-solo',settings.reviewDockSolo,false]] as const){
+      if(raw)migrated[viewerScope(view)]=JSON.stringify({version:1,tree:readLayout(raw,images,settings.reviewDataWidth)});
+    }
+    if(Object.keys(migrated).length)void settings.update({viewerWorkspaces:{...settings.viewerWorkspaces,...migrated}},{keysOnly:true}).catch(()=>{});
+  });
   const { tiles, dividers, rails } = $derived(geometry(layout, width, height));
+  const scope=$derived(viewerScope(split?'review-la-split':'review-la-solo'));
+  $effect(()=>{void scope;draft=undefined;drag=undefined;sizing=undefined;imagesMenu=false;});
   const empty = { x: 0, y: 0, width: 0, height: 0 };
 
   function closeImagesMenu(restore = false) {
@@ -62,15 +76,13 @@
     maximised = null;
     imagesMenu = false;
     draft = undefined;
-    const json = JSON.stringify(presetLayout(name, split));
+    const json = JSON.stringify({version:1,tree:presetLayout(name, split)});
     void viewerSave(split ? 'review-la-split' : 'review-la-solo', json);
-    void settings.update(split ? { reviewDockSplit: json, reviewDataWidth: 42 } : { reviewDockSolo: json }).catch(()=>{});
   }
 
   function save(next: Layout) {
-    const json = JSON.stringify(next);
+    const json = JSON.stringify({version:1,tree:next});
     void viewerSave(split ? 'review-la-split' : 'review-la-solo', json);
-    void settings.update(split ? { reviewDockSplit: json } : { reviewDockSolo: json }).catch(()=>{});
   }
 
   function move(pane: Pane, target: Pane, edge: Edge) {
@@ -82,7 +94,7 @@
   }
 
   function grab(e: PointerEvent, pane: Pane) {
-    if (e.button !== 0 || drag || sizing || maximised) return;
+    if (e.button !== 0 || drag || sizing || maximised || (e.target as Element).closest('button:not(.grip)')) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag = { pane, pointer: e.pointerId, x: e.clientX, y: e.clientY, moving: false };
   }
@@ -174,10 +186,8 @@
         {/if}
       {/if}
       <!-- svelte-ignore a11y_no_static_element_interactions (Header double-click complements the maximise button.) -->
-      <header hidden={!!rail} ondblclick={event => headerDoubleClick(event, pane)}>
-        <div class="heading"><button class="grip" title="Drag to another panel edge to move" aria-label={`Drag ${title[pane]}`}
-          onpointerdown={e => grab(e, pane)} onpointermove={slide} onpointerup={release}
-          onpointercancel={release} onlostpointercapture={release}><span aria-hidden="true">⠿</span></button><div class="tile-title">{#if pane === 'images' && imagesTitle}{@render imagesTitle()}{:else}<span title={title[pane]}>{title[pane]}</span>{/if}</div></div>
+      <header hidden={!!rail} onpointerdown={e=>grab(e,pane)} onpointermove={slide} onpointerup={release} onpointercancel={release} onlostpointercapture={release} ondblclick={event => headerDoubleClick(event, pane)}>
+        <div class="heading"><button class="grip" title="Drag to another panel edge to move" aria-label={`Drag ${title[pane]}`}><span aria-hidden="true">⠿</span></button><div class="tile-title">{#if pane === 'images' && imagesTitle}{@render imagesTitle()}{:else}<span title={title[pane]}>{title[pane]}</span>{/if}</div></div>
         <div class="header-actions">{#if headerActions}{@render headerActions(pane)}{/if}<IconButton size="small" icon={maximised === pane ? 'restore' : 'maximize'} label={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}`} aria-pressed={maximised === pane} title={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}. ${maximised === pane ? 'Restore panel' : 'Maximise panel'}`} onclick={() => maximise(pane)} />
         {#if pane === 'images'}
           <IconButton size="small" icon="more" label="Move SEM images" title="Move panel" aria-expanded={imagesMenu} aria-controls="dock-images" onclick={() => imagesMenu = !imagesMenu} />
@@ -228,7 +238,7 @@
   .tile { container-type:inline-size; position:absolute; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; border-radius:var(--radius-sm); border:1px solid var(--hairline); background:var(--glass); }
   .tile.rail {border:0;box-shadow:inset 0 0 0 1px var(--hairline);}
   .tile[hidden], .tile header[hidden], .body[hidden], .dock[hidden] { display:none; }
-  .tile header { display:flex; align-items:center; justify-content:space-between; height:var(--control-height); padding:0 4px; flex:none; border-bottom:1px solid var(--hairline); background:var(--glass-strong); }
+  .tile header { display:flex; align-items:center; justify-content:space-between; height:var(--control-height); padding:0 4px; flex:none; border-bottom:1px solid var(--hairline); background:var(--glass-strong); cursor:grab; touch-action:none; }
   .heading,.header-actions {display:flex;align-items:center;min-width:0;gap:2px;}
   .heading {flex:1;}
   .header-actions {flex:none;}

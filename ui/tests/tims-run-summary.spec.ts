@@ -27,7 +27,12 @@ for(const size of [{width:1440,height:900},{width:1280,height:800},{width:1024,h
     await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(reviewBatch.fractions.length);
     await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeEnabled();
     const initialBoxes=await panelBoxes(page);
+    const nextPage='GET '+path+'&after=opaque%26next';
+    await page.evaluate(key=>(window as unknown as {__fake:{holdApi:(key:string)=>void}}).__fake.holdApi(key),nextPage);
     await page.getByRole('button',{name:'Load more runs',exact:true}).click();
+    await expect(page.locator('.tims-review [role=status]').first()).toContainText('Loading stored TIMS results');
+    stableBoxes(initialBoxes,await panelBoxes(page));
+    await page.evaluate(key=>(window as unknown as {__fake:{releaseApi:(key:string)=>void}}).__fake.releaseApi(key),nextPage);
     await expect(picker.locator('option')).toHaveText(['Date: 1 Dec 2026. Instrument: Invented TIMS. Fractions: 10','Date: 30 Nov 2026. Instrument: Invented TIMS. Fractions: 10','Date: 29 Nov 2026. Instrument: Invented TIMS. Fractions: 10']);
     await expect(page.getByRole('button',{name:'Load more runs',exact:true})).toHaveCount(0);
     stableBoxes(initialBoxes,await panelBoxes(page));

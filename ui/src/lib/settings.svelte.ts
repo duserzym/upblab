@@ -95,10 +95,36 @@ export function clampReviewDataWidth(value: number): number {
 
 const FILE = 'settings.json';
 const LS_KEY = 'upbstudio.settings';
+// Synchronous write-ahead journal: a webview can close before native IPC saves
+// finish. Only edited fields live here, and startup reads the store first.
+const PENDING_KEY = `${LS_KEY}.pending`;
+
+function mergeEdits(previous: Partial<SettingsData>, next: Partial<SettingsData>): Partial<SettingsData> {
+  return { ...previous, ...next, ...(previous.viewerWorkspaces || next.viewerWorkspaces ? {
+    viewerWorkspaces: { ...previous.viewerWorkspaces, ...next.viewerWorkspaces },
+  } : {}) };
+}
+
+function pendingEdits(): Partial<SettingsData> {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_KEY) ?? '{}');
+    if (value?.version !== 1 || !value.patch || typeof value.patch !== 'object') return {};
+    const patch = Object.fromEntries((Object.keys(DEFAULTS) as (keyof SettingsData)[])
+      .filter(key => {
+        const v = value.patch[key];
+        if (key === 'reviewInset') return v === null || readInset(v) !== null;
+        if (typeof DEFAULTS[key] === 'object') return v && typeof v === 'object' && !Array.isArray(v);
+        return typeof v === typeof DEFAULTS[key] && (typeof v !== 'number' || Number.isFinite(v));
+      })
+      .map(key => [key, value.patch[key]]));
+    if (patch.viewerWorkspaces) patch.viewerWorkspaces = Object.fromEntries(Object.entries(patch.viewerWorkspaces).filter(([,v]) => typeof v === 'string'));
+    return patch;
+  } catch { return {}; }
+}
 
 interface Backend {
   read(): Promise<Partial<SettingsData>>;
-  write(data: SettingsData, keys?: (keyof SettingsData)[]): Promise<void>;
+  write(data: SettingsData, keys?: (keyof SettingsData)[]): Promise<void | false>;
 }
 
 const storeBackend: Backend = {
@@ -143,6 +169,7 @@ const localBackend: Backend = {
       localStorage.setItem(LS_KEY, JSON.stringify(data));
     } catch {
       /* private mode: settings last for this page only */
+      return false;
     }
   },
 };
@@ -201,6 +228,12 @@ export class Settings {
   systemDark = $state(prefersDark());
   private backend: Backend = isDesktop ? storeBackend : localBackend;
   private saves: Promise<void> = Promise.resolve();
+  private loading: Promise<void> | undefined;
+  private pending: Partial<SettingsData> = {};
+  private edit = 0;
+  private waitingUpdates = 0;
+  private storeRead = false;
+  private stopLifecycle: (() => void) | undefined;
 
   /** Resolved theme for shell tokens, plots and live module delivery. */
   get effectiveTheme(): Theme {
@@ -221,10 +254,33 @@ export class Settings {
   dispose() {
     this.stopMedia?.();
     this.stopMedia = undefined;
+    this.stopLifecycle?.();
+    this.stopLifecycle = undefined;
   }
 
-  async load() {
+  load(): Promise<void> {
+    if (!this.loading) {
+      this.loaded = false;
+      this.pending = mergeEdits(pendingEdits(), this.pending);
+      this.loading = this.read().finally(() => { this.loading = undefined; });
+    }
+    return this.loading;
+  }
+
+  private async read() {
     this.dispose();
+    const flush = () => { void this.flush().catch(() => {}); };
+    const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
+    if (typeof window !== 'undefined' && typeof document.addEventListener === 'function') {
+      window.addEventListener('pagehide', flush);
+      window.addEventListener('beforeunload', flush);
+      document.addEventListener('visibilitychange', hidden);
+      this.stopLifecycle = () => {
+        window.removeEventListener('pagehide', flush);
+        window.removeEventListener('beforeunload', flush);
+        document.removeEventListener('visibilitychange', hidden);
+      };
+    }
     this.systemDark = prefersDark();
     applyTheme(this.effectiveTheme);
     try {
@@ -239,7 +295,9 @@ export class Settings {
       /* no matchMedia (tests) */
     }
     try {
-      const data = { ...DEFAULTS, ...(await this.backend.read()) };
+      const stored = await this.backend.read();
+      this.storeRead = true;
+      const data = { ...DEFAULTS, ...mergeEdits(stored, this.pending) };
       this.mode = MODES.includes(data.mode) ? data.mode : '';
       this.serverUrl = data.serverUrl;
       this.dataRoot = data.dataRoot || DEFAULT_DATA_ROOT;
@@ -271,16 +329,60 @@ export class Settings {
     }
     applyTheme(this.effectiveTheme);
     this.loaded = true;
+    // Recover an interrupted save even if the user makes no further changes.
+    if (Object.keys(this.pending).length && !this.waitingUpdates) {
+      void this.persist(Object.keys(this.pending) as (keyof SettingsData)[]).catch(() => {});
+    }
   }
 
   async update(patch: Partial<SettingsData>, { keysOnly = false }: { keysOnly?: boolean } = {}) {
+    // Start the initial read before recording an edit, but keep local feedback
+    // immediate. Hydration merges those edits over stored values, never defaults.
+    const waiting = !this.loaded || !this.storeRead;
+    if (waiting) this.waitingUpdates++;
+    const ready = waiting ? this.load() : undefined;
     if (patch.studioOpened) patch = { ...patch, studioOpened: readStudioOpened(patch.studioOpened) };
+    // The native store owns the complete map; recovery only needs entries that
+    // changed. Do not copy every other account/view into each checkpoint.
+    const edits = patch.viewerWorkspaces ? { ...patch, viewerWorkspaces: Object.fromEntries(
+      Object.entries(patch.viewerWorkspaces).filter(([key, value]) => this.viewerWorkspaces[key] !== value),
+    ) } : patch;
     Object.assign(this, patch);
     if (patch.theme) applyTheme(this.effectiveTheme);
+    this.pending = mergeEdits(this.pending, edits);
+    this.edit++;
+    this.journal();
+    if (ready) await ready;
+    if (waiting) this.waitingUpdates--;
+    await this.persist(keysOnly ? Object.keys(patch) as (keyof SettingsData)[] : undefined);
+  }
+
+  private journal() {
+    try {
+      if (Object.keys(this.pending).length) localStorage.setItem(PENDING_KEY, JSON.stringify({ version: 1, patch: this.pending }));
+      else localStorage.removeItem(PENDING_KEY);
+    } catch { /* Private mode may deny the recovery journal too. */ }
+  }
+
+  /** Lifecycle handlers synchronously checkpoint first; they cannot await IPC. */
+  flush(): Promise<void> {
+    this.journal();
+    return this.saves;
+  }
+
+  private async persist(keys?: (keyof SettingsData)[]) {
+    // An unreadable native file may still contain valid settings. Keep edits in
+    // the journal and retry reading on the next edit instead of replacing it.
+    if (!this.storeRead) return;
     // Pin clicks and layout changes can overlap. Keep durable snapshots in edit order.
     const snapshot = this.snapshot();
-    const keys = keysOnly ? Object.keys(patch) as (keyof SettingsData)[] : undefined;
-    const saving = this.saves.catch(() => {}).then(() => this.backend.write(snapshot, keys));
+    // A preceding native write may have failed. A later successful field save
+    // must include every outstanding edit before retiring the journal.
+    if (keys) keys = [...new Set([...keys, ...Object.keys(this.pending) as (keyof SettingsData)[]])];
+    const edit = this.edit;
+    const saving = this.saves.catch(() => {}).then(() => this.backend.write(snapshot, keys)).then(saved => {
+      if (saved !== false && edit === this.edit) { this.pending = {}; this.journal(); }
+    });
     this.saves = saving;
     await saving;
   }

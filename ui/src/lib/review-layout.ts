@@ -2,8 +2,8 @@ export const panes = ['spots', 'plots', 'details', 'images'] as const;
 export type Pane = typeof panes[number];
 export type Axis = 'x' | 'y';
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
-export type Layout = Pane | Split;
-type Split = { axis: Axis; ratio: number; first: Layout; second: Layout };
+export type Layout<P extends string = Pane> = P | Split<P>;
+type Split<P extends string = Pane> = { axis: Axis; ratio: number; first: Layout<P>; second: Layout<P> };
 export type Path = ('first' | 'second')[];
 export type Rect = { x: number; y: number; width: number; height: number };
 type Divider = { path: Path; rect: Rect; area: Rect; axis: Axis; position: number; minRatio: number; maxRatio: number };
@@ -82,26 +82,27 @@ export function readLayout(raw: string, images: boolean, dataWidth: number): Lay
       node.ratio > 0 && node.ratio < 1 && valid(node.first) && valid(node.second);
   }
   try {
-    const value: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    const value: unknown = parsed && typeof parsed === 'object' && 'tree' in parsed ? (parsed as {tree:unknown}).tree : parsed;
     if (valid(value) && seen.size === (images ? 4 : 3)) return images ? migrateSplitLayout(value, dataWidth) : value;
   } catch { /* Use the default if settings were edited or corrupted. */ }
   return defaultLayout(images, dataWidth);
 }
 
-function remove(layout: Layout, pane: Pane): Layout | null {
+function remove<P extends string>(layout: Layout<P>, pane: P): Layout<P> | null {
   if (typeof layout === 'string') return layout === pane ? null : layout;
   const first = remove(layout.first, pane);
   const second = remove(layout.second, pane);
   return first && second ? { ...layout, first, second } : first ?? second;
 }
 
-export function dock(layout: Layout, pane: Pane, target: Pane, edge: Edge): Layout {
+export function dock<P extends string>(layout: Layout<P>, pane: P, target: P, edge: Edge): Layout<P> {
   if (pane === target) return layout;
   const remainder = remove(layout, pane);
   if (!remainder) return layout;
   const axis = edge === 'left' || edge === 'right' ? 'x' : 'y';
   const before = edge === 'left' || edge === 'top';
-  function insert(node: Layout): Layout {
+  function insert(node: Layout<P>): Layout<P> {
     if (typeof node !== 'string') return { ...node, first: insert(node.first), second: insert(node.second) };
     if (node !== target) return node;
     return { axis, ratio: 0.5, first: before ? pane : target, second: before ? target : pane };
@@ -109,9 +110,9 @@ export function dock(layout: Layout, pane: Pane, target: Pane, edge: Edge): Layo
   return insert(remainder);
 }
 
-export function resize(layout: Layout, path: Path, ratio: number, bounds?: { width: number; height: number }): Layout {
+export function resize<P extends string>(layout: Layout<P>, path: Path, ratio: number, bounds?: { width: number; height: number }, options?: GeometryOptions<P>): Layout<P> {
   if (bounds) {
-    const divider = geometry(layout, bounds.width, bounds.height).dividers.find(d => d.path.join('.') === path.join('.'));
+    const divider = geometry(layout, bounds.width, bounds.height, options).dividers.find(d => d.path.join('.') === path.join('.'));
     if (divider) ratio = Math.max(divider.minRatio, Math.min(divider.maxRatio, ratio));
   }
   if (typeof layout === 'string') return layout;
@@ -126,43 +127,46 @@ export const minimum = {
 };
 export const railSize = 28;
 
-export function geometry(layout: Layout, width: number, height: number) {
-  const tiles: Partial<Record<Pane, Rect>> = {};
+export type GeometryOptions<P extends string> = { minimum: Record<P, {x:number;y:number}>; collapseOrder: P[]; collapsed?: P[] };
+export function geometry<P extends string = Pane>(layout: Layout<P>, width: number, height: number, options?: GeometryOptions<P>) {
+  const tiles: Partial<Record<P, Rect>> = {};
   const dividers: Divider[] = [];
-  const collapsed: Pane[] = [];
-  const rails: Partial<Record<Pane, Axis>> = {};
-  function hasImageDetailsStack(node: Layout): boolean {
+  const collapsed: P[] = [];
+  const rails: Partial<Record<P, Axis>> = {};
+  function hasImageDetailsStack(node: Layout<P>): boolean {
     return typeof node !== 'string' && (node.axis === 'y' && node.first === 'images' && node.second === 'details'
       || hasImageDetailsStack(node.first) || hasImageDetailsStack(node.second));
   }
   // The under-image reading order needs room for identity, date and actions.
   // At the shortest window it yields to a useful summary rail instead.
-  const detailsHeight = hasImageDetailsStack(layout) ? 260 : minimum.details.y;
-  function minSize(node: Layout, axis: Axis): number {
-    if (typeof node === 'string') return rails[node] ? railSize : node === 'details' && axis === 'y' ? detailsHeight : minimum[node][axis];
+  const detailsHeight = !options && hasImageDetailsStack(layout) ? 260 : minimum.details.y;
+  const sizes = options?.minimum ?? minimum as Record<string, {x:number;y:number}>;
+  for (const pane of options?.collapsed ?? []) { rails[pane] = 'x'; collapsed.push(pane); }
+  function minSize(node: Layout<P>, axis: Axis): number {
+    if (typeof node === 'string') return rails[node] ? railSize : !options && node === 'details' && axis === 'y' ? detailsHeight : sizes[node][axis];
     const a = minSize(node.first, axis), b = minSize(node.second, axis);
     return node.axis === axis ? a + gap + b : Math.max(a, b);
   }
-  function includes(node: Layout, pane: Pane): boolean {
+  function includes(node: Layout<P>, pane: P): boolean {
     return typeof node === 'string' ? node === pane : includes(node.first, pane) || includes(node.second, pane);
   }
   // Metadata and Spots yield first. In a tall stack even the two primary
   // tiles can exceed the available height; SEM yields before the plots then.
   // A visible tile never shrinks below its minimum while a rail can free room.
-  for (const pane of ['details', 'spots', 'images', 'plots'] as const) {
+  for (const pane of options?.collapseOrder ?? ['details', 'spots', 'images', 'plots'] as P[]) {
     const shortX = minSize(layout, 'x') > width, shortY = minSize(layout, 'y') > height;
     if (!shortX && !shortY) break;
-    if (!includes(layout, pane)) continue;
+    if (!includes(layout, pane) || rails[pane]) continue;
     rails[pane] = shortX ? 'x' : 'y';
     collapsed.push(pane);
   }
   // A subtree made entirely of rails needs only its rail thickness.
-  function railExtent(node: Layout, axis: Axis): number {
+  function railExtent(node: Layout<P>, axis: Axis): number {
     if (typeof node === 'string') return rails[node] === axis ? railSize : Infinity;
     const a = railExtent(node.first, axis), b = railExtent(node.second, axis);
     return node.axis === axis ? a + gap + b : Math.max(a, b);
   }
-  function visit(node: Layout, area: Rect, path: Path) {
+  function visit(node: Layout<P>, area: Rect, path: Path) {
     if (typeof node === 'string') {
       tiles[node] = rails[node] ? { ...area, [rails[node] === 'x' ? 'width' : 'height']: Math.min(railSize, area[rails[node] === 'x' ? 'width' : 'height']) } : area;
       return;

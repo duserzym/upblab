@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { usageRead, usageSave } from '../../lib/usage-settings.svelte';
   import Facts from '../ui/Facts.svelte';
   import { formatTimsPair, formatTimsRatio, formatTimsMetric, timsPairTitle } from '../../lib/tims-reduction-display';
   import type { Revision } from '../../lib/tims-reduction-api';
   import { untrack } from 'svelte';
   import type { ReviewSpot } from '../../lib/review-data';
-  let { rows, selected, onselect, capsules = {}, timsRevisions = {} }: {rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;capsules?:Record<string,string>;timsRevisions?:Record<string,Revision>}=$props();
-  let ratios=$state(false),table=$state<HTMLTableElement>();
+  let { rows, selected, onselect, capsules = {}, timsRevisions = {}, viewer = 'review-tims' }: {rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;capsules?:Record<string,string>;timsRevisions?:Record<string,Revision>;viewer?:string}=$props();
+  let table=$state<HTMLTableElement>();
+  const ratios=$derived(usageRead(viewer).ratios);
   const axes=$derived(ratios?['206Pb/238U','207Pb/235U','207Pb/206Pb']:['206Pb/238U date','207Pb/235U date','207Pb/206Pb date']);
   // Compile's keys identify stored TIMS datasets; selected uncertainty-level cells
   // stay authoritative there. Review supplies exact original revision cells.
@@ -24,7 +26,7 @@
     e.preventDefault();const i=rows.findIndex(r=>r.key===selected),next=e.key==='Home'?0:e.key==='End'?rows.length-1:Math.max(0,Math.min(rows.length-1,i+(e.key==='ArrowDown'?1:-1)));onselect(rows[next]);
   }
 </script>
-<div class="row table-tools"><button class="btn" aria-pressed={!ratios} onclick={()=>ratios=false}>Dates</button><button class="btn" aria-pressed={ratios} onclick={()=>ratios=true}>Ratios</button><span class="muted"><Facts values={{Uncertainty: ratios?rows.some(row=>!!timsCells(row))?'TIMS relative 2σ %, LA absolute 2σ':'Ratios ± absolute 2σ':'Ma ± 2σ', Loaded: rows.length}} /></span><button class="btn" disabled={!rows.length} onclick={()=>onselect(rows[(rows.findIndex(r=>r.key===selected)+1)%rows.length])}>Next fraction</button></div>
+<div class="row table-tools"><button class="btn" aria-pressed={!ratios} onclick={()=>void usageSave(viewer,{ratios:false})}>Dates</button><button class="btn" aria-pressed={ratios} onclick={()=>void usageSave(viewer,{ratios:true})}>Ratios</button><span class="muted"><Facts values={{Uncertainty: ratios?rows.some(row=>!!timsCells(row))?'TIMS relative 2σ %, LA absolute 2σ':'Ratios ± absolute 2σ':'Ma ± 2σ', Loaded: rows.length}} /></span><button class="btn" disabled={!rows.length} onclick={()=>onselect(rows[(rows.findIndex(r=>r.key===selected)+1)%rows.length])}>Next fraction</button></div>
 <div class="table-scroll">
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Arrow keys navigate the linked result selection) -->
 <table bind:this={table} tabindex="0" onkeydown={keydown} aria-label="Individual results"><thead><tr><th>Fraction / spot (capsule)</th><th>Sample</th>{#each axes as axis}<th>{axis.replace(' date','')} {ratios?'ratio':'(Ma)'}</th>{/each}<th>rho</th><th>Pbc (pg)</th><th>% disc</th></tr></thead><tbody>

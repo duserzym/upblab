@@ -6,6 +6,8 @@
 export interface FakeOptions {
   /** Stored settings (plugin-store); mode '' shows the first-run wizard. */
   store: Record<string, unknown>;
+  /** Opt-in persistence across reloads for settings tests; browser context isolated. */
+  persistStore?: boolean;
   update?: { version: string; currentVersion: string; notes: string | null; date: string | null; ready: boolean };
   fixtures?: Record<string, unknown>;
   standards?: { warning: boolean; message: string; changed: string[] };
@@ -51,7 +53,9 @@ export function installFakeTauri(opts: FakeOptions) {
     bridgeTokens.push({ module, token });
     return token; // Embedded modules can read a copy; standalone launches remain local.
   };
-  const store = { ...opts.store };
+  const store: Record<string,unknown> = { ...opts.store };
+  if(opts.persistStore){try{Object.assign(store,JSON.parse(sessionStorage.getItem('upblab.test.settings')??'{}'));}catch{/* corrupt mocked store */}}
+  const persistStore=()=>{if(opts.persistStore)sessionStorage.setItem('upblab.test.settings',JSON.stringify(store));};
   let update = opts.update;
   const fixtures = { ...opts.fixtures };
   const apiReplies = { ...opts.apiReplies };
@@ -181,6 +185,7 @@ export function installFakeTauri(opts: FakeOptions) {
         case 'plugin:store|delete': {
           const present = (args!.key as string) in store;
           delete store[args!.key as string];
+          persistStore();
           return present;
         }
         case 'plugin:store|load':
@@ -189,6 +194,7 @@ export function installFakeTauri(opts: FakeOptions) {
           return [store[args!.key as string] ?? null, (args!.key as string) in store];
         case 'plugin:store|set':
           store[args!.key as string] = args!.value as string;
+          persistStore();
           return null;
         case 'local_service_status':
           return status;

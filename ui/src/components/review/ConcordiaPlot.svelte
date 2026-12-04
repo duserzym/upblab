@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usageRead, usageSave } from '../../lib/usage-settings.svelte';
   import Facts from '../ui/Facts.svelte';
   import { referenceBand } from '../../lib/chart-colors';
   import { commonPbMarker, type CommonPbMarker } from '../../lib/common-pb';
@@ -8,7 +9,8 @@
   import IconButton from '../ui/IconButton.svelte';
   import { getContext, type Snippet } from 'svelte';
   import Plot from './Plot.svelte';
-  import { envelopeForX, readableBasis } from '../../lib/concordia-envelope';
+  import DecayCaption from './DecayCaption.svelte';
+  import { envelopeForX } from '../../lib/concordia-envelope';
   import { viewerRead, viewerSave, viewerScope } from '../../lib/viewer-settings.svelte';
   import { untrack } from 'svelte';
   import type { Mark } from './plot-data';
@@ -38,6 +40,8 @@
     onselect: (s: ReviewSpot) => void;
   } = $props();
   const visibility = getContext<PlotVisibility | undefined>(PLOT_VISIBILITY);
+  const savedDiagram=$derived(usageRead(viewer.replace(/-band$/, '')).diagram);
+  $effect(()=>{const value=savedDiagram;void bandOwner;untrack(()=>{if(viewer!=='compile-band')mode=value;});});
   let decayBand = $state(false);
   const bandOwner = $derived(viewerScope(viewer));
   const storedBand = $derived(viewerRead(viewer));
@@ -97,6 +101,7 @@
   function setMode(next: ConcordiaMode) {
     if (next === mode) return;
     mode = next;
+    void usageSave(viewer.replace(/-band$/, ''),{diagram:next});
     viewport = null;
     boxed = new Set();
   }
@@ -149,13 +154,12 @@
   <button class="btn plot-control" aria-pressed={showCommonPb} onclick={()=>{showCommonPb=!showCommonPb;viewport=null;}}>Common Pb markers</button>
   {#each commonPb as m}<span class="small" data-testid="common-pb-marker">{m.label}: 207Pb/206Pb {m.value} ± {m.twoSigma ?? 'not recorded'} (2σ), at 238U/206Pb = 0</span>{/each}
 </div>{/if}
-<Plot fitBounds={fitted} {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? readableBasis() : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
+<Plot fitBounds={fitted} {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? 'Decay-constant uncertainty band. See Decay constants & band method.' : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
-<div class="decay-basis" title={decayBand ? readableBasis() : ''} data-testid="decay-basis">{decayBand ? readableBasis() : ' '}</div>
+<DecayCaption active={decayBand} />
 <style>
   .common-pb-legend{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;max-height:74px;overflow:auto;flex:none;font-size:var(--font-label);overflow-wrap:anywhere;min-width:0}.common-pb-legend span{min-width:0;max-width:100%;}
   .band-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
-  .decay-basis{height:16px;flex:none;font-size:var(--font-label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);}
   .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }

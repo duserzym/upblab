@@ -4,9 +4,14 @@ import { calls, inside, intersection, openReview, chooseReviewLayout, expectRevi
 import { problems } from './problems';
 
 const tile = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
-const saved = (page: Page, key = 'reviewDockSplit') => page.evaluate(key => JSON.parse(String((window as unknown as {
-  __fake: { store: Record<string, unknown> };
-}).__fake.store[key] || 'null')), key);
+const saved = (page: Page, legacyKey = 'reviewDockSplit') => page.evaluate(legacyKey => {
+  const store=(window as unknown as {__fake:{store:Record<string,unknown>}}).__fake.store;
+  const scoped=store.viewerWorkspaces as Record<string,string>|undefined;
+  const view=legacyKey==='reviewDockSplit'?'review-la-split':'review-la-solo';
+  const raw=scoped?.[JSON.stringify(['http://localhost:8000','invented-account',view])];
+  const value=JSON.parse(raw??String(store[legacyKey]||'null'));
+  return value?.tree??value;
+},legacyKey);
 
 for (const [width, height] of [[1512, 982], [1280, 800]]) {
   for (const preset of presets) {
@@ -210,7 +215,7 @@ test('a short vertical stack hides SEM when railed and hides it again after Expa
 });
 
 
-test('reading an old split preset migrates its display without writing layout settings', async ({ page }) => {
+test('reading an old split preset migrates once to scoped settings', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const old = { axis: 'x', ratio: 0.2,
     first: { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' },
@@ -220,7 +225,7 @@ test('reading an old split preset migrates its display without writing layout se
   expect(metadata.y).toBeGreaterThanOrEqual(images.y + images.height);
   expect(metadata.x).toBe(images.x);
   expect(metadata.width).toBe(images.width);
-  expect(await saved(page)).toEqual(old);
+  await expect.poll(()=>saved(page)).toEqual(defaultLayout(true,57));
   expect((await calls(page)).filter(([name, args]) => name === 'plugin:store|set' && args?.key === 'reviewDockSplit')).toEqual([]);
   // A real edit persists the new tree, ending migration for future reads.
   await page.getByRole('separator', { name: 'Resize panels' }).first().press('ArrowRight');
