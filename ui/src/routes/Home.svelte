@@ -33,6 +33,30 @@
   import { settings } from '../lib/settings.svelte';
   import { shell } from '../lib/shell.svelte';
   import { atlasSync } from '../lib/atlas-sync.svelte';
+  import { people, teams, labs, projectOptions } from '../lib/records.svelte';
+
+  type FilterDirectory = { error: string; loading: boolean; cursor: string | null; load: (more?: boolean, opts?: { force?: boolean }) => Promise<void> };
+  const filterLists: readonly { list: FilterDirectory; label: string }[] = [
+    { list: people, label: 'people' },
+    { list: teams, label: 'teams' },
+    { list: projectOptions, label: 'projects' },
+    { list: labs, label: 'labs' },
+  ];
+  const filterErrorGroups = $derived.by(() => {
+    const grouped = new Map<string, { label: string; list: FilterDirectory }[]>();
+    for (const entry of filterLists) {
+      if (!entry.list.error) continue;
+      const bucket = grouped.get(entry.list.error) ?? [];
+      bucket.push(entry);
+      grouped.set(entry.list.error, bucket);
+    }
+    return [...grouped.entries()].map(([message, entries]) => ({ message, entries }));
+  });
+  const coalesceFilterErrors = $derived(identity.signedIn && filterErrorGroups.some(group => group.entries.length > 1));
+  const hideFilterExtras = $derived(coalesceFilterErrors && !filterLists.some(entry => !!entry.list.cursor));
+  function retryFailedFilters(entries: { list: FilterDirectory }[]) {
+    for (const { list } of entries) void list.load(false, { force: true });
+  }
 
   let { active }: { active: boolean } = $props();
   let server = $state<boolean | null>(null);
@@ -209,7 +233,35 @@
     </header>
 
     {#if apps.studio?.state === 'outdated'}<StudioGuidance from="home" />{/if}
-    {#if active}<div class="filter-slot"><FilterBar {active} /></div>{/if}
+    {#if active}
+      <div class="filter-slot" class:coalesced-errors={coalesceFilterErrors} class:hide-filter-extras={hideFilterExtras}>
+        <FilterBar {active} />
+        {#if coalesceFilterErrors}
+          <div class="filter-error-summary stack">
+            {#each filterErrorGroups as group (group.message)}
+              <div class="error small filter-error-line" role="status">
+                <span class="filter-error-text"><strong>{group.entries.map(e => e.label).join(', ')}:</strong> {group.message}</span>
+                <div class="filter-error-actions">
+                  {#if group.entries.length > 1}
+                    <button class="btn small" disabled={group.entries.some(e => e.list.loading)} onclick={() => retryFailedFilters(group.entries)}>Retry all</button>
+                    <details class="retry-each">
+                      <summary class="btn small">Retry individually</summary>
+                      <div class="glass stack retry-each-menu">
+                        {#each group.entries as entry (entry.label)}
+                          <button class="btn small" disabled={entry.list.loading} onclick={() => void entry.list.load(false, { force: true })}>Retry {entry.label}</button>
+                        {/each}
+                      </div>
+                    </details>
+                  {:else}
+                    <button class="btn small" disabled={group.entries[0].list.loading} onclick={() => void group.entries[0].list.load(false, { force: true })}>Retry {group.entries[0].label}</button>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
     {#if !isDesktop}<input bind:this={laserInput} aria-label="Laser log file" type="file" accept=".lase" hidden onchange={laserChosen} />{/if}
     <div class="upload-sections" aria-label="Upload methods">
       <section class="glass panel home-upload-card" data-home-upload="images" aria-label="Images uploads" aria-describedby="images-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={e=>dropUpload(e,'images')}>
@@ -281,7 +333,7 @@
         {/snippet}
         {#snippet options()}
           <button class="btn small filter-toggle" aria-pressed={pendingOnly} onclick={() => pendingOnly = !pendingOnly}>Not reduced</button>
-          <button class="btn small filter-toggle group-button" aria-label="Group by mineral" title="Group by mineral" aria-pressed={groupSessions} onclick={() => groupSessions = !groupSessions}>Group by mineral</button>
+          <button class="btn small filter-toggle group-button" aria-label="Group by mineral" title="Group by mineral" aria-pressed={groupSessions} onclick={() => groupSessions = !groupSessions}>By mineral</button>
         {/snippet}
       </Toolbar>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Focusable inventory supports keyboard scrolling.) -->
@@ -420,13 +472,13 @@
 <style>
   /* Readable tracks reserve status space even while signed out or retrying. */
   .upload-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-2); flex:none; min-width:0; }
-  .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:var(--control-height) 20px var(--control-height) var(--control-height); height:142px; min-width:0; margin:0; padding:6px var(--space-3); gap:2px; }
+  .upload-sections > :global(.home-upload-card) { display:grid; grid-template-rows:var(--control-height) 18px auto minmax(20px,auto); height:auto; min-height:118px; min-width:0; margin:0; padding:5px var(--space-3); gap:2px; }
   .upload-sections :global(.upload-heading) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
   .upload-sections :global(h2) { font-size:var(--font-body); margin:0; }
   .upload-sections :global(.upload-heading > svg), .upload-sections :global(.upload-buttons > .btn > svg) { width:18px; height:18px; }
   /* The 40 px mark uses the existing header track and its surrounding padding. */
   .upload-sections :global(.upload-heading > .method-icon) { position:relative; top:-1px; }
-  .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:var(--font-label); line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .upload-sections :global(.upload-description) { margin:0; color:var(--text-muted); font-size:var(--font-label); line-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .upload-sections :global(.upload-buttons) { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
   .upload-sections :global(.upload-buttons .btn) { height:var(--control-height); padding:0 var(--space-2); font-size:var(--font-label); white-space:nowrap; border-radius:var(--radius-sm); gap:var(--space-1); }
   .upload-sections :global(.action-tile strong) { font-size:var(--font-label); }
@@ -440,11 +492,12 @@
   .local-session-card { min-width: 0; overflow-wrap: anywhere; gap: var(--space-2); padding: var(--space-3); }
   .local-session-card .btn { align-self: flex-start; padding: 0.1rem var(--space-2); font-size:var(--font-label); }
   .local-session-card .mono { min-width: 0; }
-  .board { width: 100%; max-width: none; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-6); }
+  .board { width: 100%; max-width: none; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-3); }
   .intro { display: flex; align-items: center; gap: var(--space-1) var(--space-3); flex-wrap: nowrap; min-width: 0; }
   h1 { font-size:var(--font-title); }
-  .hint { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pills { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-left: auto; min-width: 0; }
+  .hint { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pills { display: flex; flex-wrap: nowrap; flex: 0 1 auto; gap: var(--space-1) var(--space-2); margin-left: auto; min-width: 0; }
+  .intro:global([data-wrapped="true"]) .pills { flex-wrap: wrap; }
   .pill { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-width: 0; padding: 0.15rem var(--space-3) 0.15rem var(--space-2); border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--text); font-size:var(--font-label); cursor: pointer; }
   .pill:hover { border-color: var(--accent); }
   .pill .dot { width: 0.5rem; height: 0.5rem; }
@@ -456,14 +509,26 @@
   .board { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-3); }
   .board > * { flex-shrink: 0; }
   .board > :global(.panel) { margin-top: 0; }
-  .filter-slot { min-width: 0; max-height: 10rem; overflow: auto; }
+  .filter-slot { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
   .filter-slot > :global(.panel) { margin: 0; }
+  .filter-slot.coalesced-errors :global(.extras > p.error) { display: none; }
+  .filter-slot.hide-filter-extras :global(.extras) { display: none; }
+  .filter-error-summary { gap: var(--space-1); min-width: 0; }
+  .filter-error-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-3); min-width: 0; }
+  .filter-error-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+  .filter-error-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); flex: none; }
+  .retry-each { position: relative; flex: none; }
+  .retry-each summary { cursor: pointer; }
+  .retry-each-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 4; min-width: 11rem; padding: var(--space-2); gap: var(--space-1); background: var(--plot-bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--radius-sm); }
+  .retry-each:not([open]) > .retry-each-menu { display: none; }
   .home-more { position:relative; flex:none; }
   .home-more summary { cursor:pointer; }
   .home-more > div { position:absolute; right:0; top:100%; z-index:4; width:240px; padding:10px; background:var(--plot-bg); }
   .home-more:not([open]) > div { display:none; }
   .home-more :global(svg) { width:18px; height:18px; }
-  @media(max-width:1300px) { .pills .state { display:none; } }
+  .intro:global([data-wrapped="true"]) .pill:not(.problem) .state { display: none; }
+  @media (max-width: 1200px) { .hint { display: none; } }
+  @media (max-width: 820px) { .pill:not(.problem) .state { display: none; } }
   .action-tile { display: inline-flex; gap: var(--space-2); align-items: center; text-align: left; padding: var(--space-1) var(--space-3); margin: 0; min-width: 0; border-radius: var(--radius-sm); cursor: pointer; }
   .action-tile:hover { border-color: var(--accent); }
   .action-tile:active:not(:disabled) { transform: none; }
@@ -476,7 +541,7 @@
   .upload-expansion { padding: var(--space-2) var(--space-3); margin: 0; gap: var(--space-2); }
   .upload-expansion[hidden], .records-board[hidden] { display: none; }
   .home-notices { max-height: 5rem; overflow: auto; min-width: 0; overflow-wrap: anywhere; }
-  .compact-columns { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr; grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
+  .compact-columns { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 310px; min-width: 0; }
   .compact-columns.records-open { display: none; }
   .working-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 0; padding: var(--space-2) var(--space-3); gap: var(--space-2); overflow: hidden; box-shadow: none; border-color: var(--hairline); border-radius: var(--radius-sm); }
   .working-column > :global(header), .links-column > h2 { flex: none; }
@@ -494,7 +559,7 @@
   .links-column th:nth-child(1) { width: 19%; }
   .links-column th:nth-child(2) { width: 15%; }
   .links-column th:nth-child(4) { width: 24%; }
-  .records-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
+  .records-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); flex: 1; flex-shrink: 1; min-height: 310px; min-width: 0; }
   .spot-key { position: relative; margin-left: auto; font-size:var(--font-label); }
   .spot-key summary { cursor: pointer; white-space: nowrap; }
   .spot-key > div { position: absolute; z-index: 2; right: 0; top: 100%; width: 15rem; padding: var(--space-3); gap: var(--space-1); background: var(--glass-strong); }
@@ -517,7 +582,6 @@
   @media (max-width: 1100px), (max-height: 760px) {
     .home.view.scroll { overflow-y: auto; }
     .board { flex: none; min-height: 100%; overflow: visible; }
-    .filter-slot { max-height: none; overflow: visible; }
     .compact-columns { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 420px auto; }
     .working-column { min-height: 420px; }
     .utility-stack { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 420px; }
@@ -527,7 +591,7 @@
   }
   @media (max-width: 1100px) {
     .board { padding: var(--space-2); }
-    .hint { display:none; }
+    .pill .state { max-width: 12rem; }
   }
   @media (max-width: 700px) {
     .compact-columns, .utility-stack, .records-board { grid-template-columns: minmax(0, 1fr); }

@@ -33,8 +33,8 @@
           <p class="small"><Facts values={{Sample: spot.sampleName, Kind: spot.isReference ? spot.kind.replaceAll('_',' ') : null, Grain: spot.grainLabel??'none'}} /></p>
         </div>
         <div class="openers row">
-        <button class="btn edit-action" disabled={!!oversight.viewAs || !spot.atlasProjectId} title={oversight.viewAs ? READ_ONLY_REASON : spot.atlasProjectId ? 'Edit this spot in grainatlas (E)' : 'No published images'} onclick={() => void editInAtlas({ project: spot!.atlasProjectId, mount: spot!.mountId, spot: spot!.atlasSpotId }, 'review')}><span aria-hidden="true">✎</span> Edit in grainatlas</button>
-        <button class="btn edit-action" disabled={!!oversight.viewAs || !spot.runId && !spot.sessionId} title={oversight.viewAs ? READ_ONLY_REASON : spot.runId || spot.sessionId ? 'Edit this spot\'s data reduction in UPbRPy Studio (S)' : 'Not measured yet'} onclick={() => void openInStudio({ session: spot!.sessionId, run: spot!.runId, acquisition: spot!.acquisitionId }, 'review')}><span aria-hidden="true">✎</span> Edit in UPbRPy Studio</button>
+        <button class="btn edit-action" aria-label="Edit in grainatlas" disabled={!!oversight.viewAs || !spot.atlasProjectId} title={oversight.viewAs ? READ_ONLY_REASON : spot.atlasProjectId ? 'Edit this spot in grainatlas (E)' : 'No published images'} onclick={() => void editInAtlas({ project: spot!.atlasProjectId, mount: spot!.mountId, spot: spot!.atlasSpotId }, 'review')}><span aria-hidden="true">✎</span> <span class="edit-long">Edit in grainatlas</span><span class="edit-short">Edit atlas</span></button>
+        <button class="btn edit-action" aria-label="Edit in UPbRPy Studio" disabled={!!oversight.viewAs || !spot.runId && !spot.sessionId} title={oversight.viewAs ? READ_ONLY_REASON : spot.runId || spot.sessionId ? 'Edit this spot\'s data reduction in UPbRPy Studio (S)' : 'Not measured yet'} onclick={() => void openInStudio({ session: spot!.sessionId, run: spot!.runId, acquisition: spot!.acquisitionId }, 'review')}><span aria-hidden="true">✎</span> <span class="edit-long">Edit in UPbRPy Studio</span><span class="edit-short">Edit Studio</span></button>
         </div>
       </div>
       <p class="small muted"><Facts values={{Mount: review.mounts.find(m=>m.id===spot.mountId)?.label??spot.mountId??'Not recorded', Session: spot.sessionKey??spot.sessionId??'Not recorded'}} /></p>
@@ -69,7 +69,7 @@
     {#if spot.acquisitionId && spot.runId}
       <section class="run-info" data-testid="spot-run">
         <h3>Run</h3><div class="run-heading">
-        <p class="mono small run" title={spot.runId}><Facts values={{ID: spot.runId.slice(0,12), Status: run?.is_preferred?'preferred':'not preferred'}} /></p>
+        <p class="mono small run" title={spot.runId}><Facts values={{ID: spot.runId.length > 16 ? spot.runId.slice(0,12) : spot.runId, Status: run?.is_preferred?'preferred':'not preferred'}} /></p>
           <p class="small basis" data-testid="common-pb-basis" title={`${spot.commonPb ? formatCommonPb(spot.commonPb) : 'not recorded'}. Source: stored result/run settings, or a run parameter document already in the shared 60 s cache. No additional request.`}>
             <strong>Common Pb:</strong>
             {spot.commonPb ? compactCommonPb(spot.commonPb) : 'not recorded'}
@@ -83,6 +83,7 @@
 <style>
   .details {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;overflow-wrap:anywhere;}
   .details > * {min-width:0;}
+  .details > p.muted {grid-column:1 / -1;}
   h2,h3,p {margin:0;} h2 {font-size:var(--font-body);overflow-wrap:anywhere;min-width:0;}
   h3 {font-size:var(--font-label);line-height:12px;font-weight:500;color:var(--text-muted);margin:0 0 2px;}
   .small,.grid-kv {font-size:var(--font-label);line-height:1.3;}
@@ -92,27 +93,36 @@
   .identity-actions {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;}
   .identity-name {flex:1 1 180px;display:grid;gap:2px;min-width:0;}
   .openers, .more {flex-wrap:wrap;gap:4px;} .btn {font-size:var(--font-label);padding:3px 8px;white-space:normal;text-align:left;border-radius:var(--radius-sm);}
+  .edit-short {display:none;}
+  @container (max-width: 480px) {
+    .openers .btn {padding:3px 7px;white-space:nowrap;}
+    .openers .edit-long {display:none;}
+    .openers .edit-short {display:inline;}
+  }
   .value {font-size:var(--font-heading);font-weight:550;white-space:nowrap;color:var(--accent);}
   dd {min-width:0;} dt {min-width:0;overflow-wrap:normal;word-break:keep-all;} .num {white-space:nowrap;overflow-wrap:normal;}
   .run {overflow-wrap:anywhere;}
-  .run-heading {display:flex;align-items:baseline;gap:8px;min-width:0;}
+  .run-heading {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0;}
   .run-heading .run {flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .basis {flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .basis {flex:1 1 140px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   ul {margin:0;padding-left:16px;} .warning {color:var(--warning);}
   .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content;gap:1px 8px;margin:0;}
   .grid-kv dd {box-shadow:inset 0 -1px var(--hairline);}
   /* The dock body is the query container for the grid itself. */
-  @container (min-width: 560px) {
-    .details {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-areas:"id id" "date flags" "values values" "run more";align-items:start;column-gap:8px;}
-    .details.with-tims {grid-template-areas:"id id" "date flags" "values values" "run more" "tims tims";}
+  @container (min-width: 420px) {
+    .details {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-areas:"id id" "date flags" "values values" "run run" "more more";align-items:start;column-gap:8px;}
+    .details.with-tims {grid-template-areas:"id id" "date flags" "values values" "run run" "more more" "tims tims";}
     .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content minmax(min-content,1fr) max-content;}
     .tims-fractions {grid-area:tims;min-width:0;}
     .identity {grid-area:id;} .date {grid-area:date;} .values {grid-area:values;} .flags {grid-area:flags;} .more {grid-area:more;} .run-info {grid-area:run;}
-    /* Share the opener row with identity facts; keep the run's labels in a two-row grid. */
-    .identity-actions {display:grid;grid-template-columns:minmax(0,1fr) auto;}
+    .identity-actions {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;}
     .run-info {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;}
     .run-info h3 {grid-row:1 / span 2;margin:0;line-height:inherit;}
     .run-info p {min-width:0;}
+  }
+  @container (min-width: 560px) {
+    .details {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;grid-template-areas:"id id id" "date flags more" "values values values" "run run run";}
+    .details.with-tims {grid-template-areas:"id id id" "date flags more" "values values values" "run run run" "tims tims tims";}
   }
   @container (min-width: 900px) {
     .identity-actions {display:flex;}
