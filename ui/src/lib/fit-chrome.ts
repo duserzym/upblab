@@ -16,7 +16,10 @@ export function fitChrome(node: HTMLElement) {
     let level = 0;
     for (; level < 5; level++) {
       node.dataset.fit = String(level);
-      if (node.scrollWidth <= node.clientWidth) break;
+      // scrollWidth rounds to integer pixels. Check the persistent right-hand
+      // controls too, so a fractional overflow never clips Settings.
+      const right=node.querySelector<HTMLElement>('.bar-right');
+      if (node.scrollWidth <= node.clientWidth && (!right || right.getBoundingClientRect().right <= node.getBoundingClientRect().right - .5)) break;
     }
     node.dataset.fit = String(level);
     if (level >= 3) scope?.setAttribute('popover', 'auto');

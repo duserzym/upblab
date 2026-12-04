@@ -265,11 +265,11 @@ for (const [width, height] of [...SIZES, MIN]) {
     const metadata = page.locator('[data-review-panel="details"]');
     await expect(images).toBeVisible();
     await expect(images.getByRole('button', { name: 'Edit in grainatlas', exact: true })).toBeEnabled();
-    await expect(metadata).toHaveAttribute('data-collapsed', height === 640 ? 'true' : 'false');
-    if (height === 640) {
-      await expect(metadata.locator('.details-summary')).toContainText('Zircon_2');
-      await expect(metadata.locator('.details-summary')).toContainText('553 ± 9 Ma');
-    } else await expect(metadata.getByRole('heading', { name: 'Zircon_2', exact: true })).toBeVisible();
+    await expect(metadata).toHaveAttribute('data-collapsed','false');
+    await expect(metadata.getByRole('heading',{name:'Zircon_2',exact:true})).toBeVisible();
+    const date=metadata.getByText('553 ± 9 Ma',{exact:true});await date.scrollIntoViewIfNeeded();
+    await expect(date).toBeInViewport();
+    expect(await date.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await expect.poll(() => problems(page, 'Review with SEM images')).toEqual([]);
     // The rail and tile controls must fit their owner as well as the window.
     expect(await page.locator('[data-review-panel]:visible').evaluateAll(tiles => tiles

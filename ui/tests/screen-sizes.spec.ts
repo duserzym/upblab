@@ -23,6 +23,8 @@ async function start(page: Page, signedIn = true) {
 
 async function view(page: Page, name: string) {
   const tab = page.getByRole('tab',{name,exact:true});
+  // Wait for the resize frame before choosing an inline or overflow target.
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   if (await tab.isVisible()) await tab.click();
   else {
     await page.getByRole('button',{name:'More views',exact:true}).click();

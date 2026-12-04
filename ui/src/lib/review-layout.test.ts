@@ -40,7 +40,7 @@ it('clamps every divider while retaining all physical panel minimums',()=>{
     const {tiles,collapsed}=geometry(next,1280,800);
     expect(collapsed).toEqual([]);
     for(const pane of Object.keys(tiles) as Pane[]){expect(tiles[pane]!.width).toBeGreaterThanOrEqual(minimum[pane].x);expect(tiles[pane]!.height).toBeGreaterThanOrEqual(minimum[pane].y);}
-    if(path.length)expect(typeof next!=='string'&&next.ratio).toBe(.16);
+    if(path.length)expect(typeof next!=='string'&&next.ratio).toBe(.15);
   }
 });
 it('explicit rails yield space and automatically sized rails restore without changing the tree',()=>{
@@ -61,8 +61,8 @@ it('keeps a usable plot in short vertical arrangements',()=>{
   for(const pane of result.collapsed)expect(result.tiles[pane]!.height).toBe(railSize);
 });
 it('resets splitters to this mode default and custom topologies to one half',()=>{
-  expect(defaultRatio(defaultLayout(true),[],true)).toBe(.16);
-  expect(defaultRatio(defaultLayout(true),['second'],true)).toBe(.82);
+  expect(defaultRatio(defaultLayout(true),[],true)).toBe(.15);
+  expect(defaultRatio(defaultLayout(true),['second'],true)).toBe(.85);
   expect(defaultRatio(defaultLayout(false),['first'],false)).toBe(.58);
   expect(defaultRatio(dock(defaultLayout(true),'images','plots','top'),[],true)).toBe(.5);
   const original=defaultLayout(true);

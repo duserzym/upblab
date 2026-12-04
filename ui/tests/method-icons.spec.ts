@@ -29,15 +29,13 @@ async function monochromeNavigation(page: Page, width: number) {
     const icon = tab.locator('.tab-symbol > *');
     const svg = tab.locator('.tab-symbol svg');
     await expect(svg).toHaveCount(1);
-    if (width > 1300) {
-      await expect(icon).toBeVisible();
-      for (const target of [icon, svg]) {
-        await expect.poll(() => target.evaluate(el => {
-          const r = el.getBoundingClientRect(); return [r.width, r.height];
-        })).toEqual([18, 18]);
-      }
-    } else await expect(icon).toBeHidden();
-    // Check inherited ink even at the existing breakpoint that hides symbols.
+    await expect(icon).toBeVisible();
+    for (const target of [icon, svg]) {
+      await expect.poll(() => target.evaluate(el => {
+        const r = el.getBoundingClientRect(); return [r.width, r.height];
+      })).toEqual([18, 18]);
+    }
+    // Navigation glyphs retain monochrome ink at every measured collapse stage.
     expect(await tab.evaluate(el => {
       const ink = getComputedStyle(el).color;
       const failures: string[] = [];

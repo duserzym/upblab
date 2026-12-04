@@ -250,14 +250,14 @@
   .plucked-badges {display:flex;flex-wrap:wrap;max-width:45%;min-width:0;gap:2px;}
   .plucked-badges:empty {display:none;}
   .plucked-badge {font-size:var(--font-label);color:var(--accent);background:var(--accent-soft);border-radius:var(--radius-sm);padding:1px 3px;max-width:100%;overflow-wrap:anywhere;flex-shrink:1;min-width:0;}
-  .layer-tree {min-height:0;overflow:auto;}
+  .layer-tree {flex:1;min-height:0;min-width:0;overflow:auto;}
   .children {margin-left:5px;border-left:1px solid var(--hairline);padding-left:2px;}
   .layer-row {display:flex;align-items:center;min-width:0;gap:2px;position:relative;min-height:var(--control-compact);box-shadow:inset 0 -1px var(--hairline);}
   .layer-row:hover {background:var(--row-hover);}
   .root {font-weight:600;margin:2px 0;color:var(--text-muted);}
   .icon,.name,.spot {min-height:var(--control-compact);border:0;color:var(--text);background:transparent;font:inherit;font-size:var(--font-label);cursor:pointer;border-radius:var(--radius-sm);}
   .icon {display:grid;place-items:center;flex:none;padding:2px;width:var(--control-compact);height:var(--control-compact);min-height:var(--control-compact);color:var(--text-muted);}
-  .visibility,.disclosure {width:18px;padding:0;}
+  .visibility,.disclosure {width:24px;min-width:24px;min-height:24px;height:24px;padding:0;}
   .icon:hover,.name:hover {color:var(--accent);}
   .disclosure,.handle {line-height:1;}
   .disclosure {color:var(--text);}
@@ -266,10 +266,10 @@
   .visibility[aria-checked=true] span,.visibility[aria-checked=mixed] span {color:var(--accent);border-color:var(--accent);background:var(--accent-soft);}
   .name {min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 1px;}
   .count {color:var(--text-muted);font-size:var(--font-label);}
-  .handle {cursor:grab;opacity:0.45;width:16px;padding:0;}
+  .handle {cursor:grab;opacity:0.45;width:24px;height:24px;min-height:24px;padding:0;}
   .handle:hover,.handle:focus-visible {opacity:1;}
   @container (max-width: 185px) {
-    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:20px;opacity:0;pointer-events:none;background:var(--plot-bg);}
+    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:24px;opacity:0;pointer-events:none;background:var(--plot-bg);}
     .layer-row:hover .handle,.layer-row:focus-within .handle,.handle:focus-visible {opacity:1;pointer-events:auto;}
   }
   .drop-before {box-shadow:inset 0 2px var(--accent);}

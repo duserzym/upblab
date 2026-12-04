@@ -300,8 +300,8 @@ test('sample toggles combine tree, concordia and image overlays; Alt solos by mo
     for (const id of ids) await expect(page.locator(`[data-spot-key="acq-${id}"]`)).toBeVisible();
     for (const name of ['Sample A', 'Sample B', 'Demo reference'])
       await expect(plot.locator(`[data-point-key][data-sample="${name}"]`)).toHaveCount(names.includes(name) ? 4 : 0);
-    // Hidden samples stay in the legend (dimmed) so they can be shown again; the pressed entries are the shown ones.
-    await expect(page.getByLabel('Sample legend').locator('button[aria-pressed="true"]')).toHaveText(names);
+    // Hidden samples keep their top control so they can be shown again; pressed controls are the shown ones.
+    await expect(page.locator('.selection-bar .sample-chip[aria-pressed="true"] span')).toHaveText(names);
   };
   await expectSamples(['Sample A', 'Sample B'], [1, 2, 3, 4, 5, 6, 7, 8]);
   await page.getByRole('checkbox', { name: 'SEM images', exact: true }).check();
@@ -576,7 +576,8 @@ for (const [width, split, dataWidth, side] of [[1440, true, 65, true], [1440, tr
       const d = (await drawer.boundingBox())!, sem = (await page.locator('section[aria-label="SEM images"]').boundingBox())!;
       expect(d.x + d.width <= sem.x + 1 || d.x >= sem.x + sem.width - 1 || d.y + d.height <= sem.y + 1 || d.y >= sem.y + sem.height - 1).toBe(true);
     }
-    await expect.poll(async () => (await canvas.boundingBox())![side ? 'width' : 'height']).toBeLessThan(closed[side ? 'width' : 'height'] - 20);
+    const column=await drawer.locator('..').evaluate(el=>getComputedStyle(el).flexDirection==='column');
+    await expect.poll(async () => (await canvas.boundingBox())![column?'height':'width']).toBeLessThan(closed[column?'height':'width']-20);
     const check = drawer.locator('input[type="checkbox"]').first();
     const wasChecked = await check.isChecked();
     await check.click();

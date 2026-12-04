@@ -31,7 +31,7 @@ for(const [width,height] of [[1280,800],[1512,982],[2560,1440]])test(`Review 5b 
  await expect(chart.locator('.offscale-arrow')).toHaveCount(0);
  const before=await box(root);await root.getByRole('button',{name:'Maximise Age & plots',exact:true}).click();
  expect((await box(root)).width).toBeGreaterThan(before.width);await page.keyboard.press('Escape');
- const restored=await box(root);expect(Math.abs(restored.width-before.width)).toBeLessThan(2);expect(Math.abs(restored.height-before.height)).toBeLessThan(2);
+ await expect.poll(async()=>{const restored=await box(root);return Math.abs(restored.width-before.width)<2&&Math.abs(restored.height-before.height)<2;}).toBe(true);
  for(const title of ['Spots','Spot metadata','SEM images']){
   const panel=page.getByRole('region',{name:title,exact:true});
   await panel.getByRole('button',{name:`Collapse ${title}`,exact:true}).click();
@@ -136,7 +136,7 @@ for(const [width,height] of [[1280,800],[1024,700]])test(`Compile rows, secondar
  for(const id of ['left','right']){
   const panel=root.locator(`[data-panel=${id}]`);
   if(await panel.evaluate(n=>n.classList.contains('collapsed'))){
-   const title=panel.locator('h2');expect((await box(title)).height).toBeGreaterThan(70);
+   const title=panel.locator(':scope > header > h2');expect((await box(title)).height).toBeGreaterThan(70);
    expect(await title.evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap');
   }
  }

@@ -124,3 +124,19 @@ it('stacks contiguous plots while retaining moved panel positions and default re
   const stacked=orientPlots(baseline,ids,true);
   expect(stacked).not.toEqual(baseline);expect(orientPlots(stacked,ids,false)).toEqual(baseline);
 });
+
+it.each([[1000,390],[1000,430],[1000,480],[1260,630]])('keeps all three Compile charts above their readable minimum at %s × %s', (width,height)=>{
+  const plots:PanelId[]=['concordia','ranked','density'];
+  const layout=defaultDocked(false,plots,1024),saved=JSON.stringify(layout);
+  const result=workspaceGeometry(layout,width,height,false,plots);
+  for(const id of plots){
+    expect(result.rails[id]).toBeUndefined();
+    expect(result.tiles[id]!.height).toBeGreaterThanOrEqual(id==='concordia'?240:230);
+    expect(result.tiles[id]!.width).toBeGreaterThanOrEqual(id==='concordia'?300:id==='ranked'?240:220);
+  }
+  for(const tile of Object.values(result.tiles)){
+    expect(tile.x+tile.width).toBeLessThanOrEqual(width);
+    expect(tile.y+tile.height).toBeLessThanOrEqual(height);
+  }
+  expect(JSON.stringify(layout)).toBe(saved);
+});

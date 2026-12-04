@@ -10,9 +10,10 @@ function setup(){
  vi.stubGlobal('MutationObserver',class{constructor(fn:MutationCallback){mutations.push(fn);}observe(){}disconnect(){}});
  vi.stubGlobal('document',{fonts:{ready:new Promise(()=>{})}});
  const scope={matches:()=>false,removeAttribute:vi.fn(),setAttribute:vi.fn()},hidePopover=vi.fn();
- const node={addEventListener:vi.fn(),removeEventListener:vi.fn(),clientWidth:1280,dataset:{fit:'0',wrapped:'false'},get scrollWidth(){return [1450,1250,1180,900,500,200][Number(this.dataset.fit)];},querySelector:()=>scope,querySelectorAll:()=>[{hidePopover}]};
+ const node={addEventListener:vi.fn(),removeEventListener:vi.fn(),clientWidth:1280,dataset:{fit:'0',wrapped:'false'},get scrollWidth(){return [1450,1250,1180,900,500,200][Number(this.dataset.fit)];},getBoundingClientRect(){return {right:this.clientWidth};},querySelector:(selector:string)=>selector==='.shell-scope'?scope:right,querySelectorAll:()=>[{hidePopover}]};
+ const right={getBoundingClientRect:()=>({right:node.clientWidth-8})};
  const paint=()=>{const work=[...frames.values()];frames.clear();work.forEach(f=>f(0));};
- return {node,scope,hidePopover,resize,mutations,frames,paint};
+ return {node,scope,right,hidePopover,resize,mutations,frames,paint};
 }
 it('measures priorities in one frame, expands on resize and never dismisses update popovers',()=>{
  const s=setup(),action=fitChrome(s.node as unknown as HTMLElement);
@@ -33,4 +34,11 @@ it('header height changes do not cause a measurement loop',()=>{
  s.resize[0](entry(1280),{} as ResizeObserver);s.paint();
  s.resize[0](entry(1280),{} as ResizeObserver);expect(s.frames.size).toBe(0);
  s.resize[0](entry(700),{} as ResizeObserver);s.paint();expect(s.frames.size).toBe(0);action.destroy();
+});
+
+it('does not accept rounded scrollWidth when the Settings group extends outside the row',()=>{
+ const s=setup();s.node.clientWidth=1512;
+ s.right.getBoundingClientRect=()=>({right:s.node.dataset.fit==='0'?1512.25:1504});
+ const action=fitChrome(s.node as unknown as HTMLElement);
+ expect(s.node.dataset.fit).toBe('1');action.destroy();
 });

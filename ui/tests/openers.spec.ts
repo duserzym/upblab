@@ -292,7 +292,7 @@ test('the outdated session prompt stays on Home without fetching run metadata', 
 });
 
 for (const [width, height] of [[1440, 900], [1280, 800]]) {
-  test(`Balanced SEM header edits the selected spot with details below images at ${width} x ${height}`, async ({ page }) => {
+  test(`Balanced SEM header edits the selected spot with metadata in its left rail at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openReview(page, { fixtures, store: { reviewSplit: true } });
     await select(page);
@@ -306,11 +306,11 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     await expect(metadata).toHaveAttribute('data-collapsed', 'false');
     await expect.poll(async () => {
       const image = (await images.boundingBox())!, info = (await metadata.boundingBox())!;
-      return info.y >= image.y + image.height;
+      return info.x+info.width <= image.x;
     }).toBe(true);
     const image = (await images.boundingBox())!, info = (await metadata.boundingBox())!;
-    expect(info.x).toBe(image.x);
-    expect(info.width).toBe(image.width);
+    expect(info.x).toBeLessThan(image.x);
+    await inside(metadata,page.locator('.dock:visible'));
     await edit.click();
     await expect.poll(async () => (await launches(page, 'grainatlas_launch')).at(-1)?.[1])
       .toMatchObject({ project: 'project-demo', spot: 'atlas-2', code: 'ONE-TIME-FIXTURE' });
@@ -318,20 +318,25 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
   });
 }
 
-test('the collapsed details strip keeps the selected name and date and opens both apps at 1024 x 640', async ({ page }) => {
+test('the metadata rail collapses, restores its name and date and opens both apps at 1024 x 640', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await openReview(page, { fixtures, studioFound: true, store: { reviewSplit: true } });
   await page.locator('[data-spot-key="acq-2"]').click();
   const metadata = page.locator('[data-review-panel="details"]');
-  await expect(metadata).toHaveAttribute('data-collapsed', 'true');
-  const strip = metadata.locator('.details-summary');
+  await metadata.getByRole('button',{name:'Collapse Spot metadata',exact:true}).click();
+  await expect(metadata).toHaveAttribute('data-collapsed','true');
+  await metadata.getByRole('button',{name:'Expand Spot metadata',exact:true}).click();
+  await expect(metadata).toHaveAttribute('data-collapsed','false');
+  const strip=details(page);
   await expect(strip.getByText('Zircon_2', { exact: true })).toBeVisible();
   const date = strip.getByText('553 ± 9 Ma', { exact: true });
   await expect(date).toBeVisible();
+  await date.scrollIntoViewIfNeeded();
   await inside(date, metadata);
   expect(await date.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   const edit = strip.getByRole('button', { name: 'Edit in grainatlas', exact: true });
   await expect(edit).toBeEnabled();
+  await edit.scrollIntoViewIfNeeded();
   await inside(edit, metadata);
   await edit.click();
   await expect.poll(async () => (await launches(page, 'grainatlas_launch')).at(-1)?.[1])
@@ -341,9 +346,10 @@ test('the collapsed details strip keeps the selected name and date and opens bot
   const url = new URL((await launches(page, 'studio_launch'))[0][1]!.url as string);
   expect(url.host + url.pathname).toBe('run/run-preferred');
   expect(url.searchParams.get('acquisition')).toBe('acq-2');
-  await strip.getByRole('button', { name: 'Expand Spot metadata', exact: true }).click();
+  await metadata.getByRole('button',{name:'Maximise Spot metadata',exact:true}).click();
   await expect(details(page).getByRole('heading', { name: 'Zircon_2', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect.poll(()=>metadata.getAttribute('data-collapsed')).toBe('false');
   await expect(strip).toBeVisible();
 });
 
@@ -413,7 +419,7 @@ test('SEM header opens the displayed mount atlas without a selected spot', async
 });
 
 for (const [width, height] of [[1280, 800], [1440, 900]]) {
-  test(`the fullest spot fits completely below SEM at ${width} x ${height}`, async ({ page }) => {
+  test(`the fullest spot remains readable in its metadata rail at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openReview(page, { fixtures, store: { reviewSplit: true } });
     // This row has every stored metric and both automatic flags.
@@ -434,12 +440,13 @@ for (const [width, height] of [[1280, 800], [1440, 900]]) {
     const run = info.getByTestId('spot-run');
     await expect(run).toContainText('run-preferre');
     await expect(run).toContainText('Pipeline: 0.1.0 Operator: Demo analyst');
-    await expect.poll(async () => {
-      const body = await info.evaluate(el => ({ scroll: el.scrollHeight, visible: el.clientHeight }));
-      return body.scroll <= body.visible + 1;
-    }).toBe(true);
-    await inside(run, tile.locator('.body'));
-    expect(await tile.locator('.body').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await run.scrollIntoViewIfNeeded();
+    await inside(run,tile.locator('.body'));
+    expect(await info.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await tile.getByRole('button',{name:'Maximise Spot metadata',exact:true}).click();
+    await expect.poll(()=>info.evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
+    await inside(run,tile.locator('.body'));
+    await page.keyboard.press('Escape');
     expect(await info.locator('dd').evaluateAll(nodes => nodes.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
   });
 }

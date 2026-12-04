@@ -53,3 +53,19 @@ export async function chooseReviewLayout(page: Page, name: string) {
   await drawer.getByRole('radio', { name, exact: true }).click();
   await expectReviewLayout(page, name);
 }
+
+/** Compact Plot owns a generated popover ID; follow the accessible anchor. */
+export async function plotControls(root: Locator) {
+  const trigger=root.getByRole('button',{name:'More plot controls',exact:true});
+  const id=await trigger.getAttribute('popovertarget');
+  expect(id).toBeTruthy();
+  const popup=root.locator(`[id="${id}"]`);
+  if(!await popup.isVisible())await trigger.click();
+  await expect(popup).toBeVisible();
+  return popup;
+}
+
+/** Persist a deliberate v2 layout so the legacy squeeze repair does not reset it. */
+export function reviewWorkspace(tree: unknown, collapsed: string[] = []) {
+  return {viewerWorkspaces:{[JSON.stringify(['http://localhost:8000','invented-account','review-la-split'])]:JSON.stringify({version:2,tree,collapsed})}};
+}

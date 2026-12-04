@@ -30,6 +30,7 @@
   .drag-grip { flex: none; color: var(--text-faint); font-size: var(--font-label); line-height: 1; user-select: none; }
   .movable:hover .drag-grip { color: var(--text-muted); }
   h2 { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+  .workspace-panel[data-panel=left]:not(.collapsed) > header h2 {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
   .actions { margin-left: auto; display: flex; align-items: center; gap: 1px; flex: none; color: var(--text-muted); }
   .panel-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; padding: 6px 8px; gap: 5px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .panel-content[hidden] { display: none; }

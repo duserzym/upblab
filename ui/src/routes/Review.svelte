@@ -431,7 +431,7 @@
   <GrainAtlasLocalNotice {active} view="review" />
   <ReviewDock bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
     {#snippet imagesTitle()}
-      <span class="image-heading" title={imageHeading.full}>SEM images{#if imageHeading.label}{' '}<span>Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}{' '}<span>Samples:</span>{' '}{imageHeading.samples}{/if}{/if}</span>
+      <span class="image-heading" title={imageHeading.full}><span class="image-label">SEM images</span>{#if imageHeading.label}{' '}<span class="mount-prefix">Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}<span class="image-samples">Samples: {imageHeading.samples}</span>{/if}{/if}</span>
     {/snippet}
     {#snippet headerActions(pane)}
       {#if pane === 'images'}
@@ -496,8 +496,11 @@
 
   .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
-  .image-heading {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:var(--font-label);}
-  .mount-title {display:inline;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
+  .image-heading {display:flex;align-items:center;gap:3px;overflow:hidden;white-space:nowrap;min-width:0;font-size:var(--font-label);}
+  .image-heading > span {flex:none;}
+  .image-heading .image-samples {flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;}
+  .mount-title {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
+  @container (max-width:400px) { .image-heading:has(.mount-title) > span {display:none;} }
   .mount-title:hover {text-decoration:underline;}
   .mount-title:focus-visible {outline:2px solid var(--focus);outline-offset:1px;}
   .atlas-edit {font-size:var(--font-label);padding:2px 8px;gap:4px;white-space:nowrap;border-radius:var(--radius-sm);}
@@ -536,6 +539,7 @@
   .section-label {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);}
   .section-label[aria-pressed='mixed'] {background:var(--accent-soft);border-style:dashed;}
   .tree,.plots,.details {flex:1;padding:8px;min-height:0;min-width:0;gap:8px;}
+  .tree {overflow:hidden;}
   .tree .error {overflow-wrap:anywhere;}
   .group-option {font-size:var(--font-label);align-items:flex-start;}
   .plots {overflow:auto;background:var(--glass);padding:4px;gap:4px;}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}

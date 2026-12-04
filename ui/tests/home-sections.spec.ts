@@ -14,6 +14,19 @@ async function inside(page: Page, locator: Locator) {
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 2);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 2);
 }
+async function uploadCardFits(page: Page, card: Locator) {
+  await inside(page,card);
+  // The current auto-height card has an explicit 118 px CSS minimum.
+  expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(118);
+  const overflow=await card.evaluate(root=>{
+    const card=root.getBoundingClientRect();
+    return [...root.querySelectorAll('.upload-heading,.upload-description,.upload-buttons,.upload-status,button,select')].flatMap(el=>{
+      const r=el.getBoundingClientRect();if(!r.width||!r.height)return [];
+      return r.left<card.left-.5||r.right>card.right+.5||r.top<card.top-.5||r.bottom>card.bottom+.5 ? [el.getAttribute('aria-label')||el.textContent?.trim()||el.tagName] : [];
+    });
+  });
+  expect(overflow).toEqual([]);
+}
 async function fixedHome(page: Page) {
   const sizes = await page.getByTestId('home-scroll').evaluate(el => ({ h: el.clientHeight, sh: el.scrollHeight, w: el.clientWidth, sw: el.scrollWidth }));
   expect(sizes.sh).toBeLessThanOrEqual(sizes.h + 1);
@@ -45,7 +58,8 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
       await expect(page.getByRole('combobox',{name:'TIMS upload lab',exact:true})).toHaveCount(0);
       const uploadCards=await page.locator('.upload-sections > .home-upload-card').evaluateAll(cards=>cards.map(card=>{const b=card.getBoundingClientRect();return {width:b.width,height:b.height,y:b.y};}));
       expect(uploadCards).toHaveLength(3);
-      for(const card of uploadCards) { expect(card.height).toBe(142); expect(Math.abs(card.width-uploadCards[0].width)).toBeLessThanOrEqual(1); expect(card.y).toBe(uploadCards[0].y); }
+      for(const card of uploadCards) { expect(Math.abs(card.width-uploadCards[0].width)).toBeLessThanOrEqual(1); expect(card.y).toBe(uploadCards[0].y); }
+      for(const card of await page.locator('.upload-sections > .home-upload-card').all())await uploadCardFits(page,card);
       await fixedHome(page);
       expect(await page.getByTestId('home-columns').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
       await expect(page.getByRole('button', { name: 'Refresh sessions and mounts', exact: true })).toHaveCount(1);
@@ -292,7 +306,9 @@ for (const state of ['signed-out','no-lab','unauthorized','server-error'] as con
     await expect(status).toContainText(state==='signed-out'?'Sign in to upload TIMS files':state==='no-lab'?'No lab available for TIMS uploads':state==='unauthorized'?'401':'503: Invented lab outage');
     await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeDisabled();
     await expect(card.getByRole('button',{name:'Reload labs',exact:true})).toHaveCount(0);
-    expect((await card.boundingBox())!.height).toBe(142); expect((await status.boundingBox())!.height).toBe(34);
+    await uploadCardFits(page,card); await inside(page,status);
+    expect((await status.boundingBox())!.height).toBeGreaterThanOrEqual(20);
+    for(const control of await card.locator('button:visible,select:visible').all())await inside(page,control);
     const frame=await card.boundingBox();
     if(state==='signed-out'||state==='unauthorized') {
       await status.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -301,7 +317,9 @@ for (const state of ['signed-out','no-lab','unauthorized','server-error'] as con
       await page.evaluate(()=>{(window as unknown as {__fake:{apiReplies:Record<string,unknown>}}).__fake.apiReplies['/v1/labs?limit=200']={status:200,body:[{id:'retry-lab',name:'Invented retry lab',my_role:'member'}]};});
       await status.getByRole('button',{name:'Retry',exact:true}).click();
       await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
-      expect(await card.boundingBox()).toEqual(frame);
+      const restored=(await card.boundingBox())!;
+      expect({x:restored.x,y:restored.y,width:restored.width}).toEqual({x:frame!.x,y:frame!.y,width:frame!.width});
+      await uploadCardFits(page,card); await fixedHome(page);
     }
   });
 }
@@ -312,6 +330,6 @@ test('Home TIMS offers a compact choice for multiple labs without writing',async
   const card=page.getByRole('region',{name:'TIMS uploads',exact:true});
   await card.getByRole('combobox',{name:'TIMS upload lab',exact:true}).selectOption('b');
   await expect(card.getByRole('button',{name:'Upload TIMS files…',exact:true})).toBeEnabled();
-  expect((await card.boundingBox())!.height).toBe(142);
+  await uploadCardFits(page,card); await fixedHome(page);
   expect(await page.evaluate(()=>(window as unknown as {__fake:{writes:unknown[]}}).__fake.writes)).toEqual([]);
 });

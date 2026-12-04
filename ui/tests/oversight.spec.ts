@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import { installFakeTauri } from './fake-tauri';
 import { problems } from './problems';
 
@@ -70,15 +70,63 @@ async function setup(page: Page, desktop: boolean, theme: string, options: { can
   return { requests, holdOld: () => { hold = true; }, release: () => { hold = false; releaseOld?.(); } };
 }
 
+/** Follow the measured scope overflow, retaining actual selection/Exit behavior. */
+async function scopeControls(page: Page) {
+  const scope=page.locator('#shell-scope');
+  if(!await scope.isVisible()) {
+    const more=page.locator('header.bar .scope-more');
+    await expect(more).toBeVisible();await more.click();
+  }
+  await expect(scope).toBeVisible();
+  return scope;
+}
+async function selectScope(page: Page, value: string) {
+  await (await scopeControls(page)).getByLabel('View as',{exact:true}).selectOption(value);
+  const scope=page.locator('#shell-scope');
+  if(await scope.evaluate(el=>el.matches(':popover-open')))await page.keyboard.press('Escape');
+}
+async function exitScope(page: Page) {
+  await (await scopeControls(page)).getByRole('button',{name:'Exit',exact:true}).click();
+  const scope=page.locator('#shell-scope');
+  if(await scope.evaluate(el=>el.matches(':popover-open')))await page.keyboard.press('Escape');
+}
+
+/** Inline scope and the opened overflow must contain every visible control. */
+async function expectScopeFits(scope: Locator) {
+  const overflow=await scope.evaluate(root=>{
+    const box=root.getBoundingClientRect(),failures:string[]=[];
+    const inside=(r:DOMRect,parent:DOMRect)=>r.left>=parent.left-.5&&r.right<=parent.right+.5&&r.top>=parent.top-.5&&r.bottom<=parent.bottom+.5;
+    if(box.left<0||box.right>innerWidth||box.top<0||box.bottom>innerHeight||root.scrollWidth>root.clientWidth)failures.push('scope outside viewport or sideways');
+    for(const el of root.querySelectorAll('.view-as-control,.view-as-control > *,button,select,.chip,input,a[href]')){
+      const r=el.getBoundingClientRect();if(!r.width||!r.height)continue;
+      const name=el.getAttribute('aria-label')||el.tagName;
+      if(!inside(r,box))failures.push(`${name} outside scope`);
+      for(let parent=el.parentElement;parent&&parent!==root;parent=parent.parentElement){
+        if(!inside(r,parent.getBoundingClientRect()))failures.push(`${name} outside parent`);
+      }
+    }
+    return failures;
+  });
+  expect(overflow).toEqual([]);
+  for(const control of await scope.locator('button:visible,select:visible,input:visible,a[href]:visible').all())await expect(control).toBeInViewport();
+}
+
 /** Every header control stays in the 48 px row; scope controls consume no content height. */
 async function expectHeaderLayout(page: Page, viewing = false) {
   const header = page.locator('header.bar');
   await expect(header.getByRole('tab')).toHaveCount(7);
   await expect(header.getByTestId('check-updates')).toBeVisible();
-  if (page.viewportSize()!.width > 1100) await expect(header.getByTestId('app-version')).toBeVisible();
+  const stage=Number(await header.getAttribute('data-fit')),version=header.getByTestId('app-version');
+  expect(stage).toBeGreaterThanOrEqual(0);expect(stage).toBeLessThanOrEqual(5);
+  if(stage<=3)await expect(version).toBeVisible();else await expect(version).toBeHidden();
+  if (page.viewportSize()!.width > 1100) await expect(version).toBeVisible();
   await expect(header.locator('.account-name')).toHaveText(accountName);
-  await expect(viewing ? header.getByTestId('view-as-banner') : header.getByLabel('View as', { exact: true })).toBeVisible();
+  const scope=await scopeControls(page);
+  await expect(viewing ? scope.getByTestId('view-as-banner') : scope.getByLabel('View as', { exact: true })).toBeVisible();
+  await expectScopeFits(scope);
+  if(await scope.evaluate(el=>el.matches(':popover-open')))await page.keyboard.press('Escape');
   await expect(page.locator('.oversight-bar')).toHaveCount(0);
+  await expect.poll(()=>header.evaluate(bar=>bar.scrollWidth<=bar.clientWidth)).toBe(true);
   const layout = await header.evaluate(bar => {
     const box = bar.getBoundingClientRect();
     const name = (el: Element) => el.getAttribute('aria-label') || el.getAttribute('data-testid') || el.textContent?.trim().slice(0, 60) || el.tagName;
@@ -87,7 +135,7 @@ async function expectHeaderLayout(page: Page, viewing = false) {
     // parts. A fitting outer box does not prove that its children fit or work.
     const controls = Array.from(bar.querySelectorAll('.brand, .tabs, .view-as-control, .view-as-control > *, button, select, .chip, input, a[href]'))
       .map(el => ({ el, rect: el.getBoundingClientRect() }))
-      .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+      .filter(({ el,rect }) => rect.width > 0 && rect.height > 0 && !el.closest('.shell-scope[popover]'));
     const overflow: string[] = [], overlaps: string[] = [];
     for (const { el, rect } of controls) {
       if (!inside(rect, box)) overflow.push(`${name(el)} outside header`);
@@ -124,8 +172,13 @@ async function expectHeaderLayout(page: Page, viewing = false) {
   expect(layout.overflow).toEqual([]);
   expect(layout.overlaps).toEqual([]);
   if (viewing) {
-    expect(layout.nameFitsMinimum).toBe(true);
-    expect(layout.exitReceivesPointer, `Exit centre hit ${layout.exitHit}`).toBe(true);
+    const scope=await scopeControls(page),banner=scope.getByTestId('view-as-banner');
+    await expect(banner).toContainText('(read-only)');
+    expect(await banner.locator('.viewed-name').evaluate(n=>n.getBoundingClientRect().width>=parseFloat(getComputedStyle(n).minWidth)-.5)).toBe(true);
+    const exit=banner.getByRole('button',{name:'Exit',exact:true});await expect(exit).toBeInViewport();
+    expect(await exit.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===el||!!hit&&el.contains(hit);})).toBe(true);
+    await expectScopeFits(scope);
+    if(await scope.evaluate(el=>el.matches(':popover-open')))await page.keyboard.press('Escape');
   }
   expect(layout.sideways).toBe(false);
 }
@@ -138,7 +191,13 @@ for (const desktop of [true, false]) for (const [width, height] of [[1280, 800],
     await expect(selector.locator('option').first()).toHaveText('View as: Self');
     await page.locator('header.bar').getByRole('tab').last().focus();
     await page.keyboard.press('Tab');
-    await expect(selector).toBeFocused();
+    if(await selector.isVisible())await expect(selector).toBeFocused();
+    else {
+      const more=page.locator('header.bar .scope-more');await expect(more).toBeFocused();
+      await more.press('Enter');await expect(selector).toBeVisible();
+      await page.keyboard.press('Tab');await expect(selector).toBeFocused();
+      await page.keyboard.press('Escape');
+    }
     await expect(page.getByTestId('session-card').first()).toContainText('Owner: Cedar Analyst');
     await expect(page.getByTestId('mount-card')).toContainText('Owner: Moss Analyst');
     await page.getByLabel('Person', { exact: true }).selectOption('cedar');
@@ -168,10 +227,10 @@ for (const desktop of [true, false]) for (const [width, height] of [[1280, 800],
     await expect(page.getByLabel('Person', { exact: true })).toHaveValue('cedar');
     await page.getByRole('radio', { name: 'Overview', exact: true }).click();
     await expect(page.getByTestId('home-pins')).toBeVisible();
-    await page.getByLabel('View as', { exact: true }).selectOption('cedar');
+    await selectScope(page,'cedar');
     await expect(page.getByTestId('home-pins')).toHaveCount(0);
     await expect(page.getByTestId('session-card').getByRole('button', { name: /^Pin / })).toHaveCount(0);
-    await expect(page.getByTestId('view-as-banner')).toContainText('Viewing as Cedar Analyst (read-only)');
+    await scopeControls(page);await expect(page.getByTestId('view-as-banner')).toContainText('Viewing as Cedar Analyst (read-only)');
     await expect(page.getByTestId('view-as-banner')).toHaveAttribute('role', 'status');
     await expect(page.getByLabel('View as', { exact: true })).toHaveCount(0);
     await expectHeaderLayout(page, true);
@@ -190,7 +249,7 @@ for (const desktop of [true, false]) for (const [width, height] of [[1280, 800],
       await page.getByRole('tab', { name, exact: true }).click();
       await expectHeaderLayout(page, true);
     }
-    await page.getByRole('button', { name: 'Exit', exact: true }).click();
+    await exitScope(page);
     await expect(page.getByTestId('view-as-banner')).toHaveCount(0);
     await expect(selector).toHaveValue('');
     await expectHeaderLayout(page);
@@ -202,10 +261,10 @@ for (const desktop of [true, false]) for (const [width, height] of [[1280, 800],
     expect(requests.filter(r => r.query.includes('as=cedar') && r.authorization).every(r => r.authorization === (desktop ? 'Bearer DEMO-SCREENSHOTS-TOKEN' : 'Bearer invented-viewer-token'))).toBe(true);
     // Repeat with a long target name as well as the long caller name. Both
     // delivery modes retain the same full version chip at these viewport sizes.
-    await selector.selectOption('fern');
+    await selectScope(page,'fern');
     await expectHeaderLayout(page, true);
     await expect(page.getByTestId('view-as-banner')).toHaveAttribute('title', `Viewing as ${fern.display_name} (read-only)`);
-    await page.locator('header.bar').getByRole('button', { name: 'Exit', exact: true }).click();
+    await exitScope(page);
     await expectHeaderLayout(page);
   });
 }
@@ -214,10 +273,9 @@ for (const desktop of [true, false]) for (const theme of ['light', 'dark']) {
     await page.setViewportSize({ width: 1024, height: 640 });
     await setup(page, desktop, theme);
     await expectHeaderLayout(page);
-    await expect(page.locator('header.bar').getByTestId('app-version')).toBeHidden();
-    await page.getByLabel('View as', { exact: true }).selectOption('fern');
+    await selectScope(page,'fern');
     await expectHeaderLayout(page, true);
-    await page.locator('header.bar').getByRole('button', { name: 'Exit', exact: true }).click();
+    await exitScope(page);
     await expectHeaderLayout(page);
   });
 }
@@ -230,19 +288,19 @@ for (const desktop of [true, false]) {
     await expect(selector.locator('option[value="moss"]')).toHaveCount(0);
     await expectHeaderLayout(page);
     expect(requests.filter(r => r.path === '/v1/accounts' && r.query.includes('view_as=true'))).toHaveLength(1);
-    await header.getByRole('button', { name: 'More accounts', exact: true }).click();
+    await scopeControls(page);await header.getByRole('button', { name: 'More accounts', exact: true }).click();
     await expect(selector.locator('option[value="moss"]')).toHaveCount(1);
     await expect(header.getByRole('button', { name: 'More accounts', exact: true })).toHaveCount(0);
     const directoryReads = requests.filter(r => r.path === '/v1/accounts' && r.query.includes('view_as=true'));
     expect(directoryReads).toHaveLength(2);
     expect(directoryReads[1].query).toContain('after=account%2Fnext');
     expect(directoryReads.every(r => new URLSearchParams(r.query).has('limit'))).toBe(true);
-    await selector.selectOption('fern');
+    await selectScope(page,'fern');
     await expectHeaderLayout(page, true);
     await expect(header.getByTestId('view-as-banner')).toContainText(`Viewing as ${fern.display_name} (read-only)`);
     await expect(header.locator('.viewed-name')).toHaveAttribute('title', fern.display_name);
-    await expect(header.getByRole('button', { name: 'Exit', exact: true })).toBeVisible();
-    await header.getByRole('button', { name: 'Exit', exact: true }).click();
+    await scopeControls(page);await expect(header.getByRole('button', { name: 'Exit', exact: true })).toBeVisible();
+    await exitScope(page);
     await expectHeaderLayout(page);
   });
 
@@ -274,11 +332,11 @@ for (const desktop of [true, false]) {
 }
 test('view-as late replies cannot restore old rows after Exit or another scope', async ({ page }) => {
   const mock = await setup(page, true, 'light'); mock.holdOld();
-  await page.getByLabel('View as', { exact: true }).selectOption('cedar');
+  await selectScope(page,'cedar');
   await expect(page.getByText('Own scope session', { exact: true })).toHaveCount(0);
   await expect.poll(() => mock.requests.some(r => r.path === '/v1/sessions' && r.query.includes('as=cedar'))).toBe(true);
-  await page.getByRole('button', { name: 'Exit', exact: true }).click();
-  await page.getByLabel('View as', { exact: true }).selectOption('moss');
+  await exitScope(page);
+  await selectScope(page,'moss');
   await expect(page.getByTestId('session-card')).toContainText('Moss scope session'); mock.release();
   await expect(page.getByTestId('session-card')).toContainText('Moss scope session'); await expect(page.getByText('Cedar scope session', { exact: true })).toHaveCount(0);
 });

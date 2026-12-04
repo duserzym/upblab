@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ReviewSpotsCommand } from '@lab/bridge';
 import type { DrawnCounts, DrawnSummary } from '../src/components/review/plot-visibility';
-import { calls, openReview } from './review-helpers';
+import { calls, openReview, plotControls } from './review-helpers';
 
 // Both projects in playwright.config.ts run this file: Chromium and WebKit.
 const zero: DrawnCounts = { points: 0, ellipses: 0, paths: 0, bands: 0, rings: 0, labels: 0 };
@@ -23,12 +23,16 @@ async function geometry(plot: Locator, sample: string, points: number, ellipses 
 }
 
 for (const mode of ['wetherill', 'tw']) {
-  test(`Concordia ${mode}: legend, chip, tree, range, solo and Hide spot hide the complete mark`, async ({ page }) => {
+  test(`Concordia ${mode}: top sample control, tree, range, solo and Hide spot hide the complete mark`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openReview(page);
     const region = plots(page), plot = region.getByTestId('review-plot');
     await page.getByRole('radiogroup', { name: 'Concordia diagram', exact: true }).locator(`[role=radio][value="${mode}"]`).click();
-    await expect(region.getByRole('button', { name: '2σ ellipses', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const controls=await plotControls(region),ellipses=controls.getByRole('button',{name:'2σ ellipses',exact:true});
+    await expect(ellipses).toHaveAttribute('aria-pressed','true');
+    await ellipses.click();await geometry(plot,'Sample A',4,0);
+    await ellipses.click();await geometry(plot,'Sample A',4,4);
+    await page.keyboard.press('Escape');
     await page.locator('[data-spot-key="acq-1"]').click();
     await page.mouse.move(0, 0);
     await geometry(plot, 'Sample A', 4, 4);
@@ -38,21 +42,21 @@ for (const mode of ['wetherill', 'tw']) {
     const originalA = await drawn(plot, 'Sample A'), originalB = await drawn(plot, 'Sample B');
     const chip = page.getByRole('button', { name: 'Sample Sample A', exact: true });
 
-    await region.getByRole('button', { name: 'Hide Sample A', exact: true }).click();
+    await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
     await absent(plot, 'Sample A');
     await expect.poll(() => drawn(plot, 'Sample B')).toEqual(originalB);
-    await expect(chip).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('checkbox',{name:'Show Sample A in Review',exact:true})).not.toBeChecked();
     await expect(page.locator('[data-spot-key="acq-1"]')).toHaveCount(0);
-    const restore = region.getByRole('button', { name: 'Show Sample A', exact: true });
+    const restore = page.getByRole('button', { name: 'Sample Sample A', exact: true });
     await expect(restore).toHaveAttribute('aria-pressed', 'false');
     await restore.click();
     await expect.poll(() => drawn(plot, 'Sample A')).toEqual(originalA);
     await expect(targets(plot, 'Sample A')).toHaveCount(4);
-    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('checkbox',{name:'Show Sample A in Review',exact:true})).toBeChecked();
 
     await chip.click();
     await absent(plot, 'Sample A');
-    await expect(region.getByRole('button', { name: 'Show Sample A', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Sample Sample A', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(() => drawn(plot, 'Sample B')).toEqual(originalB);
     await chip.click();
     await expect.poll(() => drawn(plot, 'Sample A')).toEqual(originalA);
@@ -65,16 +69,16 @@ for (const mode of ['wetherill', 'tw']) {
     await tree.click();
     await expect.poll(() => drawn(plot, 'Sample A')).toEqual(originalA);
 
-    // The chip establishes the range anchor used by the legend's Shift click.
+    // The top sample control establishes the Shift-click range anchor.
     await chip.click();
-    await region.getByRole('button', { name: 'Hide Sample B', exact: true }).click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: 'Sample Sample B', exact: true }).click({ modifiers: ['Shift'] });
     await absent(plot, 'Sample A');
     await absent(plot, 'Sample B');
-    await region.getByRole('button', { name: 'Show Sample B', exact: true }).click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: 'Sample Sample B', exact: true }).click({ modifiers: ['Shift'] });
     await geometry(plot, 'Sample A', 4, 4);
     await geometry(plot, 'Sample B', 4, 4);
 
-    await region.getByRole('button', { name: 'Hide Sample B', exact: true }).click({ modifiers: ['Alt'] });
+    await page.getByRole('button', { name: 'Sample Sample B', exact: true }).click({ modifiers: ['Alt'] });
     await absent(plot, 'Sample A');
     await absent(plot, 'Demo reference');
     await geometry(plot, 'Sample B', 4, 4);
@@ -86,6 +90,7 @@ for (const mode of ['wetherill', 'tw']) {
     const spot = plot.locator('[data-point-key="acq-1"]');
     await spot.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Hide spot', exact: true }).click();
+    await plotControls(region);
     await expect(region.getByRole('button', { name: 'Show hidden (1)', exact: true })).toHaveText('Show hidden (1)');
     await geometry(plot, 'Sample A', 3, 3);
     await expect(spot).toHaveCount(0);
@@ -104,19 +109,19 @@ test('A selected and hovered spot hidden by its sample has no ring or keyboard t
   await expect(spot).toBeFocused();
   await expect(spot).toHaveAttribute('data-hovered', 'true');
   await expect.poll(async () => (await drawn(plot, 'Sample A')).rings).toBeGreaterThan(0);
-  await region.getByRole('button', { name: 'Hide Sample A', exact: true }).click();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   await absent(plot, 'Sample A');
   await expect(spot).toHaveCount(0);
   await expect(plot.locator('.point-target[tabindex="0"]')).toHaveCount(1);
   await expect(plot.locator('.point-target[tabindex="0"]')).toHaveAttribute('data-sample', 'Sample B');
   await expect(plot).toHaveAttribute('data-hovered-key', '');
-  await region.getByRole('button', { name: 'Show Sample A', exact: true }).focus();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).focus();
   await page.keyboard.press('Alt+Enter');
   await geometry(plot, 'Sample A', 4, 4);
   await absent(plot, 'Sample B');
 });
 
-test('Geochemistry legend hides scatter points and REE paths in every panel', async ({ page }) => {
+test('Top sample visibility hides scatter points and REE paths in every panel', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openReview(page);
   await page.getByRole('radio', { name: 'Geochemistry', exact: true }).click();
@@ -133,16 +138,16 @@ test('Geochemistry legend hides scatter points and REE paths in every panel', as
     await expect.poll(async () => (await drawn(chart, 'Sample B')).points + (await drawn(chart, 'Sample B')).paths).toBe(4);
     before.push(await drawn(chart, 'Sample B'));
   }
-  await panels.first().getByRole('button', { name: 'Hide Sample A', exact: true }).click();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   for (const [i, chart] of (await charts.all()).entries()) {
     await absent(chart, 'Sample A');
     await expect.poll(() => drawn(chart, 'Sample B')).toEqual(before[i]);
   }
   await expect(page.getByRole('button', { name: 'Sample Sample A', exact: true })).toHaveAttribute('aria-pressed', 'false');
-  await panels.first().getByRole('button', { name: 'Show Sample A', exact: true }).click();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   await geometry(spider, 'Sample A', 0, 0, 4);
   await geometry(scatter, 'Sample A', 4);
-  // The chip updates every panel's legend and canvas too.
+  // The top sample control updates every panel's canvas too.
   await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   for (const chart of await charts.all()) await absent(chart, 'Sample A');
 });
@@ -168,7 +173,7 @@ test('Depth column chip removes its trace and uncertainty band together', async 
   await expect.poll(async () => (await drawn(plot, '206Pb/238U_age')).paths).toBe(1);
 });
 
-test('Legend visibility also removes a sample from SEM overlays and inset groups', async ({ page }) => {
+test('Top sample visibility also removes a sample from SEM overlays and inset groups', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openReview(page);
   await page.getByRole('checkbox', { name: 'SEM images', exact: true }).check();
@@ -180,11 +185,11 @@ test('Legend visibility also removes a sample from SEM overlays and inset groups
     { name: 'Sample B', color: expect.stringMatching(/^#[0-9a-f]{6}$/i), spots: ['atlas-5', 'atlas-6', 'atlas-7', 'atlas-8'] },
   ];
   await expect.poll(async () => (await last())?.groups).toEqual({ 'project-demo': groups });
-  await plots(page).getByRole('button', { name: 'Hide Sample A', exact: true }).click();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   await expect.poll(async () => (await last())?.groups).toEqual({ 'project-demo': [groups[1]] });
   await expect.poll(async () => (await last())?.projects).toEqual({ 'project-demo': groups[1].spots });
   await absent(plots(page).getByTestId('review-plot'), 'Sample A');
-  await plots(page).getByRole('button', { name: 'Show Sample A', exact: true }).click();
+  await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
   await expect.poll(async () => (await last())?.groups).toEqual({ 'project-demo': groups });
   await expect.poll(async () => (await last())?.projects).toEqual({ 'project-demo': groups.flatMap(g => g.spots) });
 });

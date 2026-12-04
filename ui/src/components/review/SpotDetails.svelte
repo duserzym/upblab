@@ -100,13 +100,13 @@
     .openers .edit-short {display:inline;}
   }
   .value {font-size:var(--font-heading);font-weight:550;white-space:nowrap;color:var(--accent);}
-  dd {min-width:0;} dt {min-width:0;overflow-wrap:normal;word-break:keep-all;} .num {white-space:nowrap;overflow-wrap:normal;}
+  dd {min-width:0;} dt {min-width:0;overflow-wrap:anywhere;} .num {white-space:nowrap;overflow-wrap:normal;}
   .run {overflow-wrap:anywhere;}
-  .run-heading {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0;}
+  .run-heading {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:2px 8px;min-width:0;}
   .run-heading .run {flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .basis {flex:1 1 140px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   ul {margin:0;padding-left:16px;} .warning {color:var(--warning);}
-  .grid-kv {grid-template-columns:minmax(min-content,1fr) max-content;gap:1px 8px;margin:0;}
+  .grid-kv {grid-template-columns:minmax(0,1fr) max-content;gap:1px 8px;margin:0;}
   .grid-kv dd {box-shadow:inset 0 -1px var(--hairline);}
   /* The dock body is the query container for the grid itself. */
   @container (min-width: 420px) {

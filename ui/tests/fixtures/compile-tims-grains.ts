@@ -22,7 +22,7 @@ export const focusedLaser = Array.from({length:42},(_,i)=>{
 export const focusedFractions=reviewBatch.fractions.slice(0,4).map((f,i)=>({...f,
  name:`Invented fraction ${i+1}`,sample:{id:focusedSample,name:focusedName},
  sources:[{...reviewBatch.fractions[0].sources[0],id:`focused-source-${i}`,grain_id:focusedGrains[i%3],grain_label:`G${i%3+1}`,
-   mount_id:focusedMount,mount_label:null,spot_id:`focused-spot-${[0,2,5,0][i]}`,loose_grain_id:null,retired_at:null}],
+   mount_id:focusedMount,mount_label:null,spot_id:`focused-spot-${[0,2,5,0][i]}`,atlas_spot_id:null,loose_grain_id:null,retired_at:null}],
 }));
 export const focusedDates=dates.slice(0,3).map((d,i)=>({...d,fraction_id:focusedFractions[i].id,is_current:i!==2,ever_approved:i!==2}));
 export const focusedRuns=acquisitions.slice(0,4).map((run,i)=>({...run,fraction_id:focusedFractions[i].id}));

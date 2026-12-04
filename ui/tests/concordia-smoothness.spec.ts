@@ -108,7 +108,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }])
       const retainedTarget = await plot.locator('.point-target[data-sample="Invented sample 2"]').first().elementHandle();
       const retainedKey = await retainedTarget!.getAttribute('data-point-key');
       const retainedRow = await page.locator(`[data-spot-key="${retainedKey}"]`).elementHandle();
-      const chip = page.locator('[aria-label="Sample legend"] button').first();
+      const chip = page.locator('.selection-bar .sample-chip').first();
       await chip.click();
       await expect(plot).toHaveAttribute('data-point-count', String(n * 4 / 5));
       expect(await retainedTarget!.evaluate(element => element.isConnected)).toBe(true);

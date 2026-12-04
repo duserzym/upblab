@@ -11,8 +11,8 @@ export const gap = 8;
 
 export function defaultLayout(images: boolean, _dataWidth = 42): Layout {
   const rail: Layout = {axis:'y',ratio:.58,first:'spots',second:'details'};
-  return {axis:'x',ratio:.16,first:rail,second:images
-    ? {axis:'x',ratio:.82,first:'plots',second:'images'} : 'plots'};
+  return {axis:'x',ratio:.15,first:rail,second:images
+    ? {axis:'x',ratio:.85,first:'plots',second:'images'} : 'plots'};
 }
 
 export const presets = ['Balanced', 'Plots focus', 'Image focus'] as const;

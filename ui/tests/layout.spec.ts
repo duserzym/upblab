@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { defaultLayout, presetLayout, presets, type Layout } from '../src/lib/review-layout';
-import { calls, inside, intersection, openReview, chooseReviewLayout, expectReviewLayout, reviewLayoutChoices } from './review-helpers';
+import { calls, inside, intersection, openReview, chooseReviewLayout, expectReviewLayout, reviewLayoutChoices, plotControls, reviewWorkspace } from './review-helpers';
 import { problems } from './problems';
 
 const tile = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -60,7 +60,7 @@ for (const [width, height] of [[1512, 982], [1280, 800]]) {
       }
       await restore.click();
       await expect(page.locator('[data-review-panel]:visible')).toHaveCount(4);
-      expect(await tile(page, name).boundingBox()).toEqual(original);
+      await expect.poll(()=>tile(page,name).boundingBox()).toEqual(original);
       // Double-click the title’s start, before the images mount button.
       await tile(page, name).locator(':scope > header .tile-title').dblclick({ position: { x: 5, y: 8 } });
       await expect(restore).toBeVisible();
@@ -95,7 +95,7 @@ test('divider double-click restores the mode default ratio after a keyboard resi
   const divider = page.getByRole('separator', { name: 'Resize panels' }).first();
   await divider.focus();
   await page.keyboard.press('Shift+ArrowRight');
-  await expect.poll(async () => (await saved(page))?.ratio).not.toBe(0.17);
+  await expect.poll(async () => (await saved(page))?.ratio).not.toBe(0.15);
   await divider.dblclick();
   await expect.poll(() => saved(page)).toEqual(defaultLayout(true));
 });
@@ -103,15 +103,15 @@ test('divider double-click restores the mode default ratio after a keyboard resi
 const crowded: Layout = { axis: 'x', ratio: 0.25, first: 'details', second: {
   axis: 'x', ratio: 0.3, first: 'spots', second: { axis: 'x', ratio: 0.5, first: 'plots', second: 'images' },
 } };
-test('1024x640 split collapses metadata to a rail and expands it into a temporary maximise', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 640 });
-  await openReview(page, { store: { reviewSplit: true, reviewDockSplit: JSON.stringify(crowded) } });
+test('900x640 split collapses metadata to a rail and expands it into a temporary maximise', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 640 });
+  await openReview(page, { store: { reviewSplit:true,...reviewWorkspace(crowded) } });
   await expect(tile(page, 'Spot metadata')).toHaveAttribute('data-collapsed', 'true');
   await expect.poll(() => problems(page, 'Narrow split rail')).toEqual([]);
   await page.getByRole('button', { name: 'Expand Spot metadata', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Restore Spot metadata', exact: true })).toBeVisible();
+  await expect(page.getByRole('button',{name:'Restore Spot metadata',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Expand Spot metadata', exact: true })).toBeVisible();
+  await expect(page.getByRole('button',{name:'Expand Spot metadata',exact:true})).toBeVisible();
   await page.setViewportSize({ width: 1512, height: 982 });
   await expect(tile(page, 'Spot metadata')).toHaveAttribute('data-collapsed', 'false');
 });
@@ -145,9 +145,9 @@ test('plot controls use the More drawer at tile widths and size changes preserve
   }
   await expect(plots.getByRole('radio', { name: 'Box select', exact: true })).toBeVisible();
   await expect(plots.getByRole('combobox', { name: 'Concordia zoom axes', exact: true })).toBeVisible();
-  await inside(plots.locator('#plot-more-controls'), plots);
+  await inside(await plotControls(plots), plots);
   await page.keyboard.press('Escape');
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(plots.locator('.plot-overflow')).toBeHidden();
   await plots.getByRole('button', { name: 'Zoom in', exact: true }).click();
   const chart = plots.getByTestId('review-plot');
   const viewport = await chart.getAttribute('data-viewport');
@@ -198,7 +198,7 @@ test('a short vertical stack hides SEM when railed and hides it again after Expa
   const stack: Layout = { axis: 'y', ratio: 0.25, first: 'details', second: {
     axis: 'y', ratio: 0.3, first: 'spots', second: { axis: 'y', ratio: 0.5, first: 'plots', second: 'images' },
   } };
-  await openReview(page, { store: { reviewSplit: true, reviewDockSplit: JSON.stringify(stack) } });
+  await openReview(page, { store: { reviewSplit:true,...reviewWorkspace(stack) } });
   await expect(tile(page, 'SEM images')).toHaveAttribute('data-collapsed', 'true');
   const surface = page.locator('[data-module="images"]');
   await expect(surface).toBeHidden();
@@ -221,16 +221,15 @@ test('reading an old split preset migrates once to scoped settings', async ({ pa
     first: { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' },
     second: { axis: 'x', ratio: 0.57, first: 'plots', second: 'images' } };
   await openReview(page, { store: { reviewSplit: true, reviewDataWidth: 57, reviewDockSplit: JSON.stringify(old) } });
-  const images = (await tile(page, 'SEM images').boundingBox())!, metadata = (await tile(page, 'Spot metadata').boundingBox())!;
-  expect(metadata.y).toBeGreaterThanOrEqual(images.y + images.height);
-  expect(metadata.x).toBe(images.x);
-  expect(metadata.width).toBe(images.width);
+  const plots=(await tile(page,'Age & plots').boundingBox())!,images=(await tile(page,'SEM images').boundingBox())!,metadata=(await tile(page,'Spot metadata').boundingBox())!;
+  expect(metadata.x+metadata.width).toBeLessThanOrEqual(plots.x);
+  expect(images.x).toBeGreaterThanOrEqual(plots.x+plots.width);
   await expect.poll(()=>saved(page)).toEqual(defaultLayout(true,57));
   expect((await calls(page)).filter(([name, args]) => name === 'plugin:store|set' && args?.key === 'reviewDockSplit')).toEqual([]);
   // A real edit persists the new tree, ending migration for future reads.
   await page.getByRole('separator', { name: 'Resize panels' }).first().press('ArrowRight');
   await expect.poll(() => saved(page)).not.toEqual(old);
   const next = await saved(page);
-  expect(next.first).toBe('spots');
-  expect(next.second.second).toEqual({ axis: 'y', ratio: 0.45, first: 'images', second: 'details' });
+  expect(next.first).toEqual({axis:'y',ratio:.58,first:'spots',second:'details'});
+  expect(next.second.second).toBe('images');
 });
