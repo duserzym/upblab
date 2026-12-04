@@ -92,7 +92,8 @@
     });
   });
   $effect(()=>{if(active && (shell.timsReviewRun||shell.timsReviewSamples))method='tims';});
-  const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth));
+  let dockWidth = $state(1280);
+  const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth, dockWidth));
   const selectedSpot = $derived(review.selected);
   // Edit opens the selected spot when it is on a published atlas; otherwise the whole mount.
   const imageTarget = $derived.by(() => {
@@ -373,7 +374,7 @@
   <button class="btn" onclick={()=>{dock?.applyPreset('Balanced');layoutsOpen=false;}}>Reset layout</button>
   <SegmentedControl label="Layout" size="small" wrap
     options={presets.filter(name => split || name !== 'Image focus').map(name => ({value:name,label:name,title:name === 'Balanced' ? 'Reset layout to the default panel positions and sizes' : name}))}
-    value={presets.find(name => equalLayout(dockLayout, presetLayout(name, split))) ?? ''}
+    value={presets.find(name => equalLayout(dockLayout, presetLayout(name, split, dockWidth))) ?? ''}
     onchange={name => { dock?.applyPreset(name as typeof presets[number]); layoutsOpen = false; }} />
 {/snippet}
 <section id="review-data-pane" class="view review" class:hidden={!active} aria-label="Review results" data-testid="review-view">
@@ -439,7 +440,7 @@
     {#if review.error}<p class="error small notice" role="status">{review.error}</p>{/if}
   {/if}
   <GrainAtlasLocalNotice {active} view="review" />
-  <ReviewDock bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
+  <ReviewDock bind:width={dockWidth} bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
     {#snippet imagesTitle()}
       <span class="image-heading" title={imageHeading.full}><span class="image-label">SEM images</span>{#if imageHeading.label}{' '}<span class="mount-prefix">Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}<span class="image-samples">Samples: {imageHeading.samples}</span>{/if}{/if}</span>
     {/snippet}

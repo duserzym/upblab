@@ -277,8 +277,8 @@
   .drop-before {box-shadow:inset 0 2px var(--accent);}
   .drop-after {box-shadow:inset 0 -2px var(--accent);}
   .dimmed .name,.dimmed .spot {opacity:0.60;}
-  .spot {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:1px 4px;flex:1;
-    overflow:hidden;padding:3px 4px 3px 3px;border:1px solid transparent;text-align:left;}
+  .spot {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:1px 2px;flex:1;
+    overflow:hidden;padding:3px 1px;border:1px solid transparent;text-align:left;}
   .spot span {flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .spot small {flex:none;font-size:var(--font-label);font-variant-numeric:tabular-nums;white-space:nowrap;}
   .spot:global(.selected) {background:var(--accent-soft);border-color:var(--accent);}

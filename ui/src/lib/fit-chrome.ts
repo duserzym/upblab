@@ -4,7 +4,8 @@
  * layout: live tabs must never disappear from accessibility during measurement.
  */
 export function fitChrome(node: HTMLElement) {
-  let frame = 0, stopped = false, observedWidth = -1;
+  let frame = 0, stopped = false, observedWidth = -1, stage = -1;
+  const expansionMargin = 16;
   const fit = () => {
     frame = 0;
     if (!node.clientWidth || !node.parentElement) return;
@@ -27,6 +28,11 @@ export function fitChrome(node: HTMLElement) {
     try {
       for (; level < 5; level++) {
         probe.dataset.fit = String(level);
+        // First fit and expansion need breathing room. Retain the published
+        // stage while it still fits at the real width; after a collapse a few
+        // pixels of font/scrollbar noise cannot bring the inline scope back.
+        const reserve = stage < 0 || level < stage ? expansionMargin : 0;
+        probe.style.width = `${Math.max(1, bounds.width - reserve)}px`;
         // scrollWidth rounds to integer pixels. Check the persistent right-hand
         // controls too, so a fractional overflow never clips Settings.
         const right = probe.querySelector<HTMLElement>('.bar-right');
@@ -36,6 +42,7 @@ export function fitChrome(node: HTMLElement) {
       probe.remove();
     }
     if (node.dataset.fit !== String(level)) node.dataset.fit = String(level);
+    stage = level;
     if (level >= 3) {
       if (scope?.getAttribute('popover') !== 'auto') scope?.setAttribute('popover', 'auto');
     } else if (scope?.hasAttribute('popover')) scope.removeAttribute('popover');

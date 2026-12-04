@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { defaultLayout, defaultRatio, dock, equalLayout, gap, geometry, minimum, presetLayout, presets, railSize, readLayout, readHidden, visibleTree, resizeVisible, resize, type Layout, type Pane } from './review-layout';
 
 it.each([[1280,650],[1512,800],[2560,1250]])('keeps 5b plots dominant and full height at %s × %s', (width,height) => {
-  const {tiles,collapsed}=geometry(defaultLayout(true),width,height);
+  const {tiles,collapsed}=geometry(defaultLayout(true,42,width),width,height);
   expect(collapsed).toEqual([]);
   expect(tiles.plots!.width/width).toBeGreaterThan(.63);
   expect(tiles.plots!.height).toBe(height);
@@ -40,7 +40,7 @@ it('clamps every divider while retaining all physical panel minimums',()=>{
     const {tiles,collapsed}=geometry(next,1280,800);
     expect(collapsed).toEqual([]);
     for(const pane of Object.keys(tiles) as Pane[]){expect(tiles[pane]!.width).toBeGreaterThanOrEqual(minimum[pane].x);expect(tiles[pane]!.height).toBeGreaterThanOrEqual(minimum[pane].y);}
-    if(path.length)expect(typeof next!=='string'&&next.ratio).toBe(.15);
+    if(path.length)expect(typeof next!=='string'&&next.ratio).toBe(180/1272);
   }
 });
 it('explicit rails yield space and automatically sized rails restore without changing the tree',()=>{
@@ -61,8 +61,8 @@ it('keeps a usable plot in short vertical arrangements',()=>{
   for(const pane of result.collapsed)expect(result.tiles[pane]!.height).toBe(railSize);
 });
 it('resets splitters to this mode default and custom topologies to one half',()=>{
-  expect(defaultRatio(defaultLayout(true),[],true)).toBe(.15);
-  expect(defaultRatio(defaultLayout(true),['second'],true)).toBe(.85);
+  expect(defaultRatio(defaultLayout(true),[],true)).toBe(180/1272);
+  expect(defaultRatio(defaultLayout(true),['second'],true)).toBe(1-180/1084);
   expect(defaultRatio(defaultLayout(false),['first'],false)).toBe(.58);
   expect(defaultRatio(dock(defaultLayout(true),'images','plots','top'),[],true)).toBe(.5);
   const original=defaultLayout(true);
@@ -87,8 +87,19 @@ it('resizes the visible split while retaining every hidden split and panel', () 
   expect(typeof resized !== 'string' && resized.ratio).toBe(.23);
   expect(typeof resized !== 'string' && resized.first).toEqual(typeof tree !== 'string' && tree.first);
   const right = resizeVisible(tree, ['spots','details'], [], .68);
-  expect(typeof right !== 'string' && right.ratio).toBe(.15);
+  expect(typeof right !== 'string' && right.ratio).toBe(180/1272);
   expect(typeof right !== 'string' && right.second).toMatchObject({ratio:.68});
   const moved = dock(right, 'images', 'plots', 'bottom');
   expect(visibleTree(moved, ['plots','images'])).toEqual(typeof tree !== 'string' && tree.first);
+});
+
+it.each([1280,1512,2560])('caps default rails and reserves plot width at %s px', width => {
+  const {tiles}=geometry(defaultLayout(true,42,width),width,650);
+  expect(tiles.plots!.width/width).toBeGreaterThan(.70);
+  for(const pane of ['spots','details','images'] as const){
+    expect(tiles[pane]!.width).toBeGreaterThanOrEqual(180);
+    expect(tiles[pane]!.width).toBeLessThanOrEqual(241); // Split rounding is at most 1 px.
+  }
+  const custom=resize(defaultLayout(true),[],.25);
+  expect(readLayout(JSON.stringify({version:3,tree:custom}),true,42,width)).toEqual(custom);
 });

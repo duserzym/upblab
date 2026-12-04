@@ -9,17 +9,23 @@ export type Rect = { x: number; y: number; width: number; height: number };
 type Divider = { path: Path; rect: Rect; area: Rect; axis: Axis; position: number; minRatio: number; maxRatio: number };
 export const gap = 8;
 
-export function defaultLayout(images: boolean, _dataWidth = 42): Layout {
+export function defaultLayout(images: boolean, _dataWidth = 42, width = 1280): Layout {
+  // Defaults follow the workspace, but metadata never grows into a wide
+  // monitor's plot area. Explicitly saved/custom split ratios stay untouched.
+  const available = Math.max(1, (width || 1280) - gap);
+  const left = Math.min(240, Math.max(180, available * .14));
+  const rightAvailable = Math.max(1, available - left - gap);
+  const right = Math.min(240, Math.max(180, rightAvailable * .14));
   const rail: Layout = {axis:'y',ratio:.58,first:'spots',second:'details'};
-  return {axis:'x',ratio:.15,first:rail,second:images
-    ? {axis:'x',ratio:.85,first:'plots',second:'images'} : 'plots'};
+  return {axis:'x',ratio:Math.min(.98,left/available),first:rail,second:images
+    ? {axis:'x',ratio:Math.max(.02,1-right/rightAvailable),first:'plots',second:'images'} : 'plots'};
 }
 
 export const presets = ['Balanced', 'Plots focus', 'Image focus'] as const;
 export type Preset = typeof presets[number];
 
-export function presetLayout(name: Preset, images: boolean): Layout {
-  if (name === 'Balanced' || name === 'Image focus' && !images) return defaultLayout(images);
+export function presetLayout(name: Preset, images: boolean, width = 1280): Layout {
+  if (name === 'Balanced' || name === 'Image focus' && !images) return defaultLayout(images, 42, width);
   if (images) return {axis:'x',ratio:.16,first:{axis:'y',ratio:.58,first:'spots',second:'details'},second:{axis:'x',ratio:name==='Image focus'?.42:.88,first:'plots',second:'images'}};
   return { axis: 'x', ratio: 0.18,
     first: { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' }, second: 'plots' };
@@ -31,8 +37,8 @@ export function equalLayout(a: Layout, b: Layout): boolean {
 }
 
 // Ratios reset only when the entire topology still corresponds to the default.
-export function defaultRatio(layout: Layout, path: Path, images: boolean, dataWidth = 42): number {
-  const baseline = defaultLayout(images, dataWidth);
+export function defaultRatio(layout: Layout, path: Path, images: boolean, dataWidth = 42, width = 1280): number {
+  const baseline = defaultLayout(images, dataWidth, width);
   function shape(node: Layout): string {
     return typeof node === 'string' ? node : `${node.axis}(${shape(node.first)},${shape(node.second)})`;
   }
@@ -45,7 +51,7 @@ export function defaultRatio(layout: Layout, path: Path, images: boolean, dataWi
   return typeof node === 'string' ? 0.5 : node.ratio;
 }
 
-export function readLayout(raw: string, images: boolean, dataWidth: number): Layout {
+export function readLayout(raw: string, images: boolean, dataWidth: number, width = 1280): Layout {
   const seen = new Set<Pane>();
   function valid(value: unknown): value is Layout {
     if (typeof value === 'string') {
@@ -67,11 +73,11 @@ export function readLayout(raw: string, images: boolean, dataWidth: number): Lay
       // useful custom layouts and every TIMS workspace untouched.
       const version = parsed && typeof parsed === 'object' && 'version' in parsed ? (parsed as {version:number}).version : 1;
       const plot = geometry(value,1512,800).tiles.plots;
-      if (version < 2 && plot && plot.width * plot.height < 1512 * 800 * .55) return defaultLayout(images);
+      if (version < 2 && plot && plot.width * plot.height < 1512 * 800 * .55) return defaultLayout(images, dataWidth, width);
       return value;
     }
   } catch { /* Use the default if settings were edited or corrupted. */ }
-  return defaultLayout(images, dataWidth);
+  return defaultLayout(images, dataWidth, width);
 }
 
 /** Hide leaves without changing the saved tree or its ratios. */
@@ -136,8 +142,8 @@ export function resize<P extends string>(layout: Layout<P>, path: Path, ratio: n
 }
 
 export const minimum = {
-  spots: { x: 190, y: 108 }, plots: { x: 320, y: 390 },
-  details: { x: 190, y: 92 }, images: { x: 200, y: 240 },
+  spots: { x: 180, y: 108 }, plots: { x: 320, y: 390 },
+  details: { x: 180, y: 92 }, images: { x: 180, y: 240 },
 };
 export const railSize = 28;
 

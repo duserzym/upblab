@@ -6,8 +6,8 @@
   import { settings } from '../../lib/settings.svelte';
   import { defaultRatio, equalLayout, dock, edgeAt, gap, geometry, minimum, panes, presetLayout, readLayout, readHidden, visibleTree, resizeVisible, resize, type Preset, type Edge, type Layout, type Pane, type Rect } from '../../lib/review-layout';
 
-  let { active, ready, split, spots, plots, details, images, headerActions, detailsRail, imagesTitle, maximised=$bindable(null) }: {
-    maximised?: Pane|null;
+  let { active, ready, split, spots, plots, details, images, headerActions, detailsRail, imagesTitle, maximised=$bindable(null), width=$bindable(0) }: {
+    maximised?: Pane|null; width?: number;
     active: boolean; ready: boolean; split: boolean;
     spots: Snippet; plots: Snippet; details: Snippet; images: Snippet<[boolean, string]>;
     imagesTitle?: Snippet;
@@ -18,7 +18,7 @@
   const edges: Edge[] = ['left', 'right', 'top', 'bottom'];
   let imagesMenu = $state(false);
   let surface = $state<HTMLDivElement>();
-  let width = $state(0), height = $state(0);
+  let height = $state(0);
   let draft = $state.raw<Layout>();
   let collapsed = $state<Pane[]>([]);
   let hidden = $state<Pane[]>([]);
@@ -30,19 +30,19 @@
   // Legacy machine-wide layouts are claimed once by the first active account.
   // Once a scoped LA layout exists, another account starts from its own defaults.
   const legacy = $derived(Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo);
-  const layout = $derived(draft ?? readLayout(stored ?? legacy, split, settings.reviewDataWidth));
+  const layout = $derived(draft ?? readLayout(stored ?? legacy, split, settings.reviewDataWidth, width));
   $effect(()=>{
     if(!active||!ready||Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')))return;
     const migrated:Record<string,string>={};
     for(const [view,raw,images] of [['review-la-split',settings.reviewDockSplit,true],['review-la-solo',settings.reviewDockSolo,false]] as const){
-      if(raw)migrated[viewerScope(view)]=JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:readLayout(raw,images,settings.reviewDataWidth)});
+      if(raw)migrated[viewerScope(view)]=JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:readLayout(raw,images,settings.reviewDataWidth, width)});
     }
     if(Object.keys(migrated).length)void settings.update({viewerWorkspaces:{...settings.viewerWorkspaces,...migrated}},{keysOnly:true}).catch(()=>{});
   });
   $effect(()=>{
     const raw=stored;if(!active||!ready||!raw)return;
     try {const value=JSON.parse(raw);if((value.version??1)>=2)return;
-      const tree=readLayout(raw,split,settings.reviewDataWidth);
+      const tree=readLayout(raw,split,settings.reviewDataWidth, width);
       if(!equalLayout(tree,value.tree??value))void viewerSave(split?'review-la-split':'review-la-solo',JSON.stringify({version:3,tree,collapsed:value.collapsed??[]}));
     }catch{/* Invalid layouts already use the safe default. */}
   });
@@ -94,7 +94,7 @@
     collapsed = [];
     hidden = [];
     metadataRail = false;
-    const json = JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:presetLayout(name, split)});
+    const json = JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:presetLayout(name, split, width)});
     void viewerSave(split ? 'review-la-split' : 'review-la-solo', json);
   }
 
@@ -280,7 +280,7 @@
         aria-valuenow={Math.round(100 * divider.position / length(divider))} title="Drag or use arrow keys to resize; double-click to reset"
         onpointerdown={e => grabDivider(e, divider)} onpointermove={e => slideDivider(e, divider)}
         onpointerup={releaseDivider} onpointercancel={releaseDivider} onlostpointercapture={releaseDivider}
-        ondblclick={() => save(resized(divider.path, defaultRatio(visibleLayout, divider.path, split, settings.reviewDataWidth)))}
+        ondblclick={() => save(resized(divider.path, defaultRatio(visibleLayout, divider.path, split, settings.reviewDataWidth, width)))}
         onkeydown={e => dividerKey(e, divider)}></div>
     {/each}
   {/if}
