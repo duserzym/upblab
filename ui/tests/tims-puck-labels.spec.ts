@@ -18,6 +18,11 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
       await expect(board.getByTestId('tims-capsule')).toHaveCount(15);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await expect(board.locator('.capsule-label strong')).toHaveText(labels);
+      await expect.poll(()=>board.evaluate(node=>{
+        const outer=node.getBoundingClientRect(),pucks=[...node.querySelectorAll('.puck')].map(p=>p.getBoundingClientRect());
+        return pucks.length===3&&pucks[0].top<pucks[1].top&&Math.abs(pucks[1].top-pucks[2].top)<=1
+          &&pucks[1].left<pucks[2].left&&pucks.every(p=>p.left>=outer.left-1&&p.right<=outer.right+1&&p.top>=outer.top-1&&p.bottom<=outer.bottom+1);
+      })).toBe(true);
       for (const name of labels) {
         const label = board.locator('.capsule-label strong').filter({hasText: new RegExp(`^${name}$`)});
         await label.scrollIntoViewIfNeeded();

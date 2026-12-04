@@ -13,8 +13,10 @@ const clearance = 2;
 
 /** Display geometry only. All boxes use the puck footprint's top-left as origin. */
 export function puckLayout(perPuck: number, wellSize: number, miniature = false, nameLines = 1): PuckLayout {
-  // Two name lines keep six-character names readable without shrinking type.
-  const labelWidth = puckLabel.width, labelHeight = (miniature ? 0 : 34) + nameLines * 17;
+  // Full-size boards reserve two name lines; compact 26 px slots reserve
+  // three for six-character names, retaining the shared 13 px label type.
+  const labelWidth = miniature ? 26 : puckLabel.width;
+  const labelHeight = (miniature ? 0 : 34) + nameLines * 17;
   const centreLabelWidth = labelWidth - 2, captionHeight = 18;
   const s = wellSize;
   const ring = perPuck <= 6;
@@ -38,12 +40,12 @@ export function puckLayout(perPuck: number, wellSize: number, miniature = false,
     let ly = y < -0.01 ? well.y - clearance - labelHeight : y + s / 2 + clearance;
     if (perPuck === 5 && (index === 1 || index === 3)) {
       // Upper side labels clear the top label horizontally and all wells vertically.
-      const innerEdge = Math.max(labelWidth / 2, s / 2) + clearance;
+      const innerEdge = Math.max(labelWidth / 2, s / 2) + (miniature ? 0 : clearance);
       lx = index === 1 ? Math.min(lx, -labelWidth - innerEdge) : Math.max(lx, innerEdge);
     }
     if (perPuck === 6 && (index === 1 || index === 4)) {
       // Side-by-side centre labels fit even the 160 px scrolling board track.
-      // At 42 px they still clear the measured 40.5 px readiness text.
+      // Full boards retain 42 px slots for readiness; miniatures hide readiness.
       lx = index === 1 ? -centreLabelWidth - clearance / 2 : clearance / 2;
       ly = -labelHeight / 2;
       return { well, label: { x: lx, y: ly, width: centreLabelWidth, height: labelHeight } };
@@ -95,10 +97,11 @@ export function puckBoardLayout({ pucks, perPuck, width, height, columns = 2, na
 /** Review thumbnail: the same discs, bores, wells and external labels, with
  * preparation marks omitted. Size follows the rail, rather than the window. */
 export function miniaturePuckBoard({pucks,perPuck,width,height,nameLines=1}:{pucks:number;perPuck:number;width:number;height:number;nameLines?:number}) {
-  const gap = 8;
+  const gap = 4;
   const minimum = puckLayout(perPuck, 14, true, nameLines);
   // The rail, rather than the window, decides whether the triangle fits.
-  // Narrow rails keep complete names and scroll vertically, one puck per row.
+  // Compact external name slots preserve the triangle in the default rail.
+  // Only genuinely narrower rails fall back to a scrolling single column.
   const cols = pucks > 1 && 2 * minimum.width + gap <= width ? 2 : 1;
   const rows = Math.ceil(pucks / cols);
   const fits = (p: PuckLayout) => cols * p.width + (cols - 1) * gap <= width

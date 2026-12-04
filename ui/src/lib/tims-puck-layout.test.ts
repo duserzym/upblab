@@ -135,7 +135,7 @@ it.each([150,162,176,192,220,300,366])('keeps complete Review labels in a %i px 
   expect(board.width).toBe(width);
   expect(board.offsets[0].y).toBeLessThan(board.offsets[1].y);
   expect(board.offsets[0].x+board.puck.width/2).toBeCloseTo(width/2);
-  if (width < 280) {
+  if (width < 160) {
     expect(board.offsets[1].x).toBe(board.offsets[2].x);
     expect(board.offsets[2].y).toBeGreaterThan(board.offsets[1].y);
     expect(board.height).toBeGreaterThan(225);
@@ -146,7 +146,7 @@ it.each([150,162,176,192,220,300,366])('keeps complete Review labels in a %i px 
   const boxes=board.offsets.map(o=>({...o,width:board.puck.width,height:board.puck.height}));
   boxes.forEach((box,i)=>{inside(box,width,board.height);boxes.slice(i+1).forEach(other=>expect(intersects(box,other)).toBe(false));});
   const p=board.puck;
-  for(const slot of p.slots){inside(slot.well,p.width,p.height);inside(slot.label,p.width,p.height);expect(slot.well.x).toBeGreaterThanOrEqual(p.disc.x);expect(slot.well.x+slot.well.width).toBeLessThanOrEqual(p.disc.x+p.disc.width);expect(slot.label.width).toBe(44);for(const other of p.slots)expect(intersects(slot.label,other.well)).toBe(false);}
+  for(const slot of p.slots){inside(slot.well,p.width,p.height);inside(slot.label,p.width,p.height);expect(slot.well.x).toBeGreaterThanOrEqual(p.disc.x);expect(slot.well.x+slot.well.width).toBeLessThanOrEqual(p.disc.x+p.disc.width);expect(slot.label.width).toBe(26);for(const other of p.slots)expect(intersects(slot.label,other.well)).toBe(false);}
   p.slots.forEach((slot,i)=>p.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
 });
 
@@ -159,5 +159,24 @@ it.each([true,false])('reserves two full name lines without collisions (miniatur
       for (const other of p.slots) expect(intersects(slot.label,other.well)).toBe(false);
     }
     p.slots.forEach((slot,i)=>p.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
+  }
+});
+
+// Default Review rails leave 162–176 px after padding and scrollbar. Both
+// ordinary and six-character names must keep the agreed one-above-two triangle.
+it.each([162,176])('contains the Review triangle and complete name slots at %i px', width => {
+  for(const nameLines of [1,3]) {
+    const height=nameLines===1?225:360;
+    const board=miniaturePuckBoard({pucks:3,perPuck:5,width,height,nameLines});
+    expect(board.fits).toBe(true);
+    expect(board.height).toBe(height);
+    expect(board.offsets[1].y).toBe(board.offsets[2].y);
+    expect(board.offsets[1].x).toBeLessThan(board.offsets[2].x);
+    for(const offset of board.offsets)inside({...offset,width:board.puck.width,height:board.puck.height},width,height);
+    for(const slot of board.puck.slots) {
+      expect(slot.label.height).toBe(nameLines*17);
+      for(const other of board.puck.slots)expect(intersects(slot.label,other.well)).toBe(false);
+    }
+    board.puck.slots.forEach((slot,i)=>board.puck.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
   }
 });
