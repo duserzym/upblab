@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { normalise } from '../../lib/review-data';
-import { reconcileTargets, type PointTarget } from './plot-targets';
+import { currentTargets, reconcileTargets, type PointTarget } from './plot-targets';
 
 const targets = (n: number) => Array.from({ length: n }, (_, i) => ({ spot: normalise({ acquisition_id: String(i), label: `Invented ${i}` }), x: i, y: i * 2 }));
 it('moves 2000 targets in one pass while retaining their list, records and focus identity', () => {
@@ -20,4 +20,15 @@ it('only changes membership/order/metadata when needed, and only places changed 
   expect(result[2]).not.toBe(previous[2]); expect(result[2].spot.label).toBe('Updated');
   expect(place).toHaveBeenCalledTimes(1); expect(place).toHaveBeenCalledWith(result[1]);
   expect(reconcileTargets(result, [], place)).toEqual([]);
+});
+
+it('removes hidden and cleared-workspace grain targets before the canvas redraws', () => {
+  const retained = targets(3).map((target, i) => ({ ...target, spot: { ...target.spot, grainId: `invented-grain-${i}` } }));
+  const keys = new Set(retained.map(target => target.spot.key));
+  expect(currentTargets(retained, keys, true)).toBe(retained);
+  expect(currentTargets(retained, keys, false)).toEqual([]);
+  expect(currentTargets(retained, new Set(), true)).toEqual([]);
+  expect(currentTargets(retained, new Set([retained[1].spot.key]), true)).toEqual([retained[1]]);
+  // A suspended canvas can retain its cache and reuse focus identity on return.
+  expect(currentTargets(retained, keys, true)[1]).toBe(retained[1]);
 });

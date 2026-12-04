@@ -64,7 +64,7 @@ for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640
       await iconSize(page.locator('.compile-header [data-method-icon="compile"]'), 24);
       const expand = page.getByRole('button', { name: 'Expand Datasets & filters', exact: true });
       if (await expand.isVisible()) await expand.click();
-      await page.getByRole('button', { name: 'Add another sample', exact: true }).click();
+      await page.getByRole('button', { name: /^Add (another )?sample$/, exact: true }).click();
       for (const kind of ['la', 'tims']) {
         await iconSize(page.locator(`.dataset-method [data-method-icon="${kind}"]`).first(), 16);
       }

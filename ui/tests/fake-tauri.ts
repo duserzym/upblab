@@ -54,8 +54,8 @@ export function installFakeTauri(opts: FakeOptions) {
     return token; // Embedded modules can read a copy; standalone launches remain local.
   };
   const store: Record<string,unknown> = { ...opts.store };
-  if(opts.persistStore){try{Object.assign(store,JSON.parse(sessionStorage.getItem('upblab.test.settings')??'{}'));}catch{/* corrupt mocked store */}}
-  const persistStore=()=>{if(opts.persistStore)sessionStorage.setItem('upblab.test.settings',JSON.stringify(store));};
+  if(opts.persistStore){try{Object.assign(store,JSON.parse(sessionStorage.getItem('upblab.test.settings')??localStorage.getItem('__fakeStore')??'{}'));}catch{/* corrupt mocked store */}}
+  const persistStore=()=>{if(opts.persistStore){const value=JSON.stringify(store);sessionStorage.setItem('upblab.test.settings',value);localStorage.setItem('__fakeStore',value);}};
   let update = opts.update;
   const fixtures = { ...opts.fixtures };
   const apiReplies = { ...opts.apiReplies };

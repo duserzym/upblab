@@ -11,6 +11,7 @@ import { buildSpec, datasetRef, newSpec, levelRows, groupDatasets, styleDatasetM
 import {resultRead} from './review-results-api';
 import {reduction,dateDetails} from './tims-reduction-api';
 import {sampleId,compileLaserRows,overview,dates,acquisitions} from '../../tests/fixtures/review5b';
+import {grainFixtures,grainLaser,grainDates} from '../../tests/fixtures/grain-colour';
 
 // Use the actual Svelte client proxy: a plain-object fixture would miss the
 // DataCloneError that prevented every online compilation save in the browser.
@@ -73,6 +74,23 @@ it('maps the screenshot sample to three LA campaigns and one ten-fraction TIMS s
   expect(reduction.fractions).toHaveBeenCalledExactlyOnceWith({sample_id:sampleId},undefined);
   expect(dateDetails).toHaveBeenCalledTimes(1);
   expect(vi.mocked(dateDetails).mock.calls[0][0]).toEqual(dates.map(d=>d.id));
+});
+it('includes nine LA and nine TIMS grain-demo results at the stored internal uncertainty level',async()=>{
+  const path=`/v1/tims/reduction/fractions?limit=200&sample_id=${sampleId}`;
+  vi.mocked(resultRead).mockReset().mockResolvedValue({body:{rows:grainLaser},next:null});
+  vi.mocked(reduction.fractions).mockReset().mockResolvedValue({items:grainFixtures[path] as typeof overview,next:null});
+  vi.mocked(dateDetails).mockReset().mockImplementation(async(ids,publish)=>{publish(grainDates.filter(d=>ids.includes(d.id)));return [];});
+  const laser=await sampleLaser(sampleId),tims=await sampleTims(sampleId);
+  const laserRows=laser.datasets.flatMap(d=>levelRows(d,'internal'));
+  const timsRows=tims.datasets.flatMap(d=>levelRows(d,'internal'));
+  expect(laserRows).toHaveLength(9);expect(timsRows).toHaveLength(9);
+  expect(new Set([...laserRows,...timsRows].map(r=>r.key)).size).toBe(18);
+  expect(laserRows.every(r=>r.label.startsWith('Invented LA '))).toBe(true);
+  // Missing basis must still exclude results; do not weaken the production guard.
+  expect(levelRows({...laser.datasets[0],basis:{}},'internal')).toEqual([]);
+  expect(resultRead).toHaveBeenCalledExactlyOnceWith(`/v1/samples/${sampleId}/results?limit=200`);
+  expect(reduction.fractions).toHaveBeenCalledExactlyOnceWith({sample_id:sampleId},undefined);
+  expect(dateDetails).toHaveBeenCalledTimes(1);
 });
 it('compares structured measured records and sources from result rows without extra reads',async()=>{
  const measured=(revision:string)=>({decision:{common_pb_method:'207'},common_pb_options:{common_pb_model:'measured',measured:{records:[{revision_id:revision,content_hash:'invented-hash',label:'Same display label'}],combine:'single',resolved:{r76:.84}}}});

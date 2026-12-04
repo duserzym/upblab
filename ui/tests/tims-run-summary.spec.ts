@@ -26,6 +26,9 @@ for(const size of [{width:1440,height:900},{width:1280,height:800},{width:1024,h
     await expect(picker.locator('option')).toHaveText(['Date: 1 Dec 2026. Instrument: Invented TIMS. Fractions: 10','Date: 30 Nov 2026. Instrument: Invented TIMS. Fractions: 10']);
     await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(reviewBatch.fractions.length);
     await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeEnabled();
+    // Default colour and Capsule inspection need no sample-wide grain links.
+    // (LA Review's mount-scoped fraction index, /v1/fractions?…&mount=, predates this round and is expected.)
+    expect((await calls(page)).filter(([command,args])=>command==='api_get'&&(/^\/v1\/fractions\?.*\bsample=/.test(String(args?.path))||String(args?.path).includes('/loose-grains')))).toEqual([]);
     const initialBoxes=await panelBoxes(page);
     const nextPage='GET '+path+'&after=opaque%26next';
     await page.evaluate(key=>(window as unknown as {__fake:{holdApi:(key:string)=>void}}).__fake.holdApi(key),nextPage);
@@ -68,5 +71,33 @@ for(const status of [404,405])test(`run summaries fall back on ${status} and pag
   const requests=(await calls(page)).filter(([command])=>command==='api_get').map(([,args])=>args?.path);
   expect(requests.filter(p=>p===path)).toHaveLength(1);
   expect(requests).toContain('/v1/tims/reduction/acquisitions?limit=200&after=legacy-next');
+  expect(await writes(page)).toEqual([]);
+});
+
+test('requested grain-link failures stay in the legend while the run catalog loads',async({page})=>{
+  const registry='/v1/fractions?limit=200&sample='+overview[0].sample_id;
+  const loose='/v1/samples/'+overview[0].sample_id+'/loose-grains?limit=200';
+  await openReview(page,{fixtures:{...workbenchFixtures,[fractionPath(newest)]:overview},apiReplies:{
+    [path]:{status:200,body:[newest],nextCursor:'next'},
+    [path+'&after=next']:{status:200,body:[older]},
+    [registry]:{status:401,body:{detail:'Synthetic grain registry sign-in expired'}},
+    [loose]:{status:401,body:{detail:'Synthetic loose registry sign-in expired'}},
+  }});
+  await page.getByRole('radio',{name:'TIMS',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeEnabled();
+  expect((await calls(page)).filter(([command,args])=>command==='api_get'&&[registry,loose].includes(String(args?.path)))).toEqual([]);
+  await page.getByLabel('Colour',{exact:true}).selectOption('grain');
+  const root=page.locator('.tims-review');
+  await expect(root.locator('[data-panel=left]')).toContainText('Fraction grain links unavailable');
+  await expect(root.locator('[data-panel=left]')).toContainText('401');
+  const next='GET '+path+'&after=next';
+  await page.evaluate(key=>(window as unknown as {__fake:{holdApi(key:string):void}}).__fake.holdApi(key),next);
+  await page.getByRole('button',{name:'Load more runs',exact:true}).click();
+  await expect(root.locator('[role=status]').first()).toContainText('Loading stored TIMS results');
+  await expect(root.locator('[role=status]').first()).not.toContainText('grain links');
+  await page.evaluate(key=>(window as unknown as {__fake:{releaseApi(key:string):void}}).__fake.releaseApi(key),next);
+  await expect(page.getByRole('button',{name:'Refresh runs',exact:true})).toBeEnabled();
+  expect((await calls(page)).filter(([command,args])=>command==='api_get'&&args?.path===registry)).toHaveLength(1);
+  expect((await calls(page)).filter(([command,args])=>command==='api_get'&&args?.path===loose)).toHaveLength(1);
   expect(await writes(page)).toEqual([]);
 });

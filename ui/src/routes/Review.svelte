@@ -1,6 +1,8 @@
 <script lang="ts">
   import { traceNavigation, traceOwner } from '../lib/grain-trace-navigation.svelte';
   import { tick } from 'svelte';
+  import ColourControl from '../components/review/ColourControl.svelte';
+  import { GRAIN_COLOUR, readColour } from '../lib/grain-colour';
   import Facts from '../components/ui/Facts.svelte';
   import TimsReview from '../components/review/TimsReview.svelte';
   import { viewerRead } from '../lib/viewer-settings.svelte';
@@ -41,6 +43,7 @@
   import { imageMount, regionLabel } from '../lib/region-summary';
   import SpotDetails from '../components/review/SpotDetails.svelte';
   import { plural } from '../lib/plural';
+  setContext(GRAIN_COLOUR, {mode:()=>readColour(viewerRead('plot-colour'))});
   let { active, split = false, images }: {
     active: boolean; split?: boolean; images: Snippet<[boolean, string]>;
   } = $props();
@@ -405,7 +408,7 @@
                   aria-pressed={samplesShown.includes(sample.key)}
                   title={`${sample.name} (${plural(sample.count, 'spot')}); Click to toggle; Shift-click to toggle a range; Alt/Option-click or Alt+Enter/Space to show only this sample`}
                   onclick={e=>showSample(sample.key,e)} onkeydown={e=>sampleKeydown(sample.key,e)}>
-                  <i style:background={color(sample.name)}></i><span>{sample.name}</span><small>{sample.count}</small>
+                  {#if readColour(viewerRead('plot-colour'))!=='grain'}<i style:background={color(sample.name)}></i>{/if}<span>{sample.name}</span><small>{sample.count}</small>
                 </button>
                 <button class="chip sample-only" aria-label={`Show only ${sample.name}`} tabindex="-1" onclick={()=>solo(sample.key)}>only</button>
                 </div>
@@ -471,6 +474,7 @@
     {#snippet plots()}
       <div class="plots stack">
         <SegmentedControl label="Review plots" size="small" wrap options={['Concordia','Geochemistry','Depth profile'].map(value => ({value,label:value}))} bind:value={plot} />
+        <ColourControl rows={plotted} />
         {#if plot==='Concordia'}{#if samplesShown.length===0}<p class="muted small">No samples shown</p>{/if}{#key runContext}<ConcordiaPlot bind:mode={concordiaMode} bind:viewport={concordiaViewport} bind:ellipses={concordiaEllipses} rows={plotRows} selected={review.selectedKey} onselect={selectSpot}
           hidden={hiddenSpots} onhide={hideSpots} onrestore={() => hiddenSpots = new Set()} />{/key}
         {:else if plot==='Geochemistry'}<GeochemistryPlot bind:mineral={geochemView.mineral} bind:materialSeen={geochemView.materialSeen} bind:panels={geochemView.panels} bind:maximized={geochemView.maximized} bind:viewports={geochemView.viewports} {material} catalogueRows={scopeRows} rows={plotRows} shownCount={shown.length} selected={review.selectedKey} onselect={selectSpot} />

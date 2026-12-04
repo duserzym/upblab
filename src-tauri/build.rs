@@ -4,6 +4,12 @@ fn main() {
     // (capabilities/modules.json) while the shell gets the rest.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "update_check",
+            "update_download",
+            "update_install",
+            "update_status",
+            "update_supported",
+            "standards_check",
             "module_open",
             "module_bounds",
             "module_hide",
@@ -21,6 +27,7 @@ fn main() {
             "auth_logout",
             "auth_handoff",
             "api_get",
+            "api_read_post",
             "api_write",
             "api_upload_chunk",
             "files_read_chunk",
@@ -35,6 +42,8 @@ fn main() {
             "bridge_token",
             "bridge_notify",
             "module_command",
+            "module_theme",
+            "bridge_theme",
             "bridge_take_command",
             "bridge_open_files",
             "bridge_read_file",

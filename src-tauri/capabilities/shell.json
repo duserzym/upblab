@@ -38,6 +38,7 @@
     "allow-auth-logout",
     "allow-auth-handoff",
     "allow-api-get",
+    "allow-api-read-post",
     "allow-cache-status",
     "allow-cache-clear",
     "allow-cache-prefetch",

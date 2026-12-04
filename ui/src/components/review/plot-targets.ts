@@ -17,3 +17,10 @@ export function reconcileTargets(previous: PointTarget[], next: PointTarget[], p
   });
   return same ? previous : targets;
 }
+
+/** Retained canvas targets must not expose stale identities after a workspace
+ * clears its rows, or while its canvas is suspended in an inactive tab. */
+export function currentTargets(targets: PointTarget[], keys: ReadonlySet<string>, visible: boolean): PointTarget[] {
+  if (!visible) return [];
+  return targets.every(target => keys.has(target.spot.key)) ? targets : targets.filter(target => keys.has(target.spot.key));
+}

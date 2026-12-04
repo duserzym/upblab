@@ -8,6 +8,10 @@
   import { traceNavigation } from '../../lib/grain-trace-navigation.svelte';
   import { sourceHasSpot } from '../../lib/grain-trace';
   import { rankedDateCells, readEngineMean } from '../../lib/tims-ranked';
+  import ColourControl from './ColourControl.svelte';
+  import { GRAIN_COLOUR, readColour, linkGrain, linkedGrainSources } from '../../lib/grain-colour';
+  import { sampleGrainLinks, grainLinkIndex, needsSampleGrainLinks, type GrainLinks } from '../../lib/grain-links-api';
+  import { viewerRead } from '../../lib/viewer-settings.svelte';
   import MethodIcon from '../ui/MethodIcon.svelte';
   import Facts from '../ui/Facts.svelte';
   import { displayDate } from '../../lib/display-date';
@@ -44,6 +48,7 @@
   import { stepCode } from '../../lib/tims-schedule';
   import { PLOT_VISIBILITY } from './plot-visibility';
   let {active,methods}:{active:boolean;methods:Snippet}=$props();
+  setContext(GRAIN_COLOUR, {mode:()=>readColour(viewerRead('plot-colour'))});
   setContext('upbstudio.review-visible',()=>active);
   setContext(PLOT_VISIBILITY,{hidden:()=>new Set(),samples:()=>undefined});
   let summaries=$state<RunSummary[]>([]),legacy=$state(false),runGeneration=0,searchTimer:ReturnType<typeof setTimeout>;
@@ -64,10 +69,19 @@
   let sampleGeneration=0, sampleTimer:ReturnType<typeof setTimeout>,lastTrace=0;
   let fractionReload=$state(0);
   const replies=new ReplyScope(()=>[scopeMode,scopeMode==='samples'?sample:run]),records=new ReplyScope(()=>[run,selected,tab]);
+  const grainReplies=new ReplyScope(()=>[scopeMode,scopeMode==='samples'?sample:run]);
   const source=$derived(JSON.stringify([identity.target?.server,identity.account?.id,identity.revision]));
   const runs=$derived(legacy?runGroups(acquisitions).filter(r=>`${r.date}; ${r.instrument || 'Instrument not recorded'}`.toLowerCase().includes(search.toLowerCase())):summaries.map(r=>({id:r.id,date:r.analysis_date??'Unknown analysis date',instrument:r.instrument,label:`Date: ${displayDate(r.analysis_date)}. Instrument: ${r.instrument||'Not recorded'}. Fractions: ${r.fraction_count}`,fractionIds:[] as string[]}))),selectedRun=$derived(runs.find(r=>r.id===run));
-  const fractions=$derived(new Map([...sampleFractions,...(batch?.fractions??[])].map(f=>[f.id,f])));
-  const rows=$derived(overview.filter(o=>o.current_date||o.latest_date).map(o=>timsSpot(details[(o.current_date??o.latest_date)!.id]??(o.current_date??o.latest_date)!,fractions.get(o.fraction_id),o)));
+  let knownFractions=$state<Record<string,FractionOut>>({}), runLinks=$state<GrainLinks|null>(null), linksBusy=$state(false);
+  const registeredSpots=$derived(new Map(linkedSpots.flatMap(row=>row.spotId?[[row.spotId,row] as const]:[])));
+  const looseGrains=$derived(new Map((runLinks?.loose??[]).map(row=>[row.id,row])));
+  // Trace and colour share the same registered sources, including later mounts
+  // of loose grains. Atlas-only links remain available to the trace itself.
+  const fractions=$derived(new Map([...(runLinks?.fractions??[]),...Object.values(knownFractions),...sampleFractions,...(batch?.fractions??[])].map(f=>[f.id,{...f,sources:linkedGrainSources(f.sources,registeredSpots,looseGrains)}])));
+  const linkIndex=$derived(grainLinkIndex([{fractions:[...fractions.values()],loose:runLinks?.loose??[],fractionNext:null,looseNext:null,notes:[]}],linkedSpots));
+  $effect(()=>{void source;void run;void sample;void scopeMode;untrack(()=>{knownFractions={};runLinks=null;linksBusy=false;});});
+  $effect(()=>{const loaded=batch?.fractions;if(loaded)untrack(()=>knownFractions={...knownFractions,...Object.fromEntries(loaded.map(f=>[f.id,f]))});});
+  const rows=$derived(overview.filter(o=>o.current_date||o.latest_date).map(o=>{const row=timsSpot(details[(o.current_date??o.latest_date)!.id]??(o.current_date??o.latest_date)!,fractions.get(o.fraction_id),o);return linkIndex.has(o.fraction_id)?linkGrain(row,linkIndex.get(o.fraction_id)??null):row;}));
   const displayedRevisions=$derived(Object.fromEntries(overview.flatMap(o=>{const d=o.current_date??o.latest_date;return d?[[o.fraction_id,details[d.id]??d]]:[];})));
   const rankedRows=$derived(rows.map(spot=>({...spot,values:{...spot.values,...rankedDateCells(displayedRevisions[spot.key])}})));
   const picked=$derived(rows.find(r=>r.key===selected)??null),fraction=$derived(fractions.get(selected??'')),entry=$derived(overview.find(o=>o.fraction_id===selected));
@@ -81,7 +95,7 @@
   const version=$derived(spike?batch?.spike_versions[spike.spike_version_id]:undefined);
   const capsules=$derived(Object.fromEntries((batch?.fractions??[]).map(f=>[f.id,f.capsule_label??String(f.capsule_number??'')])));
   const engineMeans=$derived(overview.flatMap(o=>{const revision=displayedRevisions[o.fraction_id];const result=resultObject(revision?.canonical_results);const mean=readEngineMean(result.weighted_mean??result.mean);return mean?[mean]:[];}));
-  $effect(()=>{void source;void shell.timsReviewRequest;const ready=active&&identity.signedIn;untrack(()=>{summaries=[];legacy=false;cursor=null;search='';acquisitions=[];overview=[];details={};run='';selected=null;batch=null;sample='';samples=[];samplesLoaded=false;sampleLoading=false;sampleFractions=[];sampleBatches=[];registryCursor=batchCursor=null;if(ready)void loadRuns();});return ()=>{runGeneration++;sampleGeneration++;clearTimeout(searchTimer);clearTimeout(sampleTimer);replies.invalidate();records.invalidate();};});
+  $effect(()=>{void source;void shell.timsReviewRequest;const ready=active&&identity.signedIn;untrack(()=>{summaries=[];legacy=false;cursor=null;search='';acquisitions=[];overview=[];details={};run='';selected=null;batch=null;sample='';samples=[];samplesLoaded=false;sampleLoading=false;sampleFractions=[];sampleBatches=[];registryCursor=batchCursor=null;if(ready)void loadRuns();});return ()=>{runGeneration++;sampleGeneration++;clearTimeout(searchTimer);clearTimeout(sampleTimer);replies.invalidate();records.invalidate();grainReplies.invalidate();};});
   async function loadRuns(more=false){
     const generation=++runGeneration,owner=source,query=search;busy=true;error='';
     const current=()=>generation===runGeneration&&owner===source&&query===search;
@@ -127,7 +141,7 @@
     replies.invalidate();const current=replies.capture();
     if(scopeMode==='runs'&&!selectedRun||scopeMode==='samples'&&!sample)return;
     busy=true;error='';notice='';
-    if(!more){overview=[];details={};selected=null;batch=null;hidden=new Set();fractionChunk=0;fractionCursor=null;sampleFractions=[];sampleBatches=[];registryCursor=batchCursor=null;}
+    if(!more){overview=[];details={};selected=null;batch=null;hidden=new Set();fractionChunk=0;fractionCursor=null;sampleFractions=[];sampleBatches=[];registryCursor=batchCursor=null;grainReplies.invalidate();runLinks=null;linksBusy=false;knownFractions={};}
     const requestedChunk=more&&!fractionCursor?fractionChunk+1:fractionChunk;
     const ids=(selectedRun?.fractionIds??[]).slice(requestedChunk*500,(requestedChunk+1)*500);
     if(scopeMode==='runs'&&legacy&&!ids.length){busy=false;notice='This run has no linked fractions.';return;}
@@ -168,6 +182,20 @@
     }catch(e){if(current()){selected=null;error=String(e);traceNavigation.acknowledge(request.sequence);}}
     return true;
   }
+  // The sample view owns the registry pages. Colour and trace consume those
+  // same rows; their Load more action only pages the independent loose list.
+  $effect(()=>{const registry=sampleFractions;if(scopeMode==='samples')untrack(()=>{if(runLinks)runLinks={...runLinks,fractions:registry,fractionNext:null};});});
+  $effect(()=>{
+    const needed=needsSampleGrainLinks(readColour(viewerRead('plot-colour')),tab==='Grain & spots',traceSources);
+    void overview;void sampleFractions;void source;void scopeMode;void sample;
+    if(active&&needed&&!busy)untrack(()=>{if(!runLinks&&!linksBusy)void loadRunGrainLinks();});
+  });
+  async function loadRunGrainLinks(more=false){
+    const samples=scopeMode==='samples'?[sample]:[...new Set(overview.map(o=>o.sample_id))];if(samples.length!==1||!samples[0])return;
+    const current=grainReplies.capture();linksBusy=true;
+    try{const links=await sampleGrainLinks(samples[0],more?runLinks??undefined:undefined,scopeMode==='samples'?{items:sampleFractions,next:null}:undefined);if(current())runLinks=scopeMode==='samples'?{...links,fractions:sampleFractions,fractionNext:null}:links;}
+    finally{if(current())linksBusy=false;}
+  }
   // A delivered explicit edit refreshes only its loaded fraction, preserving the
   // workspace selection and all other loaded pages. This is not a row-read loop.
   async function refreshFraction(id:string){
@@ -188,7 +216,11 @@
     void tims.batch(batchId).then(b=>{if(current)batch=b;}).catch(e=>{if(current)batchError=String(e);});
     return ()=>{current=false;};
   });
-  $effect(()=>{void selected;void tab;void source;void fraction?.id;void traceSource?.id;if(active&&selected)untrack(()=>{history=[];dateHistory=[];historyCursor=datesCursor=null;linkedSpots=[];linkedCursor=null;historyError=linkedError='';if(tab==='History')void loadHistory();if(tab==='Grain & spots')void loadSpots();});return ()=>records.invalidate();});
+  // Loading spots decorates fractions/sources with registered grain identities.
+  // Track the request's scalar identity, not those newly allocated objects, or
+  // clearing linkedSpots here invalidates this effect again in the same flush.
+  const recordsScope=$derived(JSON.stringify([selected,tab,source,fraction?.id,traceSource?.id,traceSource?.mount_id,looseGrains.get(traceSource?.loose_grain_id??'')?.grain]));
+  $effect(()=>{void recordsScope;if(active&&selected)untrack(()=>{history=[];dateHistory=[];historyCursor=datesCursor=null;linkedSpots=[];linkedCursor=null;historyError=linkedError='';if(tab==='History')void loadHistory();if(tab==='Grain & spots')void loadSpots();});return ()=>records.invalidate();});
   async function loadHistory(more=false){
     const current=records.capture();if(!selected)return;
     const jobs:[string,Promise<{items:unknown[];next:string|null}>][]=[];
@@ -227,6 +259,9 @@
   {#snippet concordia()}<ConcordiaPlot compact viewer="review-tims-band" rows={rows} {selected} onselect={select} hidden={hidden} onhide={keys=>hidden=new Set([...hidden,...keys])} onrestore={()=>hidden=new Set()} bind:mode styleMarks={style} />{/snippet}
   {#snippet ranked()}<RankedDates rows={rankedRows} {selected} onselect={select} {engineMeans} tims />{/snippet}
   {#snippet left()}
+    <ColourControl {rows} note={linksBusy?'Reading registered grain links…':scopeMode==='runs'&&new Set(overview.map(o=>o.sample_id)).size>1?'For a run with several samples, grain links are available from inspected capsule batches only. Grey also includes links not yet served and fractions containing several grains.':scopeMode==='samples'&&registryCursor?'More registered fractions are available. Load more fractions to continue.':runLinks?.fractionNext||runLinks?.looseNext?'More registered links are available. Load more grain links to continue.':'Grey includes analyses without an available single registered grain link.'} />
+    {#if runLinks?.notes.length}<p class="muted" role="status">{runLinks.notes.join(' ')}</p>{/if}
+    {#if runLinks&&(runLinks.fractionNext||runLinks.looseNext||runLinks.notes.length)}<button class="btn" disabled={linksBusy} onclick={()=>loadRunGrainLinks(!runLinks?.notes.length)}>Load more grain links</button>{/if}
     {#if scopeMode==='samples'}<div class="sample-picker"><label>Search samples <input type="search" aria-label="Search TIMS samples" bind:value={sampleQuery} oninput={searchSamples} /></label><div role="list" aria-label="TIMS samples">{#each samples as item (item.id)}<button class="sample-choice" aria-current={sample===item.id?'true':undefined} onclick={()=>sample=item.id}>{item.name}</button>{/each}</div>{#if sampleError}<button class="btn" disabled={sampleLoading} onclick={()=>loadSamples()}>Retry samples</button>{/if}{#if sampleCursor}<button class="btn" disabled={sampleLoading} onclick={()=>loadSamples(true)}>Load more samples</button>{/if}<p class="muted" role="status">{sampleError||(!samples.length?(sampleLoading?'Loading samples…':'No samples in this page.'):'')}</p></div>{/if}
     {#if batch}<p class="small muted"><Facts values={{Set: batch.capsule_set.name, Started: displayDate(batch.started_on), Colours: 'status'}} /></p><div class="puck"><PuckSet {batch} geometry={{}} geometryError="" selected={fraction?.capsule_number??null} statusColour onselect={position=>{const id=batch?.capsule_map[String(position)];const row=rows.find(r=>r.key===id);if(row)select(row);}} compact miniature /></div>
       <h3>Chemistry calendar</h3>
