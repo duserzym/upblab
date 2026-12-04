@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fitChrome } from './lib/fit-chrome';
+  import { openOverlay, closeOverlay } from './lib/overlays.svelte';
   import MethodIcon from './components/ui/MethodIcon.svelte';
   import Icon, { type IconName } from './components/ui/Icon.svelte';
   import IconButton from './components/ui/IconButton.svelte';
@@ -42,6 +44,10 @@
   import { shell, type View } from './lib/shell.svelte';
   import { desktopModules, isDesktop, logWarn } from './lib/platform';
 
+  let navigationPopup = $state<HTMLDivElement>();
+  function chromeToggle(event: ToggleEvent, key: string) {
+    if (event.newState === 'open') openOverlay(key); else closeOverlay(key);
+  }
   const tabIcons: Partial<Record<View, IconName>> = {home:'home',sessions:'sessions',review:'review',compile:'compile',reduce:'reduce',tims:'tims',people:'person'};
   const shortcuts: View[] = ['home','sessions','review','reduce','tims','compile'];
   const fixedTabs: { id: View; label: string; hint: string }[] = [
@@ -225,22 +231,31 @@
 <svelte:window ononline={() => { void connectivity.retryNow(); void outbox.flush(); }} onfocus={() => { void appWatch.check(); void outbox.flush(); }} />
 <svelte:document onvisibilitychange={() => { appWatch.visibilityChanged(); }} />
 <div class="shell">
-  <header class="bar glass">
-    <span class="brand"><img class="mark" src="./brand-22.png" srcset="./brand-44.png 2x, ./brand-66.png 3x" alt="" width="22" height="22" />UPb Lab</span>
+  <header class="bar glass" use:fitChrome data-fit="5">
+    <span class="brand"><img class="mark" src="./brand-22.png" srcset="./brand-44.png 2x, ./brand-66.png 3x" alt="" width="22" height="22" /><span class="brand-name">UPb Lab</span></span>
     {#if !firstRun}
     <div class="tabs" role="tablist" aria-label="Modules">
       {#each tabs as t (t.id)}
         <button
           role="tab"
+          aria-label={t.label}
           class="tab"
           aria-selected={shell.view === t.id}
           title={shortcuts.includes(t.id) ? `${t.hint} (Ctrl/⌘ ${shortcuts.indexOf(t.id) + 1})` : t.hint}
-          onclick={() => shell.show(t.id)}><span class="tab-symbol">{#if t.id === 'compile' || t.id === 'tims'}<MethodIcon kind={t.id} size={18} variant="line" />{:else}<Icon kind={tabIcons[t.id] ?? 'rows'} />{/if}</span>{t.label}</button
+          onclick={() => shell.show(t.id)}><span class="tab-symbol">{#if t.id === 'compile' || t.id === 'tims'}<MethodIcon kind={t.id} size={18} variant="line" />{:else}<Icon kind={tabIcons[t.id] ?? 'rows'} />{/if}</span><span class="tab-label">{t.label}</span></button
         >
       {/each}
     </div>
-    <span class="spacer"></span>
-    <ViewAsControl />
+    <button class="tab shell-more-trigger" class:viewing={!!oversight.viewAs} aria-label="More views" title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only). More views` : 'More views'} popovertarget="shell-navigation"><Icon kind="more" /><span class="current-view">{tabs.find(t => t.id === shell.view)?.label ?? 'Views'}</span></button>
+    <div id="shell-navigation" class="panel stack shell-popover" popover="auto" bind:this={navigationPopup} onbeforetoggle={e => chromeToggle(e, 'shell-navigation')}>
+      {#each tabs as t (t.id)}
+        <button class="btn" aria-current={shell.view === t.id ? 'page' : undefined} onclick={() => { navigationPopup?.hidePopover(); shell.show(t.id); }}>{t.label}</button>
+      {/each}
+      <button class="btn scope-in-navigation" popovertarget="shell-scope">View as…</button>
+    </div>
+    <div id="shell-scope" class="shell-scope" onbeforetoggle={e => chromeToggle(e, 'shell-scope')}><ViewAsControl /></div>
+    <button class="tab scope-more" class:viewing={!!oversight.viewAs} aria-label={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} popovertarget="shell-scope"><Icon kind="person" /></button>
+    <div class="bar-right">
     <CheckUpdatesButton />
     {#if opener.dragging}
       <span class="drop-hint" role="status">Drop to open: images go to grainatlas, Qtegra exports to Sessions</span>
@@ -249,16 +264,18 @@
       <button
         class="tab account"
         class:signed-in={identity.signedIn}
+        aria-label={identity.signedIn ? identity.label : 'Sign in'}
         aria-describedby={identity.signedIn ? 'account-connection' : undefined}
         aria-pressed={identity.signedIn ? shell.view === 'account' : undefined}
         title={identity.signedIn ? 'Open your account' : `Sign in to ${identity.target.server}`}
         onclick={() => identity.signedIn ? shell.show('account') : (identity.dialog = true)}
       >
-        {#if identity.signedIn}<span class="dot" aria-hidden="true" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-name" title={identity.label}>{identity.label}</span><span id="account-connection" hidden>{connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'Account offline or server unavailable' : 'Signed in'}</span>{:else}Sign in{/if}
+        {#if identity.signedIn}<span class="dot" aria-hidden="true" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-name" title={identity.label}>{identity.label}</span><span id="account-connection" hidden>{connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'Account offline or server unavailable' : 'Signed in'}</span>{:else}<span class="dot" aria-hidden="true" style="background:var(--warning)"></span><span class="account-name">Sign in</span>{/if}
       </button>
-    {/if}
+    {:else}<span class="connection-unconfigured" role="status" aria-label="No server configured" title="No server configured"><span class="dot" aria-hidden="true" style="background:var(--text-muted)"></span></span>{/if}
     <IconButton icon="settings" label="Settings" title="Settings (Ctrl/⌘ ,)" aria-pressed={shell.view === 'settings'}
-      onclick={() => shell.show(shell.view === 'settings' ? (fixedTabs.find(t => t.id === settings.lastTab)?.id ?? 'home') : 'settings')} />
+      onclick={() => shell.show(shell.view === 'settings' ? (tabs.find(t => t.id === settings.lastTab)?.id ?? 'home') : 'settings')} />
+    </div>
     {/if}
   </header>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitHeader } from '../../lib/fit-chrome';
   import { viewerScope } from '../../lib/viewer-settings.svelte';
   import { usageRead, usageSave } from '../../lib/usage-settings.svelte';
   import { traceFractionTarget } from '../../lib/tims-trace-target';
@@ -242,7 +243,7 @@
 </script>
 <div class="tims-review">
   {#snippet header(layoutActions:Snippet)}
-  <div class="run-picker" data-design-header="review-tims"><h1><MethodIcon kind="tims" size={24} />Review</h1>
+  <div class="run-picker" data-design-header="review-tims" use:fitHeader><h1><MethodIcon kind="tims" size={24} />Review</h1>
     {@render methods()}
     {#if scopeMode==='runs'}<label class="run-label"><span class="run-caption">TIMS run</span><select aria-label="TIMS run" bind:value={run} disabled={unavailable||!runs.length}>{#each runs as r}<option value={r.id}>{r.label}</option>{/each}</select></label>
       <input type="search" placeholder="Search runs" aria-label="Search TIMS runs" bind:value={search} oninput={searchRuns} />
@@ -303,13 +304,13 @@
 .tims-review{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;padding:6px 10px;gap:4px;overflow:hidden}
 .run-picker{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;flex:none;min-width:0;min-height:var(--control-height);height:auto;font-size:var(--font-label)}
 .run-picker h1{display:flex;align-items:center;gap:6px;font-size:var(--font-title);margin:0;flex:none}
-.run-tools{height:var(--control-height);min-height:var(--control-height);flex:none;display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--font-label)}
+.run-tools{flex-wrap:wrap;height:auto;min-height:var(--control-height);flex:none;display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--font-label)}
 .run-picker input{width:125px;min-width:70px}
 .run-picker>.btn,.run-count{flex:none}
 .run-more.unavailable{visibility:hidden;pointer-events:none}
 .layout-actions{margin-left:auto;display:flex;align-items:center;gap:5px;flex:none}
 .run-count{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.run-label{flex:1 1 260px}
+.run-picker .run-label{flex:1 1 260px;min-width:min(130px,100%)}
 .run-caption{white-space:nowrap}
 .run-picker select{width:100%;min-width:0}
 .run-picker label{display:flex;gap:4px;align-items:center;min-width:0}

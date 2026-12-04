@@ -47,24 +47,6 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 .tab.icon { display: inline-grid; place-items: center; padding: 0.35rem; flex: none; }
 .tab.account { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* Reserve room for scope controls before truncating the caller's name. */
-.bar:has(.view-as-control) .account { flex: 0 1 12rem; max-width: 12rem; }
-/* Seven module tabs must leave room for the staff scope controls as well as
-   the account, version, updates and settings buttons in the same 48 px row. */
-@media (max-width:1300px) {
-  .bar .tabs { gap: 2px; }
-  .bar .tabs .tab { padding-inline: 8px; font-size:var(--font-label); }
-}
-@media (max-width:1100px) {
-  .bar {gap:8px;padding:0 8px;}
-  .brand {padding:0 4px;}
-  .tab:not(.icon) {padding-inline:0.65rem;}
-  .tab.account {max-width:12rem;}
-  .bar:has(.view-as-control) .account { flex-basis: 8rem; max-width: 8rem; }
-  .bar:has(.view-as-control) .tabs .tab { padding-inline: 5px; font-size:var(--font-label); }
-  /* The version remains in the updates button's title and its popover. */
-  .bar:has(.view-as-control) .version { display: none; }
-}
 .tab.account:not(.signed-in) { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
 
 .content {
@@ -149,12 +131,45 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 .btn.edit-action:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); border-color: var(--accent); }
 .btn.edit-action:disabled { background: var(--accent-soft); border-color: transparent; color: var(--text); opacity: 0.55; }
 
-/* Keep names readable; the extra icon yields first on a small laptop. */
-.tabs .tab { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--control-height); }
+/* Collapse by measured content pressure, not the machine's screen size. */
+.tabs .tab { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:var(--control-height); }
 .tab-symbol { display:inline-flex; }
-@media(max-width:1300px) { .tab-symbol { display:none; } }
-@media(max-width:1100px) { .bar .brand { font-size:var(--font-label); } .bar .tabs .tab { padding-inline:6px; } }
+.bar { gap:8px; padding-inline:8px; }
+.connection-unconfigured { display:inline-grid; place-items:center; width:var(--control-height); height:var(--control-height); flex:none; }
+.bar-right { display:flex; align-items:center; gap:6px; flex:none; margin-left:auto; }
+.bar .account { max-width:12rem; flex:0 1 auto; height:var(--control-height); }
+.bar .account .dot { flex:none; }
+.shell-scope { display:flex; min-width:min-content; flex:none; }
+.shell-more-trigger, .scope-more { display:none; }
+.bar .viewing { color:var(--warning); border-color:var(--warning); }
+.shell-popover, .shell-scope[popover] { position:fixed; inset:54px 8px auto auto; margin:0; max-width:calc(100vw - 16px); max-height:calc(100dvh - 64px); overflow:auto; padding:12px; background:var(--plot-bg); color:var(--text); border:1px solid var(--hairline); z-index:10; }
+.shell-popover { width:260px; }
+.shell-popover:not(:popover-open), .shell-scope[popover]:not(:popover-open) { display:none; }
+.shell-popover .btn { justify-content:flex-start; }
+.scope-in-navigation { display:none; }
+.bar:not([data-fit="0"]) .version { display:none; }
+.bar:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .account { max-width:7rem; }
+.bar:is([data-fit="2"],[data-fit="3"]) .shell-scope select { width:7rem; min-width:0; }
+.bar:is([data-fit="2"],[data-fit="3"]) .shell-scope .control-label { display:none; }
+.bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .brand-name,
+.bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .tab-label,
+.bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .account-name { display:none; }
+.bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .tabs .tab,
+.bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .account { width:var(--control-height); padding:0; justify-content:center; flex:none; }
+.bar:is([data-fit="4"],[data-fit="5"]) .shell-scope:not(:popover-open) { display:none; }
+.bar[data-fit="4"]:has(.view-as-control) .scope-more { display:inline-flex; align-items:center; justify-content:center; width:var(--control-height); padding:0; flex:none; }
+.bar[data-fit="5"] .tabs, .bar[data-fit="5"] .brand { display:none; }
+.bar[data-fit="5"] .shell-more-trigger { display:inline-flex; align-items:center; gap:5px; min-width:0; padding-inline:6px; }
+.bar[data-fit="5"] .current-view { overflow:hidden; text-overflow:ellipsis; }
+.bar[data-fit="5"]:has(.view-as-control) .scope-in-navigation { display:flex; }
+/* Never let a drag hint displace persistent controls. */
+.bar .drop-hint { position:fixed; top:50px; left:8px; max-width:calc(100vw - 16px); z-index:12; }
 
 /* Panel workspaces follow the window, including full screen and external
    monitors. Reading-width limits belong on prose, never on these ancestors. */
 .content > :is(.review, .compile, .tims, .reduce) { width:100%; }
+
+/* The content owns extra header rows; the fixed shell row keeps its priority
+   collapse. Fields keep a readable minimum before these headers reflow. */
+.content [data-design-header][data-wrapped="true"] { flex-wrap:wrap; row-gap:6px; }
+[data-design-header] { max-width:100%; }

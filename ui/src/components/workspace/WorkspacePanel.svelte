@@ -21,7 +21,7 @@
   <div class="panel-content" hidden={collapsed}>{@render children()}</div>
 </section>
 <style>
-  .workspace-panel { contain: layout paint; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
+  .workspace-panel { container-type:inline-size; contain: layout paint; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
   .focused { border-color: color-mix(in srgb, var(--accent) 65%, var(--hairline)); }
   header { min-height: var(--control-height); flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding: 2px 6px 2px 8px; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); min-width: 0; }
   .movable { cursor: grab; touch-action: none; }

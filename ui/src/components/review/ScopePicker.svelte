@@ -3,6 +3,7 @@
   let prompted = false;
 </script>
 <script lang="ts">
+  import { fitHeader } from '../../lib/fit-chrome';
   import MethodIcon from '../ui/MethodIcon.svelte';
   import Facts from '../ui/Facts.svelte';
   import { ownerName } from '../../lib/records.svelte';
@@ -89,7 +90,7 @@
 <svelte:window onpointerdown={outside} onblur={() => close()} onkeydown={escape} />
 {#snippet icon(path: string, cls = '')}<svg class={cls} viewBox="0 0 20 20" aria-hidden="true"><path d={path} /></svg>{/snippet}
 <div class="picker-header">
-  <div class="scope-row" data-design-header="review">
+  <div class="scope-row" data-design-header="review" use:fitHeader>
     <h1>Review</h1>
     {@render methods()}
     {#if review.sessionCursor || review.mountCursor}<button class="btn small" disabled={review.listsLoading} onclick={() => void review.loadMoreLists()}>{review.listsLoading ? 'Loading…' : 'Load more sessions and mounts'}</button>{/if}
@@ -169,7 +170,7 @@
   .picker-header {container-type:inline-size;min-width:0;}
   .scope-row {display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;}
   h1 {font-size:var(--font-title);flex:none;}
-  .fields {display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 0;}
+  .fields {display:flex;align-items:center;gap:6px;min-width:min(230px,100%);flex:1 1 0;}
   .picker-field {height:var(--control-height);padding:3px 8px;gap:8px;border-radius:var(--radius-sm);min-width:0;max-width:100%;flex:1 1 0;text-align:left;}
   .session-field {background:var(--accent-soft);border-color:var(--accent);}
   .session-field.primary {background:var(--accent);color:var(--accent-contrast);}
@@ -186,7 +187,7 @@
   .chevron {width:14px;height:14px;transition:transform var(--motion);}
   .open .chevron {transform:rotate(180deg);}
   .breadcrumb {color:var(--text-muted);font-size:var(--font-heading);}
-  .header-actions {display:flex;align-items:center;gap:6px;flex:none;min-width:0;}
+  .header-actions {display:flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;min-width:0;}
   .drawer {margin-top:6px;padding:10px;max-height:300px;overflow:auto;overscroll-behavior:contain;border-color:var(--accent);border-top-left-radius:0;}
   .search-row,.run-heading {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
   .search-row input {flex:1 1 250px;width:0;min-width:0;font-size:var(--font-label);}

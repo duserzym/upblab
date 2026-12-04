@@ -11,7 +11,8 @@
   import 'uplot/dist/uPlot.min.css';
   import { settings } from '../../lib/settings.svelte';
   import { dateLabel, type ReviewSpot } from '../../lib/review-data';
-  import { traceEllipse, mapEllipse, type Ellipse } from '../../lib/concordia-geometry';
+  import { labelDensity, type GuideLayout } from '../../lib/concordia-labels';
+  import { traceEllipse, mapEllipse, ellipseExtents, type Ellipse } from '../../lib/concordia-geometry';
   import { frameQueue } from '../../lib/animation-frame';
   import { hitGrid, type HitPoint } from './plot-hit';
   import { currentTargets, reconcileTargets, type PointTarget } from './plot-targets';
@@ -31,7 +32,7 @@
     toolbar?: Snippet;
     overflow?: Snippet;
     marks: Mark[];
-    guidesForBounds?: (bounds: Bounds, toScreen: (p: Point) => Point) => Guide[];
+    guidesForBounds?: (bounds: Bounds, toScreen: (p: Point) => Point, layout: GuideLayout) => Guide[];
     backgroundForBounds?: (bounds: Bounds) => Band[];
     bandTitle?: string;
     emptyBounds?: Bounds;
@@ -271,7 +272,7 @@
       }
       target.closePath();
     };
-    let guideCache: { bounds: Bounds; width: number; height: number; source: typeof guidesForBounds; guides: Guide[] } | undefined;
+    let guideCache: { bounds: Bounds; width: number; height: number; source: typeof guidesForBounds; marks: Mark[]; left: number; top: number; guides: Guide[] } | undefined;
     let baseDrawn: DrawnSummary = Object.create(null);
     let hoveredMarks = new Map<string, Mark>();
     let cachedHit: (x: number, y: number, ellipses?: boolean) => ReviewSpot | null = () => null;
@@ -362,9 +363,23 @@
       ctx.strokeStyle = axis;
       ctx.lineWidth = dpr;
       const labels: { x: number; y: number; width: number }[] = [];
-      if (!guideCache || guideCache.bounds !== bounds || guideCache.width !== u.bbox.width || guideCache.height !== u.bbox.height || guideCache.source !== guidesForBounds) {
-        guideCache = { bounds, width: u.bbox.width, height: u.bbox.height, source: guidesForBounds,
-          guides: guidesForBounds?.(bounds, p => { const q = pixel(u, p); return [q[0] / dpr, q[1] / dpr]; }) ?? [],
+      if (!guideCache || guideCache.bounds !== bounds || guideCache.width !== u.bbox.width || guideCache.height !== u.bbox.height || guideCache.source !== guidesForBounds || guideCache.marks !== data.marks || guideCache.left !== u.bbox.left || guideCache.top !== u.bbox.top) {
+        const toScreen = (p: Point): Point => { const q = pixel(u, p); return [q[0] / dpr, q[1] / dpr]; };
+        const area = {left:u.bbox.left/dpr, top:u.bbox.top/dpr, right:(u.bbox.left+u.bbox.width)/dpr, bottom:(u.bbox.top+u.bbox.height)/dpr};
+        // Built only when geometry changes; hover and selection reuse the layout.
+        const occupied = () => data.marks.flatMap(m => {
+          if (m.ellipse && !logX && !logY) {
+            const [lo, hi] = ellipseExtents(mapEllipse(m.ellipse, toScreen));
+            return [{left:lo[0], top:lo[1], right:hi[0], bottom:hi[1]}];
+          }
+          if (!valid(m.point)) return [];
+          const p = toScreen(m.point), r = (m.markerSize ?? 6)/2;
+          return [{left:p[0]-r, top:p[1]-r, right:p[0]+r, bottom:p[1]+r}];
+        });
+        let density: ReturnType<typeof labelDensity> | undefined;
+        ctx.font = `${labelPixels * dpr}px system-ui`;
+        guideCache = { bounds, width:u.bbox.width, height:u.bbox.height, left:u.bbox.left, top:u.bbox.top, source:guidesForBounds, marks:data.marks,
+          guides:guidesForBounds?.(bounds, toScreen, {area, height:labelPixels*1.25, measure:text=>ctx.measureText(text).width/dpr, density:box=>(density ??= labelDensity(area,occupied()))(box)}) ?? [],
         };
       }
       const guides = plotVisibility({ marks: [], guides: guideCache.guides, hidden: hiddenKeys }).guides;
@@ -380,9 +395,9 @@
           ctx.textBaseline = 'alphabetic';
           const label = guide.label ?? '';
           const labelWidth = ctx.measureText(label).width;
-          const labelX = Math.max(u.bbox.left + 2 * dpr, Math.min(x + 4 * dpr, u.bbox.left + u.bbox.width - labelWidth - 2 * dpr));
-          const labelY = Math.max(u.bbox.top + 10 * dpr, y - 4 * dpr);
-          const accepted = x >= u.bbox.left && x < u.bbox.left + u.bbox.width && y >= u.bbox.top && y < u.bbox.top + u.bbox.height &&
+          const labelX = guide.labelBox ? (guide.labelBox.left + 2) * dpr : Math.max(u.bbox.left + 2 * dpr, Math.min(x + 4 * dpr, u.bbox.left + u.bbox.width - labelWidth - 2 * dpr));
+          const labelY = guide.labelBox ? (guide.labelBox.top + 2 + labelPixels) * dpr : Math.max(u.bbox.top + 10 * dpr, y - 4 * dpr);
+          const accepted = !!guide.labelBox || x >= u.bbox.left && x < u.bbox.left + u.bbox.width && y >= u.bbox.top && y < u.bbox.top + u.bbox.height &&
               labels.every(p => labelX > p.x + p.width + 4 * dpr || labelX + labelWidth + 4 * dpr < p.x || Math.abs(labelY - p.y) > 14 * dpr);
           // As in Studio, a labelled age shows its marker only when its label fits.
           if (accepted || !label) {
@@ -759,18 +774,23 @@
     </select>
   </label>
 {/snippet}
-{#if compact}
-  <div class="plot-toolbar">
-    {@render toolbar?.()}
-    <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
+{#snippet quickNavigation()}
       <IconButton size="small" icon="zoom-in" label="Zoom in" onclick={() => zoom(0.67)} />
       <IconButton size="small" icon="zoom-out" label="Zoom out" onclick={() => zoom(1.5)} />
       <IconButton size="small" icon="fit" label="Fit all" onclick={fitAll} />
       <IconButton size="small" icon="box-zoom" label="Box zoom" aria-pressed={tool === 'zoom'} onclick={() => tool = tool === 'zoom' ? 'pan' : 'zoom'} />
+{/snippet}
+{#if compact}
+  <div class="plot-toolbar">
+    <div class="primary-plot-toolbar">{@render toolbar?.()}</div>
+    <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
+      <div class="quick-navigation">{@render quickNavigation()}</div>
       <IconButton size="small" icon="more" label="More plot controls" popovertarget={navigationId} bind:element={navigationAnchor} />
     </div>
   </div>
   <div id={navigationId} popover="auto" class="panel stack plot-overflow" use:containedPopover={{anchor:()=>navigationAnchor,w:270,h:310}}>
+    <div class="overflow-toolbar">{@render toolbar?.()}</div>
+    <div class="overflow-navigation">{@render quickNavigation()}</div>
     <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
     {@render secondaryNavigation()}
     {@render overflow?.()}
@@ -815,6 +835,11 @@
 {#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
 <style>
   .plot-toolbar{display:flex;align-items:center;gap:3px;min-height:var(--control-height);flex:none;min-width:0;white-space:nowrap;}
+  .primary-plot-toolbar{display:contents;}
+  .quick-navigation{display:flex;}
+  .overflow-navigation,.overflow-toolbar{display:none;}
+  @container (max-width:380px){.quick-navigation{display:none;}.overflow-navigation{display:flex;flex-wrap:wrap;}}
+  @container (max-width:230px){.primary-plot-toolbar{display:none;}.overflow-toolbar{display:flex;flex-wrap:wrap;gap:4px;}}
   .compact-navigation{display:flex;align-items:center;margin-left:auto;flex:none;gap:0;}
   .plot-overflow{padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);font-size:var(--font-label);gap:6px;}
   .plot-overflow:not(:popover-open){display:none;}

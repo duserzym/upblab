@@ -1,6 +1,7 @@
 import { seriesColors as palette } from '../../lib/chart-colors';
 import { number, type ReviewSpot } from '../../lib/review-data';
 import { ellipse, type Point } from '../../lib/concordia';
+import type { LabelBox } from '../../lib/concordia-labels';
 import { ellipseParams, type Ellipse } from '../../lib/concordia-geometry';
 export interface Mark {
   ink?: string;
@@ -25,6 +26,8 @@ export interface Mark {
   ellipse?: Ellipse;
 }
 export interface Guide {
+  /** Laid-out text rectangle in CSS canvas coordinates. */
+  labelBox?: LabelBox;
   seriesKey?: string;
   spotKey?: string;
   path: Point[];

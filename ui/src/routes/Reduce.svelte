@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitHeader } from '../lib/fit-chrome';
   import MethodIcon from '../components/ui/MethodIcon.svelte';
   import Facts from '../components/ui/Facts.svelte';
   import { untrack } from 'svelte';
@@ -44,7 +45,7 @@
   async function next(r:ReduceRecord){actionError='';try{if(r.session)await openInStudio({session:r.session.session.id,run:null},'reduce');else if(r.run?.batches.count===1&&r.run.batches.items.length===1)await launchReduction('filament','batch',r.run.batches.items[0].id);else showReview(r);}catch(e){actionError=String(e);}}
 </script>
 <section class="view reduce" class:hidden={!active} data-testid="reduce-view">
-  <header class="row wrap" data-design-header="reduce"><h1>Reduce</h1><SegmentedControl label="Reduction view" options={[{value:'lanes',label:'Lanes'},{value:'grid',label:'Grid + details'}]} value={preferences.view} onchange={v=>preference('view',v)} /><SegmentedControl label="Reduction density" options={[{value:'cards',label:'Cards'},{value:'compact',label:'Compact'}]} value={preferences.density} onchange={v=>preference('density',v)} /><button class="btn small" onclick={()=>void shell.show('settings')}>Studio settings</button><button class="btn small" disabled={busy||sessionBusy} onclick={()=>{void loadSessions();void loadRuns();}}>Refresh reductions</button></header>
+  <header class="row wrap" data-design-header="reduce" use:fitHeader><h1>Reduce</h1><SegmentedControl label="Reduction view" options={[{value:'lanes',label:'Lanes'},{value:'grid',label:'Grid + details'}]} value={preferences.view} onchange={v=>preference('view',v)} /><SegmentedControl label="Reduction density" options={[{value:'cards',label:'Cards'},{value:'compact',label:'Compact'}]} value={preferences.density} onchange={v=>preference('density',v)} /><button class="btn small" onclick={()=>void shell.show('settings')}>Studio settings</button><button class="btn small" disabled={busy||sessionBusy} onclick={()=>{void loadSessions();void loadRuns();}}>Refresh reductions</button></header>
   <StudioGuidance />
   <div class="filters" role="search" aria-label="Find reductions">
     <label class="search">Search <input aria-label="Search reductions" type="search" bind:value={filters.q} placeholder="Session, sample, project…" /></label>

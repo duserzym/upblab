@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitHeader } from '../lib/fit-chrome';
   import Facts from '../components/ui/Facts.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
   import IconButton from '../components/ui/IconButton.svelte';
@@ -186,7 +187,7 @@
 
 <section class="view scroll home" class:hidden={!active} data-testid="home-scroll">
   <div class="page stack board">
-    <header class="intro" data-design-header="home">
+    <header class="intro" data-design-header="home" use:fitHeader>
       <h1>UPb Lab</h1>
       <nav class="row records-nav" aria-label="Home view">
         <SegmentedControl label="Home view" options={[{value:'overview',label:'Overview'},{value:'records',label:'Records',ariaLabel:'Records; Samples and Projects'}]} value={recordsOpen ? 'records' : 'overview'} onchange={value => chooseView(value as 'overview' | 'records')} />

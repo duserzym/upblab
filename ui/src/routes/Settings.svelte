@@ -277,7 +277,9 @@
 </section>
 
 <style>
-  .narrow { max-width: 760px; }
+  .narrow { width:100%; min-width:0; max-width:760px; overflow-wrap:anywhere; }
+  .narrow :global(input:not([type=checkbox])), .narrow :global(select) { min-width:0; max-width:100%; }
+  .narrow :global(.grid-kv) { grid-template-columns:minmax(0,140px) minmax(0,1fr); }
   .ok { color: var(--ok); }
   table.data tbody tr { cursor: default; }
   .logs h4 { margin: 0; font-size:var(--font-label); color: var(--text-muted); }

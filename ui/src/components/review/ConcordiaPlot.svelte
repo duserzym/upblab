@@ -18,7 +18,8 @@
   import { ratioMarks } from './plot-data';
   import { mainClusterBounds } from './concordia-framing';
   import { clusterBounds, contains, type Bounds } from './plot-viewport';
-  import { concordiaLabels, concordia, EARTH_AGE, visibleConcordiaAges, type ConcordiaMode } from '../../lib/concordia';
+  import { concordia, EARTH_AGE, visibleConcordiaAges, type ConcordiaMode } from '../../lib/concordia';
+  import { layoutConcordiaLabels, prepareConcordiaLabelCurve, type GuideLayout } from '../../lib/concordia-labels';
   import { sampleCurve } from '../../lib/concordia-geometry';
   import type { Point } from '../../lib/concordia';
   import type { ReviewSpot } from '../../lib/review-data';
@@ -82,12 +83,20 @@
   const fitted = $derived(pbShown.length ? frameCommonPb(markBounds(shown,[],false,false,earthView,compact),pbShown) : undefined);
   const wetherillView: Bounds = { x: [0, oldWetherillX * 1.08], y: [0, oldWetherillY * 1.08] };
 
-  function guidesForBounds(bounds: Bounds, toScreen: (p: Point) => Point) {
+  function guidesForBounds(bounds: Bounds, toScreen: (p: Point) => Point, layout: GuideLayout) {
     const ages = visibleConcordiaAges(bounds.x, bounds.y, mode);
-    if (!ages) return pbShown.map(m=>({path:m.twoSigma===null?[]:[[0,m.value-m.twoSigma],[0,m.value+m.twoSigma]] as Point[],point:[0,m.value] as Point,label:m.label}));
-    const references = pbShown.flatMap(m => [{path:m.twoSigma === null ? [] : [[0,m.value-m.twoSigma],[0,m.value+m.twoSigma]] as Point[],point:[0,m.value] as Point,label:m.label}]);
-    return [...references, { path: sampleCurve(t => concordia(t, mode), ages[0], ages[1], toScreen) },
-      ...concordiaLabels(bounds.x, bounds.y, mode, compact && clusterFramed && decayBand && viewport ? .5e6 : 0).map(({ age, label }) => ({ path: [], point: concordia(age, mode), label }))];
+    const references = pbShown.map(m => ({path:m.twoSigma === null ? [] : [[0,m.value-m.twoSigma],[0,m.value+m.twoSigma]] as Point[],point:[0,m.value] as Point,label:m.label}));
+    if (!ages) return references;
+    const path = sampleCurve(t => concordia(t, mode), ages[0], ages[1], toScreen);
+    // Common-Pb captions share the canvas. The sample legend lives outside it.
+    const avoid = references.map(ref => {
+      const p = toScreen(ref.point), w = layout.measure(ref.label);
+      const left = Math.max(layout.area.left + 2, Math.min(p[0] + 4, layout.area.right - w - 2));
+      const bottom = Math.max(layout.area.top + layout.height, p[1] - 4);
+      return {left, right:left+w, top:bottom-layout.height, bottom};
+    });
+    const labels = layoutConcordiaLabels({...layout, avoid, ages, mode, toScreen, geometry:prepareConcordiaLabelCurve(path.map(toScreen),layout.area)});
+    return [...references, {path}, ...labels.map(({age, label, box}) => ({path:[], point:concordia(age, mode), label, labelBox:box}))];
   }
 
   function focusTims() {

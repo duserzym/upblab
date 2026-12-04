@@ -22,7 +22,10 @@ async function scale(page:Page,label:string){
    if(!visible(header))continue;
    const boxes=[...header.children].filter(visible).map(e=>e.getBoundingClientRect());
    const centers=boxes.map(r=>r.y+r.height/2);
-   if(centers.length&&Math.max(...centers)-Math.min(...centers)>2)issues.push(`${header.getAttribute('data-design-header')}: header wrapped`);
+   // Content headers may deliberately reflow after measuring their controls.
+   // Keep the one-row check for headers that still fit, and retain the overflow
+   // and unreachable-control checks for both arrangements. Shell chrome never wraps.
+   if(header.getAttribute('data-wrapped')!=='true'&&centers.length&&Math.max(...centers)-Math.min(...centers)>2)issues.push(`${header.getAttribute('data-design-header')}: header wrapped`);
    if(header.scrollWidth>header.clientWidth+1)issues.push(`${header.getAttribute('data-design-header')}: header overflow`);
   }
   return issues;

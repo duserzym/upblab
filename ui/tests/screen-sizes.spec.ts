@@ -1,0 +1,121 @@
+import { test, expect, type Page } from '@playwright/test';
+import { installFakeTauri } from './fake-tauri';
+import { reviewFixtures, session } from './fixtures/review';
+import { workbenchFixtures } from './fixtures/review5b';
+import { fixtures, batch } from './fixtures/tims';
+import { blankFixtures } from './fixtures/tims-blanks';
+
+const sizes = [[2560,1440],[1920,1080],[1512,982],[1440,900],[1352,878],[1147,745],[1280,800],[1024,700],[900,640]] as const;
+const account = 'Demo analyst with a deliberately long account name';
+
+async function start(page: Page, signedIn = true) {
+  await page.route('**/modules/manifest.json', route => route.fulfill({json:{modules:[]}}));
+  await page.addInitScript(installFakeTauri, {
+    store:{mode:'server',serverUrl:'http://localhost:8000',lastTab:'review',reviewSplit:true,reviewScope:JSON.stringify({kind:'session',id:session.id,run:'preferred'})},
+    signedIn, accountName:account, canViewAs:true, peopleAllowed:true,
+    fixtures:{...reviewFixtures,...fixtures,...workbenchFixtures,...blankFixtures},
+    apiReplies:{'/v1/tims/reduction/runs?limit=200&q=':{status:404,body:{detail:'Invented older run catalog.'}}},
+  });
+  await page.goto('./');
+  await expect(page.getByRole('button',{name:'Settings',exact:true})).toBeVisible();
+  if (signedIn) await expect(page.locator('[data-spot-key]').first()).toBeAttached();
+}
+
+async function view(page: Page, name: string) {
+  const tab = page.getByRole('tab',{name,exact:true});
+  if (await tab.isVisible()) await tab.click();
+  else {
+    await page.getByRole('button',{name:'More views',exact:true}).click();
+    await page.locator('#shell-navigation').getByRole('button',{name,exact:true}).click();
+  }
+}
+
+async function chrome(page: Page, context: string) {
+  // Poll only for ResizeObserver/rAF to settle, never use a fixed sleep.
+  await expect.poll(()=>page.locator('.bar').evaluate(bar=>{
+    const failures:string[]=[];
+    for (const control of bar.querySelectorAll<HTMLElement>('button,select,summary')) {
+      const r=control.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(control).visibility==='hidden') continue;
+      const name=control.getAttribute('aria-label') || control.textContent?.trim();
+      if(r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight) failures.push(`${name}: outside viewport`);
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      if (!hit || !(hit===control || control.contains(hit))) failures.push(`${name}: centre blocked`);
+    }
+    if(document.scrollingElement!.scrollWidth>innerWidth) failures.push('horizontal page scroll');
+    return failures;
+  }),{message:context}).toEqual([]);
+  await expect(page.getByTestId('check-updates')).toBeVisible();
+  await expect(page.locator('.bar .account')).toBeVisible();
+  const settings=page.getByRole('button',{name:'Settings',exact:true});
+  await settings.click();
+  await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
+  await expect(settings).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>document.scrollingElement!.scrollWidth<=innerWidth)).toBe(true);
+  await settings.click();
+}
+
+async function headers(page: Page, context: string) {
+  await expect.poll(()=>page.locator('[data-design-header]').evaluateAll(nodes=>nodes.flatMap(header=>{
+    if(!header.getBoundingClientRect().width) return [];
+    const failures:string[]=[];
+    if(header.scrollWidth>header.clientWidth) failures.push(`${header.getAttribute('data-design-header')}: overflow`);
+    for(const control of header.querySelectorAll<HTMLElement>('button,input,select,summary')) {
+      const r=control.getBoundingClientRect();
+      if(!r.width || !r.height || getComputedStyle(control).visibility==='hidden') continue;
+      if(r.left<0 || r.right>innerWidth) failures.push(`${control.getAttribute('aria-label')||control.textContent}: outside viewport`);
+    }
+    return failures;
+  })),{message:context}).toEqual([]);
+}
+
+for (const [width,height] of sizes) test(`all views keep chrome reachable at ${width} × ${height}`,async({page})=>{
+  await page.setViewportSize({width,height});
+  await start(page);
+  // A single page for each size; retain loaded view state while switching.
+  for (const name of ['Home','Review','Compile','Reduce','TIMS','Sessions','People & access']) {
+    await view(page,name);
+    await chrome(page,name);
+    await headers(page,name);
+    if(name==='Review') {
+      // LA's SEM panel hosts Images; it is not a separate shell tab.
+      await expect(page.locator('[data-review-panel="images"]')).toBeAttached();
+      await page.getByRole('radiogroup',{name:'Review method',exact:true}).getByRole('radio',{name:'TIMS',exact:true}).click();
+      await expect(page.getByLabel('TIMS run',{exact:true})).toBeEnabled();
+      await chrome(page,'TIMS Review');
+      await headers(page,'TIMS Review');
+    }
+    if(name==='TIMS') {
+      await page.getByRole('radiogroup',{name:'Batch list view',exact:true}).getByRole('radio',{name:'Rows',exact:true}).click();
+      const list=page.getByRole('region',{name:'Batch list',exact:true});
+      await list.getByRole('button',{name:'Krogh; 2026-11-06',exact:true}).click();
+      await expect(page.getByRole('heading',{name:'Krogh (K)',exact:true})).toBeVisible();
+      await expect(page.getByTestId('tims-capsule')).toHaveCount(batch.capsule_set.positions);
+      await chrome(page,'TIMS batch');
+      await headers(page,'TIMS batch');
+    }
+  }
+  await page.getByRole('button',{name:account,exact:true}).click();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await page.locator('.bar').getByRole('button',{name:'Sign in',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Sign in to UPbDB',exact:true});
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(node=>{
+    const r=node.getBoundingClientRect();
+    return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight && node.scrollWidth<=node.clientWidth;
+  })).toBe(true);
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await chrome(page,'Signed out');
+});
+
+test('measured collapse, overflow and expansion keep every view reachable below 900 px',async({page})=>{
+  await start(page);
+  for(const width of [890,720,600,480,320,1512]) {
+    await page.setViewportSize({width,height:640});
+    await view(page,'Home');
+    await chrome(page,`${width}px`);
+    await view(page,'Review');
+    await chrome(page,`Review at ${width}px`);
+  }
+  await expect(page.getByRole('tab',{name:'Home',exact:true})).toBeVisible();
+});
