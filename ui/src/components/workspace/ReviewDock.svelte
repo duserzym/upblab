@@ -238,21 +238,25 @@
   .tile { container-type: inline-size; position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
   .tile.rail { border: 0; box-shadow: inset 0 0 0 1px var(--hairline); }
   .tile[hidden], .tile header[hidden], .body[hidden], .dock[hidden] { display: none; }
-  .tile header { display: flex; align-items: center; justify-content: space-between; height: var(--control-height); padding: 0 6px 0 4px; flex: none; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); cursor: grab; touch-action: none; }
+  .tile header { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: var(--control-height); padding: 0 6px 0 4px; flex: none; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); cursor: grab; touch-action: none; }
   .tile header:hover { background: color-mix(in srgb, var(--row-hover) 70%, color-mix(in srgb, var(--bg) 52%, var(--plot-bg))); }
   .tile header:active { cursor: grabbing; }
   .heading, .header-actions { display: flex; align-items: center; min-width: 0; gap: 2px; }
   .heading { flex: 1; }
   .header-actions { flex: none; color: var(--text-muted); }
-  .tile-title { font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile-title { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rail-button { flex: 1; min-width: 0; padding: 0; border: 0; background: color-mix(in srgb, var(--bg) 65%, var(--plot-bg)); color: var(--text-muted); font-size: var(--font-label); font-weight: 550; cursor: pointer; }
   .rail-button:hover { background: var(--row-hover); color: var(--text); }
   .rail-x .rail-button { writing-mode: vertical-rl; transform: rotate(180deg); }
   .grip, .dock-menu { border: 0; background: transparent; color: var(--text); padding: 2px 5px; font-size: var(--font-label); white-space: nowrap; border-radius: var(--radius-sm); }
-  .grip { cursor: grab; touch-action: none; text-overflow: ellipsis; overflow: hidden; }
-  .grip span { color: var(--text-faint); padding-right: 2px; }
+  .grip { flex: none; display: inline-grid; place-items: center; padding: 2px 4px; cursor: grab; touch-action: none; }
+  .grip span { color: var(--text-faint); line-height: 1; }
   .grip:hover span { color: var(--text-muted); }
   .grip:active { cursor: grabbing; }
+  @container (max-width: 480px) {
+    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-long) { display: none; }
+    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short) { display: inline; }
+  }
   .dock-menu { cursor: pointer; font-weight: 700; font-size: var(--font-label); }
   .grip:hover, .dock-menu:hover { background: var(--row-hover); }
   .body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
