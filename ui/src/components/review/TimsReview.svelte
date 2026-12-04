@@ -244,17 +244,16 @@
   {#snippet header(layoutActions:Snippet)}
   <div class="run-picker" data-design-header="review-tims"><h1><MethodIcon kind="tims" size={24} />Review</h1>
     {@render methods()}
-    <SegmentedControl label="TIMS view" value={scopeMode} onchange={value=>{changeScope(value);void usageSave('review-tims',{timsView:value as 'runs'|'samples'});}} options={[{value:'runs',label:'By run'},{value:'samples',label:'By sample'}]} size="small" />
     {#if scopeMode==='runs'}<label class="run-label"><span class="run-caption">TIMS run</span><select aria-label="TIMS run" bind:value={run} disabled={unavailable||!runs.length}>{#each runs as r}<option value={r.id}>{r.label}</option>{/each}</select></label>
-    {:else}<label class="run-label"><span class="run-caption">Sample</span><select aria-label="TIMS sample" bind:value={sample}>{#each samples as row}<option value={row.id}>{row.name}</option>{/each}</select></label>{/if}
-    <div class="layout-actions">{@render layoutActions()}</div>
-  </div>
-  <!-- Search/paging share the already reserved track; the main header never wraps. -->
-  <div class="run-tools">
-    {#if scopeMode==='runs'}<input type="search" placeholder="Search runs" aria-label="Search TIMS runs" bind:value={search} oninput={searchRuns} />
+      <input type="search" placeholder="Search runs" aria-label="Search TIMS runs" bind:value={search} oninput={searchRuns} />
       <button class="btn" disabled={busy} onclick={()=>loadRuns()}>Refresh runs</button>
       <button class="btn run-more" class:unavailable={!cursor} aria-hidden={!cursor} tabindex={cursor?0:-1} disabled={busy||!cursor} onclick={()=>loadRuns(true)}>Load more runs</button>
-    {:else}<button class="btn" disabled={busy} onclick={()=>loadFractions()}>Refresh sample</button>{/if}
+    {:else}<label class="run-label"><span class="run-caption">Sample</span><select aria-label="TIMS sample" bind:value={sample}>{#each samples as row}<option value={row.id}>{row.name}</option>{/each}</select></label><button class="btn" disabled={busy} onclick={()=>loadFractions()}>Refresh sample</button>{/if}
+    <div class="layout-actions">{@render layoutActions()}</div>
+  </div>
+  <!-- Keep view scope and status in the reserved track so run controls fit one header row. -->
+  <div class="run-tools">
+    <SegmentedControl label="TIMS view" value={scopeMode} onchange={value=>{changeScope(value);void usageSave('review-tims',{timsView:value as 'runs'|'samples'});}} options={[{value:'runs',label:'By run'},{value:'samples',label:'By sample'}]} size="small" />
     <span class="run-count muted" title={`${rows.length} fractions in loaded run`}>{rows.length} fractions</span>
     <div class="status" role="status">{error||notice||(busy?'Loading stored TIMS results…':'')}{#if fractionCursor||scopeMode==='samples'&&(registryCursor||batchCursor)||scopeMode==='runs'&&(selectedRun&&(fractionChunk+1)*500<selectedRun.fractionIds.length)}<button class="btn" disabled={busy} onclick={()=>loadFractions(true)}>Load more fractions</button>{/if}</div>
   </div>
@@ -305,8 +304,8 @@
 .run-picker{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;flex:none;min-width:0;min-height:var(--control-height);height:auto;font-size:var(--font-label)}
 .run-picker h1{display:flex;align-items:center;gap:6px;font-size:var(--font-title);margin:0;flex:none}
 .run-tools{height:var(--control-height);min-height:var(--control-height);flex:none;display:flex;align-items:center;gap:6px;min-width:0;font-size:var(--font-label)}
-.run-tools input{width:125px;min-width:70px}
-.run-tools>.btn,.run-count{flex:none}
+.run-picker input{width:125px;min-width:70px}
+.run-picker>.btn,.run-count{flex:none}
 .run-more.unavailable{visibility:hidden;pointer-events:none}
 .layout-actions{margin-left:auto;display:flex;align-items:center;gap:5px;flex:none}
 .run-count{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -317,7 +316,7 @@
 .btn{font-size:var(--font-label);padding:3px 8px;white-space:nowrap}
 .status{height:var(--control-height);min-width:0;flex:1;display:flex;align-items:center;gap:6px;font-size:var(--font-label);overflow:auto;overflow-wrap:anywhere}
 .puck{min-height:225px;flex:none;display:flex;min-width:0;overflow:hidden}
-@media(max-width:1100px){.run-caption{display:none}.run-picker{gap:4px}.run-tools input{max-width:100px;width:105px}.run-label{flex:1 1 160px}}
+@media(max-width:1100px){.run-caption{display:none}.run-picker{gap:4px}.run-picker input{max-width:100px;width:105px}.run-label{flex:1 1 160px}}
 h3{font-size:var(--font-label);font-weight:600;color:var(--text);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--hairline)}
 .chem{border-top:1px solid var(--hairline);padding:7px 0;font-size:var(--font-label);display:flex;flex-direction:column;gap:3px}
 h3 + .chem{border-top:0;padding-top:4px}
