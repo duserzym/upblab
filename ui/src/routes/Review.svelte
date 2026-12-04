@@ -361,6 +361,7 @@
 </script>
 <svelte:window onkeydown={layoutEscape} onfocus={() => { if (active && review.state === 'ready') void review.loadFractions(); }} />
 {#snippet layoutButtons()}
+  <button class="btn" onclick={()=>{dock?.applyPreset('Balanced');layoutsOpen=false;}}>Reset layout</button>
   <SegmentedControl label="Layout" size="small" wrap
     options={presets.filter(name => split || name !== 'Image focus').map(name => ({value:name,label:name,title:name === 'Balanced' ? 'Reset layout to the default panel positions and sizes' : name}))}
     value={presets.find(name => equalLayout(dockLayout, presetLayout(name, split))) ?? ''}
@@ -472,11 +473,11 @@
       </aside>
     {/snippet}
     {#snippet plots()}
-      <div class="plots stack">
+      <div class="plots stack" class:concordia={plot==='Concordia'}>
         <SegmentedControl label="Review plots" size="small" wrap options={['Concordia','Geochemistry','Depth profile'].map(value => ({value,label:value}))} bind:value={plot} />
-        <ColourControl rows={plotted} />
+        {#if plot==='Concordia'}<ColourControl rows={plotted} legendOnly />{:else}<ColourControl rows={plotted} />{/if}
         {#if plot==='Concordia'}{#if samplesShown.length===0}<p class="muted small">No samples shown</p>{/if}{#key runContext}<ConcordiaPlot bind:mode={concordiaMode} bind:viewport={concordiaViewport} bind:ellipses={concordiaEllipses} rows={plotRows} selected={review.selectedKey} onselect={selectSpot}
-          hidden={hiddenSpots} onhide={hideSpots} onrestore={() => hiddenSpots = new Set()} />{/key}
+          hidden={hiddenSpots} onhide={hideSpots} onrestore={() => hiddenSpots = new Set()}>{#snippet colour()}<ColourControl rows={plotted} selectOnly />{/snippet}</ConcordiaPlot>{/key}
         {:else if plot==='Geochemistry'}<GeochemistryPlot bind:mineral={geochemView.mineral} bind:materialSeen={geochemView.materialSeen} bind:panels={geochemView.panels} bind:maximized={geochemView.maximized} bind:viewports={geochemView.viewports} {material} catalogueRows={scopeRows} rows={plotRows} shownCount={shown.length} selected={review.selectedKey} onselect={selectSpot} />
         {:else if samplesShown.length===0}<p class="muted small">No samples shown</p>
         {:else if review.selected && shownKeys.has(review.selected.key)}<DepthPlot bind:viewport={depthViewport} bind:chosen={depthChosen} bind:x={depthAxis} bind:search={depthSearch} />
@@ -537,7 +538,8 @@
   .tree,.plots,.details {flex:1;padding:8px;min-height:0;min-width:0;gap:8px;}
   .tree .error {overflow-wrap:anywhere;}
   .group-option {font-size:var(--font-label);align-items:flex-start;}
-  .plots {overflow:auto;background:var(--glass);}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}
+  .plots {overflow:auto;background:var(--glass);padding:4px;gap:4px;}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}
+  .plots.concordia :global(.chart.compact) {min-height:300px;flex-shrink:0;}
   .notice {margin:0;padding:4px 12px;}
   :global(.review .wrap) {flex-wrap:wrap;}
   :global(.review .plots label) {display:inline-flex;align-items:center;gap:4px;font-size:var(--font-label);min-width:0;max-width:100%;}

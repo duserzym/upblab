@@ -45,15 +45,17 @@ describe('screen-space concordia age labels',()=>{
     if(regular.length>1){const step=(regular[1].age-regular[0].age)/1e6;const mantissa=step/10**Math.floor(Math.log10(step));expect([1,2,5]).toContain(mantissa);}
   });
 
-  it('flips from the outer side when data or a legend occupies it',()=>{
+  it('reduces data overlap and keeps a useful scale around a reserved label box',()=>{
     const s=scene('wetherill',850,500);
-    const original=verify(s), middle=original.find(l=>l.side==='outer' && l.age>1e9 && l.age<4e9)!;
+    const original=verify(s), middle=original.find(l=>l.age>1e9 && l.age<4e9)!;
     expect(middle).toBeDefined();
     const density=labelDensity(s.area,[middle.box]);
     const moved=layoutConcordiaLabels({...s,density}).find(l=>l.age===middle.age);
-    expect(moved?.side).toBe('inner');
+    expect(moved).toBeDefined();
+    expect(density(moved!.box)).toBeLessThan(density(middle.box));
     const avoided=verify(s,[middle.box]);
-    expect(avoided.find(l=>l.age===middle.age)?.side).toBe('inner');
+    expect(avoided.length).toBeGreaterThanOrEqual(original.length-1);
+    for(const label of avoided)expect(boxesOverlap(label.box,middle.box)).toBe(false);
   });
 
   it('drops labels rather than leaking into axes or a plot edge',()=>{
@@ -73,4 +75,16 @@ describe('screen-space concordia age labels',()=>{
     expect(count({left:10,top:10,right:30,bottom:30})).toBeGreaterThan(0);
     expect(count({left:200,top:100,right:220,bottom:120})).toBeGreaterThan(count({left:10,top:10,right:30,bottom:30})*1000);
   });
+});
+
+it('retains a useful age scale at narrow Review and Compile widths',()=>{
+ for(const width of [260,360,500,600,700,900])for(const zoom of [false,true]){
+  const labels=verify(scene('wetherill',width,300,zoom));
+  expect(labels.length).toBeGreaterThanOrEqual(2);
+ }
+});
+
+it('uses a consistent clear side along an empty curve',()=>{
+ const labels=verify(scene('wetherill',850,500)).filter(l=>l.age>1e9&&l.age<4e9);
+ expect(labels.length).toBeGreaterThan(1);expect(new Set(labels.map(l=>l.side)).size).toBe(1);
 });

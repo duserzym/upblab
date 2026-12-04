@@ -14,7 +14,7 @@
   {@render legend?.()}
   </div>
   <div class="row toolbar-controls">
-  <input type="search" placeholder="Search {section.toLowerCase()}" aria-label="Search {section.toLowerCase()}" bind:value={query} />
+  <input type="search" placeholder={section==='On this computer'?'Search local…':`Search ${section.toLowerCase()}`} aria-label="Search {section.toLowerCase()}" bind:value={query} />
   <select aria-label="Sort {section.toLowerCase()}" bind:value={sort}>
     <option value="newest">Newest</option><option value="oldest">Oldest</option>
     <option value="az">Name A-Z</option><option value="za">Name Z-A</option>

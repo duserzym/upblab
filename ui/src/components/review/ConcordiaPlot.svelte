@@ -11,7 +11,6 @@
   import IconButton from '../ui/IconButton.svelte';
   import { getContext, type Snippet } from 'svelte';
   import Plot from './Plot.svelte';
-  import DecayCaption from './DecayCaption.svelte';
   import { envelopeForX } from '../../lib/concordia-envelope';
   import { viewerRead, viewerSave, viewerScope } from '../../lib/viewer-settings.svelte';
   import { untrack } from 'svelte';
@@ -25,8 +24,9 @@
   import { sampleCurve } from '../../lib/concordia-geometry';
   import type { Point } from '../../lib/concordia';
   import type { ReviewSpot } from '../../lib/review-data';
-  let { rows, selected, mode = $bindable(), hidden, onhide, onrestore, onselect, viewer = 'review-la-band', viewport=$bindable(null), ellipses=$bindable(true), styleMarks, clusterOnly, oncluster, compact = false, extra }: {
+  let { rows, selected, mode = $bindable(), hidden, onhide, onrestore, onselect, viewer = 'review-la-band', viewport=$bindable(null), ellipses=$bindable(true), styleMarks, clusterOnly, oncluster, compact = false, colour, extra }: {
     extra?: Snippet;
+    colour?: Snippet;
     compact?: boolean;
     viewport?: Bounds|null;
     ellipses?: boolean;
@@ -52,8 +52,6 @@
   $effect(() => { void bandOwner; const value = storedBand; untrack(() => decayBand = value === 'true'); });
   const background = $derived(decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color:referenceBand}] : []; } : undefined);
   let boxed = $state.raw(new Set<string>());
-  let more = $state(false);
-  let moreControls = $state<HTMLDivElement>();
   // Keep each diagram's reactive dependencies stable across mode switches.
   // A stale hidden diagram is recomputed only when it is shown again.
   const wetherillMarks = $derived(ratioMarks(rows, 'wetherill'));
@@ -83,7 +81,7 @@
   const [, oldY] = concordia(EARTH_AGE, 'tw');
   const earthView: Bounds = { x: [0, youngX * 1.08], y: [0, oldY * 1.1] };
   const [oldWetherillX, oldWetherillY] = concordia(EARTH_AGE);
-  const fitted = $derived(pbShown.length ? frameCommonPb(markBounds(focusedMarks(shown,grainColour?.fitKeys?.()),[],false,false,earthView,compact),pbShown) : undefined);
+  const fitted = $derived(pbShown.length ? frameCommonPb(markBounds(focusedMarks(shown,grainColour?.fitKeys?.()),[],false,false,earthView,true),pbShown) : undefined);
   const wetherillView: Bounds = { x: [0, oldWetherillX * 1.08], y: [0, oldWetherillY * 1.08] };
 
   function guidesForBounds(bounds: Bounds, toScreen: (p: Point) => Point, layout: GuideLayout) {
@@ -124,11 +122,7 @@
     onhide(boxedKeys);
     boxed = new Set();
   }
-  function escape(event: KeyboardEvent) {
-    if (more && moreControls?.getClientRects().length && event.key === 'Escape' && !event.defaultPrevented && !document.querySelector(':popover-open')) { more = false; event.preventDefault(); }
-  }
 </script>
-<svelte:window onkeydown={escape} />
 {#snippet extraControls()}
   {@render extra?.()}
     {#if mode === 'tw'}
@@ -147,27 +141,15 @@
   {#if compact && clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
 {/snippet}
 {#snippet compactToolbar()}
+  {@render colour?.()}
   <SegmentedControl label="Concordia diagram" size="small" options={[{value:'wetherill',label:'W',ariaLabel:'Wetherill',title:'Wetherill'},{value:'tw',label:'T-W',ariaLabel:'Tera-Wasserburg',title:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
-  <DecayCaption active={decayBand} />
-  <label class="band-option" title="Concordia uncertainty (decay constants)"><input type="checkbox" aria-label="Concordia uncertainty (decay constants)" checked={decayBand} onchange={e => { decayBand=e.currentTarget.checked; void viewerSave(viewer,String(decayBand)); }} />Band</label>
+  <label class="band-option" title="Jaffey et al. 1971 λ238, λ235; 238U/235U 137.818, Hiess et al. 2012"><input type="checkbox" aria-label="Concordia uncertainty (decay constants)" checked={decayBand} onchange={e => { decayBand=e.currentTarget.checked; void viewerSave(viewer,String(decayBand)); }} />Band</label>
 {/snippet}
-{#snippet controls(secondaryNavigation: Snippet)}
-<div class="row controls">
-  <DecayCaption active={decayBand} /><span>Diagram</span><SegmentedControl label="Concordia diagram" size="small" wrap options={[{value:'wetherill',label:'Wetherill'},{value:'tw',label:'Tera-W.',ariaLabel:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
-  {#if clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
-  <button class="btn plot-control more" aria-label="More plot controls" aria-expanded={more} aria-controls="plot-more-controls" onclick={() => more = !more}>More…</button>
-  <div id="plot-more-controls" bind:this={moreControls} class="secondary" class:expanded={more}>
-  {@render extraControls()}
-  <div class="secondary-navigation">{@render secondaryNavigation()}</div>
-  </div>
-</div>
-{/snippet}
-{#if !compact}<label class="band-option"><input type="checkbox" checked={decayBand} onchange={e => { decayBand = e.currentTarget.checked; void viewerSave(viewer, String(decayBand)); }} />Concordia uncertainty (decay constants)</label>{/if}
 {#if mode === 'tw' && commonPb.length}<div class="common-pb-legend" aria-label="Common Pb plot legend">
   <button class="btn plot-control" aria-pressed={showCommonPb} onclick={()=>{showCommonPb=!showCommonPb;viewport=null;}}>Common Pb markers</button>
   {#each commonPb as m}<span class="small" data-testid="common-pb-marker">{m.label}: 207Pb/206Pb {m.value} ± {m.twoSigma ?? 'not recorded'} (2σ), at 238U/206Pb = 0</span>{/each}
 </div>{/if}
-<Plot fitBounds={fitted} {compact} toolbar={compactToolbar} overflow={extraControls} legend={!compact} {controls} backgroundForBounds={background} bandTitle={decayBand ? 'Decay-constant uncertainty band. See the decay constants info in the toolbar.' : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
+<Plot fitBounds={fitted} compact toolbar={compactToolbar} toolbarMinWidth={colour?620:230} overflow={extraControls} legend={false} backgroundForBounds={background} bandTitle={decayBand ? 'Concordia uncertainty (decay constants)' : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
 <style>
   .common-pb-legend{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;max-height:74px;overflow:auto;flex:none;font-size:var(--font-label);overflow-wrap:anywhere;min-width:0}.common-pb-legend span{min-width:0;max-width:100%;}
@@ -175,13 +157,4 @@
   .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
-  .controls {gap:5px;align-items:center;flex:none;min-width:0;}
-  .secondary {display:contents;}
-  .more,.secondary-navigation {display:none;}
-  @container (max-width:760px) {
-    .more {display:inline-flex;}
-    .secondary {display:none;}
-    .secondary.expanded {display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1 0 100%;padding:6px;border:1px solid var(--hairline);border-radius:var(--radius-sm);background:var(--accent-soft);}
-    .secondary-navigation {display:contents;}
-  }
 </style>

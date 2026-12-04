@@ -99,3 +99,8 @@ it('retains stored mount labels from explicitly linked spots without borrowing a
  expect(sourceGrain([linked],new Map([[spot.spotId,spot]]))?.mount_label).toBe('Synthetic mount');
  expect(sourceGrain([{...linked,mount_id:'different'}],new Map([[spot.spotId,spot]]))?.mount_label).toBeNull();
 });
+
+it('keeps registration UUIDs out of every shared grain legend',()=>{
+ const spot=row('11111111-2222-4333-8444-555555555555');spot.mountLabel=null;spot.mountId='99999999-2222-4333-8444-555555555555';spot.grainLabel=null;
+ expect(grainLegend([spot])[0].label).toBe('mount not loaded / grain not loaded');
+});

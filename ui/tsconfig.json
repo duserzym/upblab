@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/screen-sizes.spec.ts", "tests/home.spec.ts", "tests/offline.spec.ts", "tests/compile.spec.ts", "tests/review-tims.spec.ts", "tests/review-workspace.spec.ts", "tests/tims-blank-history.spec.ts", "tests/design-round.spec.ts", "tests/tims-methods-details.spec.ts", "tests/tims-puck-labels.spec.ts", "tests/grain-colour.spec.ts", "tests/compile-tims-grains.spec.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "tests/screen-sizes.spec.ts", "tests/review-round3.spec.ts", "tests/tims-layout-defaults.spec.ts", "tests/home.spec.ts", "tests/offline.spec.ts", "tests/compile.spec.ts", "tests/review-tims.spec.ts", "tests/review-workspace.spec.ts", "tests/tims-blank-history.spec.ts", "tests/design-round.spec.ts", "tests/tims-methods-details.spec.ts", "tests/tims-puck-labels.spec.ts", "tests/grain-colour.spec.ts", "tests/compile-tims-grains.spec.ts"]
 }

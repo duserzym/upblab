@@ -135,7 +135,7 @@ for (const desktop of [true, false]) for (const [width, height] of [[1280, 800],
     await page.setViewportSize({ width, height }); const { requests } = await setup(page, desktop, theme);
     await expectHeaderLayout(page);
     const selector = page.locator('header.bar').getByLabel('View as', { exact: true });
-    await expect(selector.locator('option').first()).toHaveText('Your own view');
+    await expect(selector.locator('option').first()).toHaveText('View as: Self');
     await page.locator('header.bar').getByRole('tab').last().focus();
     await page.keyboard.press('Tab');
     await expect(selector).toBeFocused();

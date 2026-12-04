@@ -100,13 +100,14 @@ export function labelDensity(area: LabelBox, data: LabelBox[]): (box: LabelBox) 
  * labels. A spatial index keeps curve/label checks local, independent of rows.
  * Deterministic ordering and an outer-side tie break avoid animation state.
  */
-export function layoutConcordiaLabels({ ages, mode, geometry, toScreen, area, measure, height, avoid = [], density = () => 0 }: GuideLayout & {
+export function layoutConcordiaLabels({ ages, mode, geometry, toScreen, area, measure, height, avoid = [], density = () => 0, refinement = 0 }: GuideLayout & {
+  refinement?: number;
   ages: Point; mode: ConcordiaMode; geometry: ConcordiaLabelCurve; toScreen: (p: Point) => Point;
 }): AgeLabel[] {
   if (!(geometry.length > 0) || ages[0] >= ages[1] || area.right - area.left < 30 || area.bottom - area.top < height + 12) return [];
   const span = (ages[1] - ages[0]) / 1e6;
   // The sample label includes the precision a narrow zoom might require.
-  const raw = span / Math.max(1, geometry.length / (measure(formatAgeLabel(ages[1], span / 10 * 1e6)) + 22));
+  const raw = span / Math.max(1, geometry.length / (measure(formatAgeLabel(ages[1], span / 10 * 1e6)) + 14)) / 2 ** refinement;
   const power = 10 ** Math.floor(Math.log10(raw));
   const stepMa = [1, 2, 5, 10].find(v => v * power >= raw)! * power, step = stepMa * 1e6;
   if (!(step > 0) || !Number.isFinite(step)) return [];
@@ -123,28 +124,39 @@ export function layoutConcordiaLabels({ ages, mode, geometry, toScreen, area, me
   const candidates: number[] = [];
   for (let n = Math.ceil(ages[0] / step); n * step <= ages[1] && candidates.length < 128; n++) if (n * step < EARTH_AGE) candidates.push(n * step);
   if (ages[1] >= EARTH_AGE) candidates.push(EARTH_AGE);
-  for (const age of candidates) {
-    if (age <= 0) continue;
+  const placements = candidates.flatMap(age => {
+    if (age <= 0) return [];
     const point = toScreen(concordia(age, mode)), delta = Math.max(1, Math.min(1e5, (ages[1] - ages[0]) / 1000));
     const prev = toScreen(concordia(Math.max(1, age - delta), mode)), next = toScreen(concordia(age + delta, mode));
     const tx = next[0] - prev[0], ty = next[1] - prev[1], magnitude = Math.hypot(tx, ty);
-    if (!magnitude) continue;
+    if (!magnitude) return [];
     const cross = tx * (next[1] + prev[1] - 2 * point[1]) - ty * (next[0] + prev[0] - 2 * point[0]);
     const sign = cross >= 0 ? 1 : -1, nx = sign * ty / magnitude, ny = -sign * tx / magnitude;
     const label = age === EARTH_AGE ? '4540 Ma' : formatAgeLabel(age, step), w = measure(label) + 4, h = height + 4;
     const distance = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + 7;
-    const options = [1, -1].flatMap(side => {
-      const cx = point[0] + side * nx * distance, cy = point[1] + side * ny * distance;
+    const options = [1, -1].flatMap(side => [0,6,12].flatMap(offset => [0,-6,6].flatMap(tangent => {
+      const cx = point[0] + side * nx * (distance+offset) + tx/magnitude*tangent, cy = point[1] + side * ny * (distance+offset) + ty/magnitude*tangent;
       const box = { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2 };
-      return fits(box) ? [{ box, side: side === 1 ? 'outer' as const : 'inner' as const, score: density(box) }] : [];
-    });
-    options.sort((a, b) => a.score - b.score);
-    const chosen = options[0];
-    if (!chosen) continue;
-    labels.push({ age, label, point, box: chosen.box, side: chosen.side });
+      return fits(box) ? [{ box, side: side === 1 ? 'outer' as const : 'inner' as const, score: density(box),offset:offset+Math.abs(tangent) }] : [];
+    })));
+    return [{age,label,point,options}];
+  });
+  // Pick one clear side for the whole projected curve before placing labels.
+  // Edge ages with no legal position do not force every other label to flip.
+  const viable=placements.filter(p=>p.options.length&&p.age!==EARTH_AGE);
+  const preferredSide=avoid.length||viable.every(p=>p.options.some(o=>o.side==='outer'&&o.score===0))?'outer':'inner';
+  for (const {age,label,point,options} of placements) {
+    options.sort((a,b)=>a.score-b.score || Number(a.side!==preferredSide)-Number(b.side!==preferredSide) || a.offset-b.offset);
+    const chosen=options.find(option=>fits(option.box));
+    if(!chosen)continue;
+    labels.push({age,label,point,box:chosen.box,side:chosen.side});
     // Include inter-label breathing room in the occupancy index.
     const box = { left: chosen.box.left - 3, right: chosen.box.right + 3, top: chosen.box.top - 3, bottom: chosen.box.bottom + 3 };
     for (const key of keys(box)) { const bucket = labelCells.get(key); if (bucket) bucket.push(box); else labelCells.set(key, [box]); }
+  }
+  if(labels.length<3&&refinement<2){
+    const finer=layoutConcordiaLabels({ages,mode,geometry,toScreen,area,measure,height,avoid,density,refinement:refinement+1});
+    if(finer.length>labels.length)return finer;
   }
   return labels;
 }

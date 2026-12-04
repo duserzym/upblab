@@ -38,7 +38,7 @@
   $effect(() => {
     const cols = columns;
     if (!measured) return;
-    untrack(()=>{if (!boards[mineral] && !maximized) panels=preset(mineral).slice(0,cols===3?6:4);});
+    untrack(()=>{if (!boards[mineral] && !maximized && !picker) {const count=cols===3?6:4;if(panels.length!==count)panels=[...panels.slice(0,count),...preset(mineral).slice(panels.length,count)];}});
   });
   function switchMineral(m: Mineral) {
     mineral=m; maximized=null; picker=null;
@@ -95,7 +95,7 @@
   .geochemistry {display:flex;flex-direction:column;flex:1;gap:8px;min-height:0;min-width:0;}
   .board-toolbar {flex-wrap:wrap;gap:8px;flex:none;min-width:0;} .section-label {font-size:var(--font-label);letter-spacing:normal;text-transform:none;color:var(--text-muted);} label {font-size:var(--font-label);display:flex;align-items:center;gap:4px;}select {font-size:var(--font-label);padding:3px 6px;max-width:120px;}
   .preset-menu {position:fixed;margin:0;max-width:min(360px,calc(100vw - 24px));padding:12px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);border-radius:var(--radius-sm);box-shadow:var(--glass-shadow);}.preset-menu h3 {font-size:var(--font-label);margin-bottom:8px;}.preset-menu p {font-size:var(--font-label);margin-top:8px;}
-  .board {flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;container-type:size;}
+  .board {flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;container-type:size;}
   .grid {display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:max(275px,calc((100cqh - 8px) / 2));gap:8px;min-width:0;}
   .grid.maximized {grid-template-columns:minmax(0,1fr);grid-auto-rows:max(300px,100cqh);}
   .add {min-height:100px;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--text-muted);border:1px dashed var(--hairline);border-radius:var(--radius-sm);background:var(--glass);cursor:pointer;font-size:var(--font-label);}.add:hover {color:var(--accent);border-color:var(--accent);}.add span {font-size:var(--font-title);}.empty {padding:12px;font-size:var(--font-label);}

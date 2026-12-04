@@ -1,13 +1,11 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
-import {mkdir} from 'node:fs/promises';
-import {join} from 'node:path';
 import {openReview,inside} from './review-helpers';
 import {openWorkbench,readyPlots,writes} from './workbench-helpers';
 import {roundFixtures,roundFractions} from './fixtures/tims-round';
 import {viewerKey} from '../src/lib/workspace-layout';
-const shots=process.env.TIMS_ROUND_SHOTS_DIR??'/Users/yimingzhang/Library/Application Support/Claude/side-session-notes/local_e9d5c060-5909-4bc2-9bff-301fc62d82e5/tims-view-round-2026-12-03/after';
+const shots=(globalThis as unknown as {process:{env:Record<string,string|undefined>}}).process.env.TIMS_ROUND_SHOTS_DIR;
 const key=(view:string)=>viewerKey('http://localhost:8000','invented-account',view);
-async function shot(page:Page,project:string,width:number,name:string){await mkdir(shots,{recursive:true});await page.screenshot({path:join(shots,`${project}-${width}-round2-${name}.png`)});}
+async function shot(page:Page,project:string,width:number,name:string){if(!shots)return;await page.screenshot({path:`${shots}/${project}-${width}-round3-${name}.png`});}
 async function tims(page:Page,store:Record<string,unknown>={}){
   await openReview(page,{fixtures:roundFixtures,store,persistStore:true});
   await page.getByRole('radio',{name:'TIMS',exact:true}).click();
@@ -28,23 +26,11 @@ async function moveByPointer(page:Page,header:Locator,target:Locator){
   await expect(page.locator('.drop-edge')).toBeVisible();await expect(page.locator('.drop-target')).not.toHaveCount(0);
   await page.mouse.up();
 }
-async function assertCaption(page:Page,root:Locator,_collapsed:boolean){
-  const caption=root.getByTestId('decay-basis').filter({visible:true}).first();
-  await expect(caption.getByTestId('decay-caption-lines')).toHaveCount(0);
-  const trigger=caption.getByRole('button',{name:'Decay constants and band method',exact:true});
-  await trigger.hover();await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
-  await page.mouse.move(1,1);await expect(caption.getByTestId('decay-caption-popover')).not.toBeVisible();
-  await trigger.focus();await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
-  await page.mouse.move(1,1);await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
-  await page.keyboard.press('Tab');await expect(caption.getByTestId('decay-caption-popover')).not.toBeVisible();
-  await trigger.focus();await page.keyboard.press('Enter');await expect(trigger).toHaveAttribute('aria-expanded','true');
-  const popup=caption.getByTestId('decay-caption-popover');
-  await expect(popup).toContainText('137.818 (held fixed)');await expect(popup).toContainText('first-order propagation at fixed x');
-  expect(await popup.locator('p').count()).toBe(4);
-  expect(await popup.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  const r=await position(popup),v=page.viewportSize()!;
-  expect(r.x).toBeGreaterThanOrEqual(0);expect(r.y).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(v.width);expect(r.y+r.height).toBeLessThanOrEqual(v.height);
-  await trigger.click();await expect(popup).not.toBeVisible();await trigger.evaluate(button=>button.blur());
+async function assertCaption(_page:Page,root:Locator,_collapsed:boolean){
+  await expect(root.getByTestId('decay-basis')).toHaveCount(0);
+  await expect(root.getByRole('button',{name:'Decay constants and band method',exact:true})).toHaveCount(0);
+  await expect(root.locator('label.band-option')).toHaveAttribute('title',/Jaffey.*λ238.*λ235.*137.818.*Hiess/);
+  await expect(root).not.toContainText('Band: first-order propagation at fixed x');
 }
 
 for(const [width,height] of [[1440,900],[1280,800]]){
@@ -110,7 +96,7 @@ for(const [width,height] of [[1440,900],[1280,800]]){
     if(view==='tims'){await tims(page);root=panel(page,'concordia');}
     else if(view==='review'){await openReview(page);root=page.locator('[data-review-panel=plots]');}
     else {await openWorkbench(page,{compile:true});root=page.locator('[data-panel=concordia]');}
-    await root.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)',exact:true}).check();
+    const band=root.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)',exact:true});if(!await band.isVisible())await root.getByRole('button',{name:'More plot controls',exact:true}).click();await band.check();await page.keyboard.press('Escape');
     const maximize=root.getByRole('button',{name:view==='review'?'Maximise Age & plots':'Maximize Concordia',exact:true});await maximize.click();
     await assertCaption(page,root,false);await shot(page,info.project.name,width,`${view}-caption-normal`);
     await root.getByRole('button',{name:view==='review'?'Restore Age & plots':'Restore Concordia',exact:true}).click();

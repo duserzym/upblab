@@ -65,13 +65,16 @@ export function visibleTree(tree:PanelTree,hidden:string[]):PanelTree|null {
 export function workspaceGeometry(layout:DockedWorkspace,width:number,height:number,tims:boolean,plots:PanelId[]) {
   // Compile's secondary plots have no TIMS axis/mean controls and can use
   // the existing compact plot/table heights without railing the results.
-  const sizes=tims?workspaceMinimum:{...workspaceMinimum,concordia:{x:300,y:200},ranked:{x:280,y:150},density:{x:260,y:130},table:{x:300,y:90}};
+  const sizes=tims?workspaceMinimum:{...workspaceMinimum,concordia:{x:300,y:240},ranked:{x:240,y:215},density:{x:220,y:215},table:{x:300,y:180}};
   const hasVisiblePlot=plots.some(p=>!layout.hidden.includes(p));
   const hidden=layout.hidden.filter(id=>hasVisiblePlot||id!==plots[0]);
   let tree=visibleTree(layout.tree,hidden)??workspaceTree(tims,plots,layout),reflowed=false;
   if(treeMinimum(tree,'x',sizes)>width||treeMinimum(tree,'y',sizes)>height) {
-    const fallback=visibleTree(workspaceTree(tims,plots,layout),hidden)!;
-    if(treeMinimum(fallback,'x',sizes)<=width&&treeMinimum(fallback,'y',sizes)<=height){tree=fallback;reflowed=true;}
+    const fallbackTree=!tims&&height<650&&plots.length===3
+      ? split('x',.16,'left',split('x',.78,split('y',.64,split('x',.43,plots[0],split('x',.5,plots[1],plots[2])),'table'),'right'))
+      : workspaceTree(tims,plots,layout);
+    const fallback=visibleTree(fallbackTree,hidden)!;
+    if(treeMinimum(fallback,'y',sizes)<=height&&(treeMinimum(fallback,'x',sizes)<=width||!tims&&height<650)){tree=fallback;reflowed=true;}
   }
   const options:GeometryOptions<PanelId>={minimum:sizes,collapseOrder:['right','left','table','density','ranked','concordia'],collapsed:[]};
   if(layout.leftCollapsed)options.collapsed!.push('left');

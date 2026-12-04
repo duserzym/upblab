@@ -1,3 +1,4 @@
+import { grainDisplayLabel } from './compile-labels';
 import { seriesColors } from './chart-colors';
 import type { ReviewSpot } from './review-data';
 import type { Mark } from '../components/review/plot-data';
@@ -51,7 +52,7 @@ export function grainLegend(rows: readonly ReviewSpot[]) {
   const entries = new Map<string, { id: string | null; label: string; count: number }>();
   for (const row of rows) {
     const id = row.grainId, key = id ?? '';
-    const label = id ? `${row.mountLabel || row.mountId || 'Mount not recorded'} / ${row.grainLabel ?? id}` : 'No grain link';
+    const label = id ? grainDisplayLabel(row) : 'No grain link';
     const previous = entries.get(key);
     entries.set(key, { id, label: previous && !row.mountLabel ? previous.label : label, count: (previous?.count ?? 0) + 1 });
   }

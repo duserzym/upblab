@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { measurePlotTooltip, placePlotTooltip, type TooltipSize } from './plot-tooltip';
   import { GRAIN_COLOUR, grainMarks, type GrainColourContext } from '../../lib/grain-colour';
   import { canvasColor, storedNeutralInk } from '../../lib/chart-colors';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
@@ -11,7 +12,7 @@
   import 'uplot/dist/uPlot.min.css';
   import { settings } from '../../lib/settings.svelte';
   import { dateLabel, type ReviewSpot } from '../../lib/review-data';
-  import { labelDensity, type GuideLayout } from '../../lib/concordia-labels';
+  import { labelDensity, type GuideLayout, type LabelBox } from '../../lib/concordia-labels';
   import { traceEllipse, mapEllipse, ellipseExtents, type Ellipse } from '../../lib/concordia-geometry';
   import { frameQueue } from '../../lib/animation-frame';
   import { hitGrid, type HitPoint } from './plot-hit';
@@ -25,12 +26,13 @@
   import { calendarTicks } from './plot-calendar';
   import { observePlotSize } from './plot-size';
   import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, readableAxes = false, toolbar, overflow }: {
+  let { followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, readableAxes = false, toolbar, toolbarMinWidth = 230, overflow }: {
     followGrain?: boolean;
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
     readableAxes?: boolean;
     toolbar?: Snippet;
+    toolbarMinWidth?: number;
     overflow?: Snippet;
     marks: Mark[];
     guidesForBounds?: (bounds: Bounds, toScreen: (p: Point) => Point, layout: GuideLayout) => Guide[];
@@ -143,6 +145,14 @@
   let bandHovered = $state(false);
   let hovered = $state<ReviewSpot | null>(null);
   let tooltip = $state({ x: 0, y: 0 });
+  let ageLabelBoxes: LabelBox[] = [];
+  let tooltipSize:TooltipSize={width:0,height:0};
+  let hoveredPoint={x:0,y:0};
+  function placeTooltip(){
+    const next=placePlotTooltip(hoveredPoint.x,hoveredPoint.y,width,height,tooltipSize,ageLabelBoxes);
+    if(tooltip.x!==next.x||tooltip.y!==next.y)tooltip=next;
+  }
+  function mountedTooltip(node:HTMLElement){return measurePlotTooltip(node,size=>{tooltipSize=size;placeTooltip();});}
   $effect(() => { void selected; hovered = null; });
   function pointHover(target: {spot: ReviewSpot; x: number; y: number}) {
     setHover(target.spot, target.x, target.y);
@@ -155,8 +165,8 @@
   function setHover(spot: ReviewSpot | null, x: number, y: number) {
     if (hovered?.key !== spot?.key) hovered = spot;
     if (sharedHover && review.hoveredKey !== (spot?.key ?? null)) review.hoveredKey = spot?.key ?? null;
-    const tx = Math.max(0, Math.min(width - 190, x + 8)), ty = Math.max(0, y - 45);
-    if (spot && (tooltip.x !== tx || tooltip.y !== ty)) tooltip = { x: tx, y: ty };
+    hoveredPoint={x,y};
+    if(spot)placeTooltip();
   }
   // Cached canvas targets may outlive the marks when a workspace is hidden.
   const pointTargets = $derived(currentTargets(targets, visibleKeys, visible()));
@@ -392,36 +402,11 @@
         };
       }
       const guides = plotVisibility({ marks: [], guides: guideCache.guides, hidden: hiddenKeys }).guides;
+      ageLabelBoxes=guides.flatMap(g=>g.labelBox?[g.labelBox]:[]);
+      if(hovered)placeTooltip();
       for (const guide of guides) {
-        const series = guide.seriesKey ?? '__reference__';
-        path(u, guide.path);
-        ctx.stroke();
-        if (guide.path.some(valid)) count(series, 'paths');
-        if (guide.point && valid(guide.point)) {
-          const [x, y] = pixel(u, guide.point);
-          ctx.font = `${labelPixels * dpr}px system-ui`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'alphabetic';
-          const label = guide.label ?? '';
-          const labelWidth = ctx.measureText(label).width;
-          const labelX = guide.labelBox ? (guide.labelBox.left + 2) * dpr : Math.max(u.bbox.left + 2 * dpr, Math.min(x + 4 * dpr, u.bbox.left + u.bbox.width - labelWidth - 2 * dpr));
-          const labelY = guide.labelBox ? (guide.labelBox.top + 2 + labelPixels) * dpr : Math.max(u.bbox.top + 10 * dpr, y - 4 * dpr);
-          const accepted = !!guide.labelBox || x >= u.bbox.left && x < u.bbox.left + u.bbox.width && y >= u.bbox.top && y < u.bbox.top + u.bbox.height &&
-              labels.every(p => labelX > p.x + p.width + 4 * dpr || labelX + labelWidth + 4 * dpr < p.x || Math.abs(labelY - p.y) > 14 * dpr);
-          // As in Studio, a labelled age shows its marker only when its label fits.
-          if (accepted || !label) {
-            count(series, 'points');
-            ctx.beginPath();
-            ctx.arc(x, y, 2 * dpr, 0, 2 * Math.PI);
-            ctx.fillStyle = axis;
-            ctx.fill();
-          }
-          if (accepted) {
-            ctx.fillText(label, labelX, labelY);
-            if (label) count(series, 'labels');
-            labels.push({ x: labelX, y: labelY, width: labelWidth });
-          }
-        }
+        path(u,guide.path);ctx.stroke();
+        if(guide.path.some(valid))count(guide.seriesKey??'__reference__','paths');
       }
       const pens = new Map<string, { stroke: Path2D; fill: Path2D; ellipseFill: Path2D; ellipseAlpha: number; markerAlpha: number; color: string; alpha: number; width: number; dash: number[] }>();
       // Selection changes only pens/dimming, so reuse pixel geometry and the hit grid.
@@ -505,6 +490,37 @@
           count(series, 'rings', 2);
         }
       }
+      ctx.globalAlpha=1;ctx.setLineDash([]);
+      for (const guide of guides) {
+        const series = guide.seriesKey ?? '__reference__';
+        if (guide.point && valid(guide.point)) {
+          const [x, y] = pixel(u, guide.point);
+          ctx.font = `${labelPixels * dpr}px system-ui`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          const label = guide.label ?? '';
+          const labelWidth = ctx.measureText(label).width;
+          const labelX = guide.labelBox ? (guide.labelBox.left + 2) * dpr : Math.max(u.bbox.left + 2 * dpr, Math.min(x + 4 * dpr, u.bbox.left + u.bbox.width - labelWidth - 2 * dpr));
+          const labelY = guide.labelBox ? (guide.labelBox.top + 2 + labelPixels) * dpr : Math.max(u.bbox.top + 10 * dpr, y - 4 * dpr);
+          const accepted = !!guide.labelBox || x >= u.bbox.left && x < u.bbox.left + u.bbox.width && y >= u.bbox.top && y < u.bbox.top + u.bbox.height &&
+              labels.every(p => labelX > p.x + p.width + 4 * dpr || labelX + labelWidth + 4 * dpr < p.x || Math.abs(labelY - p.y) > 14 * dpr);
+          // As in Studio, a labelled age shows its marker only when its label fits.
+          if (accepted || !label) {
+            count(series, 'points');
+            ctx.beginPath();
+            ctx.arc(x, y, 2 * dpr, 0, 2 * Math.PI);
+            ctx.fillStyle = axis;
+            ctx.fill();
+          }
+          if (accepted) {
+            ctx.save();ctx.globalAlpha=1;ctx.setLineDash([]);
+            ctx.strokeStyle=canvasColor(css,'var(--plot-bg)');ctx.lineWidth=3*dpr;ctx.lineJoin='round';
+            ctx.strokeText(label,labelX,labelY);ctx.fillStyle=axis;ctx.fillText(label,labelX,labelY);ctx.restore();
+            if (label) count(series, 'labels');
+            labels.push({ x: labelX, y: labelY, width: labelWidth });
+          }
+        }
+      }
       ctx.restore();
       // Serialize once per draw, with one record per series (never per spot).
       baseDrawn = drawn;
@@ -553,7 +569,7 @@
       calendarCache = {lo,hi,pixels,ticks}; return ticks;
     };
     const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
-      axes: [{ label: isotopeLabel(untrack(() => xLabel)), ...(readableAxes ? {labelFont: `bold ${getComputedStyle(host).getPropertyValue('--font-heading').trim()} system-ui`} : {}), labelSize: readableAxes ? 24 : compact ? 18 : 20, size: readableAxes ? 36 : compact ? 28 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(xCalendar ? {splits:(u:uPlot,_axis:number,lo:number,hi:number)=>calendarAxis(u,lo,hi).map(t=>t.value), values:(u:uPlot,vals:number[])=>{labelledDates=calendarAxis(u,u.scales.x.min!,u.scales.x.max!).filter(t=>vals.includes(t.value));const labels=new Map(labelledDates.map(t=>[t.value,t.label]));return vals.map(v=>labels.get(v)??'');}} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
+      axes: [{ label: isotopeLabel(untrack(() => xLabel)), ...(readableAxes ? {labelFont: `bold ${getComputedStyle(host).getPropertyValue('--font-heading').trim()} system-ui`} : {}), labelSize: readableAxes ? 24 : compact ? 18 : 20, size: readableAxes ? 36 : compact ? 32 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(xCalendar ? {splits:(u:uPlot,_axis:number,lo:number,hi:number)=>calendarAxis(u,lo,hi).map(t=>t.value), values:(u:uPlot,vals:number[])=>{labelledDates=calendarAxis(u,u.scales.x.min!,u.scales.x.max!).filter(t=>vals.includes(t.value));const labels=new Map(labelledDates.map(t=>[t.value,t.label]));return vals.map(v=>labels.get(v)??'');}} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
         { label: isotopeLabel(untrack(() => yLabel)), ...(readableAxes ? {labelFont:`bold ${getComputedStyle(host).getPropertyValue('--font-heading').trim()} system-ui`} : yAxisInset ? {labelFont:`bold ${axisFont}`} : {}), labelSize: readableAxes || yAxisInset ? 24 : 18, size: readableAxes ? 94 : 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
     };
@@ -791,15 +807,15 @@
 {/snippet}
 {#if compact}
   <div class="plot-toolbar">
-    <div class="primary-plot-toolbar">{@render toolbar?.()}</div>
+    {#if width >= toolbarMinWidth}<div class="primary-plot-toolbar">{@render toolbar?.()}</div>{/if}
     <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
-      <div class="quick-navigation">{@render quickNavigation()}</div>
+      {#if width >= (toolbar ? 300 : 180)}<div class="quick-navigation">{@render quickNavigation()}</div>{/if}
       <IconButton size="small" icon="more" label="More plot controls" popovertarget={navigationId} bind:element={navigationAnchor} />
     </div>
   </div>
   <div id={navigationId} popover="auto" class="panel stack plot-overflow" use:containedPopover={{anchor:()=>navigationAnchor,w:270,h:310}}>
-    <div class="overflow-toolbar">{@render toolbar?.()}</div>
-    <div class="overflow-navigation">{@render quickNavigation()}</div>
+    {#if width < toolbarMinWidth}<div class="overflow-toolbar">{@render toolbar?.()}</div>{/if}
+    {#if width < (toolbar ? 300 : 180)}<div class="overflow-navigation">{@render quickNavigation()}</div>{/if}
     <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
     {@render secondaryNavigation()}
     {@render overflow?.()}
@@ -814,6 +830,7 @@
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
+  {#if data.marks.length === 0}<p class="muted small empty-state">No stored values for these axes.</p>{/if}
   {#each offscale as group}<button type="button" class="offscale-arrow" class:left={group.edge==='left'} class:right={group.edge==='right'} class:top={group.edge==='top'} class:bottom={group.edge==='bottom'} aria-label={group.title} title={group.title}>{group.arrow} {group.marks.length}</button>{/each}
   <canvas class="hover-overlay" aria-hidden="true" bind:this={overlay}></canvas>
   {#if box}
@@ -821,7 +838,7 @@
       style:width="{Math.abs(box.start[0] - box.end[0])}px" style:height="{Math.abs(box.start[1] - box.end[1])}px"></div>
   {/if}
   {#if bandHovered}<div class="tooltip band-tooltip small" role="tooltip">{bandTitle}</div>{/if}
-  {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if filterNotes.get(hovered.key)}<br />{filterNotes.get(hovered.key)}{/if}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
+  {#if hovered && visibleKeys.has(hovered.key)}{#key hovered.key}<div class="tooltip small" data-testid="plot-point-tooltip" use:mountedTooltip class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if filterNotes.get(hovered.key)}<br />{filterNotes.get(hovered.key)}{/if}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/key}{/if}
 </div>
 {#if offscale.length}<div class="offscale-legend muted small" aria-label="Off scale spots">{#each offscale as group}<span title={group.title}>{group.marks.length} dashed spot{group.marks.length===1?'':'s'} off scale ({group.edge})</span>{/each}</div>{/if}
 <div popover="manual" role="menu" tabindex="-1" aria-label="Spot actions" class="panel stack spot-menu" bind:this={menu} use:containedPopover={{ anchor: () => menuAnchor, w: 220, h: ontoggle ? 190 : 150 }} onkeydown={menuKey}>
@@ -843,17 +860,17 @@
     title="Click to toggle; Shift-click to toggle a range; Alt/Option-click or Alt+Enter/Space to show only this sample"
     onclick={e => visibility?.toggle(sample.key, e)} onkeydown={e => visibility?.keydown(sample.key, e)}>{#if !followGrain||grainColour?.mode()!=='grain'}<i style:background={color(sample.name)}></i>{/if}{sample.name}</button>
 {/each}</div>{/if}
-{#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
+
 <style>
+  .empty-state{position:absolute;inset:40% 10% auto 20%;margin:0;text-align:center;pointer-events:none;background:var(--plot-bg);}
   .offscale-arrow{min-height:0;min-width:0;width:auto;height:auto;line-height:1.2;position:absolute;z-index:2;background:var(--plot-bg);border:1px solid var(--hairline);border-radius:var(--radius-sm);font-size:var(--font-label);padding:2px 4px;}
   .offscale-arrow.left{left:82px;top:50%;}.offscale-arrow.right{right:6px;top:50%;}.offscale-arrow.top{top:6px;left:50%;}.offscale-arrow.bottom{bottom:34px;left:50%;}
   .offscale-legend{display:flex;gap:8px;flex-wrap:wrap;flex:none;}
   .plot-toolbar{display:flex;align-items:center;gap:3px;min-height:var(--control-height);flex:none;min-width:0;white-space:nowrap;}
   .primary-plot-toolbar{display:contents;}
   .quick-navigation{display:flex;}
-  .overflow-navigation,.overflow-toolbar{display:none;}
-  @container (max-width:380px){.quick-navigation{display:none;}.overflow-navigation{display:flex;flex-wrap:wrap;}}
-  @container (max-width:230px){.primary-plot-toolbar{display:none;}.overflow-toolbar{display:flex;flex-wrap:wrap;gap:4px;}}
+  .overflow-navigation,.overflow-toolbar{display:flex;flex-wrap:wrap;gap:4px;}
+
   .compact-navigation{display:flex;align-items:center;margin-left:auto;flex:none;gap:0;}
   .plot-overflow{padding:8px;background:var(--plot-bg);color:var(--text);border:1px solid var(--hairline);font-size:var(--font-label);gap:6px;}
   .plot-overflow:not(:popover-open){display:none;}
@@ -881,5 +898,5 @@
   i { width:10px;height:10px;flex:none;border-radius:50%; }
   .band-tooltip{left:8px;bottom:8px;max-width:calc(100% - 16px)!important;max-height:calc(100% - 16px);overflow:hidden;}
   .tooltip.summary{max-width:calc(100% - 16px);box-sizing:border-box}
-  .tooltip { position:absolute;pointer-events:none;background:var(--plot-bg);border:1px solid var(--hairline);padding:5px;max-width:190px;max-height:calc(100% - 16px);overflow:hidden;overflow-wrap:anywhere; }
+  .tooltip { position:absolute;pointer-events:none;background:var(--plot-bg);border:1px solid var(--hairline);padding:5px;box-sizing:border-box;max-width:min(202px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:hidden;overflow-wrap:anywhere; }
 </style>

@@ -23,20 +23,20 @@
 <style>
   .workspace-panel { container-type:inline-size; contain: layout paint; isolation: isolate; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
   .focused { border-color: color-mix(in srgb, var(--accent) 65%, var(--hairline)); }
-  header { min-height: var(--control-height); flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding: 2px 6px 2px 8px; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); min-width: 0; }
+  header { min-height: var(--control-height); flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 5px; padding: 2px 6px 2px 8px; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); min-width: 0; }
   .movable { cursor: grab; touch-action: none; }
   .movable:hover { background: color-mix(in srgb, var(--row-hover) 70%, color-mix(in srgb, var(--bg) 52%, var(--plot-bg))); }
   .movable:active { cursor: grabbing; }
   .drag-grip { flex: none; color: var(--text-faint); font-size: var(--font-label); line-height: 1; user-select: none; }
   .movable:hover .drag-grip { color: var(--text-muted); }
-  h2 { flex: 1; min-width: 60px; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; white-space: normal; overflow-wrap: anywhere; margin: 0; }
+  h2 { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
   .actions { margin-left: auto; display: flex; align-items: center; gap: 1px; flex: none; color: var(--text-muted); }
   .panel-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; padding: 6px 8px; gap: 5px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .panel-content[hidden] { display: none; }
   .workspace-panel[data-panel=left] .panel-content { padding: 6px; gap: 4px; }
   .workspace-panel[data-panel=concordia] .panel-content, .workspace-panel[data-panel=ranked] .panel-content, .workspace-panel[data-panel=density] .panel-content { scrollbar-gutter: auto; padding: 4px 6px 6px; gap: 3px; }
   .collapsed header { height: 100%; min-height: 28px; flex-direction: column-reverse; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; padding: 6px 0; border-bottom: 0; background: color-mix(in srgb, var(--bg) 65%, var(--plot-bg)); }
-  .collapsed h2 { writing-mode: vertical-rl; min-width: 0; flex: 0; color: var(--text-muted); font-weight: 550; }
+  .collapsed h2 { writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; min-width: 0; flex: 0 1 auto; color: var(--text-muted); font-weight: 550; }
   .collapsed .actions { margin: 0; flex-direction: column; align-items: center; }
   .horizontal-rail header { flex-direction: row; padding: 0 6px; height: 28px; min-height: 28px; }
   .horizontal-rail h2 { writing-mode: horizontal-tb; }

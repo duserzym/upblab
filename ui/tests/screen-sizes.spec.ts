@@ -136,3 +136,30 @@ test('Individual results keeps words whole and scrolls inside its saved narrow p
  expect((await first.boundingBox())!.x).toBeCloseTo(before!.x,0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('compact chrome keeps tab names, a recognizable account and exactly one oversight control',async({page})=>{
+ await start(page);
+ for(const width of [1280,1147,1024]){
+  await page.setViewportSize({width,height:800});
+  const bar=page.locator('header.bar');
+  await expect.poll(()=>bar.locator('.tab-label').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().width>0).length)).toBeGreaterThanOrEqual(5);
+  await expect(bar.locator('.account-avatar')).not.toBeEmpty();
+  if(width>=1280)await expect(bar.getByTestId('app-version')).toBeVisible();
+  const select=bar.getByRole('combobox',{name:'View as',exact:true}),more=bar.getByRole('button',{name:'More: View as…',exact:true});
+  expect(Number(await select.isVisible())+Number(await more.isVisible())).toBe(1);
+  if(await select.isVisible())await expect(select.locator('option:checked')).toHaveText('View as: Self');
+ }
+});
+test('a signed out narrow header does not render oversight overflow',async({page})=>{
+ await page.setViewportSize({width:480,height:640});await start(page,false);
+ await expect(page.locator('.scope-more')).toHaveCount(0);await expect(page.locator('.scope-in-navigation')).toHaveCount(0);
+});
+
+for(const width of [1512,1024])test(`TIMS navigation names stay on one line at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:800});await start(page);await view(page,'TIMS');
+ const nav=page.getByRole('navigation',{name:'TIMS sections',exact:true});
+ for(const name of ['Review by sample','Import pick notes']){
+  const button=nav.getByRole('button',{name,exact:true});await expect(button).toBeVisible();
+  expect(await button.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);return range.getClientRects().length;})).toBe(1);
+ }
+});

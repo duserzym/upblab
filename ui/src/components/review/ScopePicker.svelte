@@ -31,7 +31,7 @@
   const preferred = $derived(resolvedRun(runs));
   const runChoices = $derived(preferred ? [{ value: 'preferred', run: preferred, alias: true }, ...runs.map(run => ({ value: run.id, run, alias: false }))] : []);
   const lengths = $derived(open === 'scope' ? columns.map(c => c.length) : [runChoices.length]);
-  const runValue = $derived(resolved ? `Started: ${formatRunTime(resolved.started_at)}. Run: ${resolved.id.slice(0, 8)}` : 'No complete runs');
+  const runValue = $derived(resolved ? `${formatRunTime(resolved.started_at)} · ${resolved.id.slice(0, 12)}` : 'No complete runs');
   $effect(() => {
     if (active && settings.loaded && review.state === 'ready' && !review.scope && !prompted) {
       prompted = true;
@@ -109,7 +109,7 @@
           aria-expanded={open === 'run'} aria-controls="review-picker-drawer" title={runValue} bind:this={runField} onclick={() => void toggle('run')}>
           <span class="leading"><MethodIcon kind="run" size={16} /></span>
           <span class="field-text"><small>Run</small><span class="value">{runValue}</span></span>
-          {#if resolved}{@const badge = runBadge(resolved, runs)}<span class="badge facts {badge.tone}">{badge.text}</span>{/if}
+          {#if resolved}{@const badge = runBadge(resolved, runs)}<span class="badge {badge.tone}">{badge.text}</span>{/if}
           {@render icon('m5 7 5 5 5-5', 'chevron')}
         </button>
       {/if}
@@ -210,8 +210,8 @@
   .badge.warning {background:color-mix(in srgb,var(--warning) 10%,transparent);}
   .neutral {color:var(--text-muted);}
   .empty {font-size:var(--font-label);margin:8px 0;}
-  @container (max-width:1100px) {.field-text small {display:none;}.run-field {max-width:180px;}}
-  @container (max-width:1200px) {.picker-field .facts {display:none;}}
+  @container (max-width:1100px) {.field-text small {display:none;}.run-field {flex:1 1 0;max-width:none;}}
+  @container (max-width:1320px) {.picker-field .facts {display:none;}}
   @container (max-width:1000px) {.leading {display:none;}}
   @container (max-width:700px) {.scope-columns {grid-template-columns:minmax(0,1fr);}.option {flex-wrap:wrap;}.run-badges {margin-left:0;}}
 </style>

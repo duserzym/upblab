@@ -9,13 +9,10 @@ export type Rect = { x: number; y: number; width: number; height: number };
 type Divider = { path: Path; rect: Rect; area: Rect; axis: Axis; position: number; minRatio: number; maxRatio: number };
 export const gap = 8;
 
-export function defaultLayout(images: boolean, dataWidth = 42): Layout {
-  if (images) return { axis: 'x', ratio: 0.17, first: 'spots', second: {
-    axis: 'x', ratio: dataWidth / 100, first: 'plots',
-    second: { axis: 'y', ratio: 0.45, first: 'images', second: 'details' },
-  } };
-  return { axis: 'x', ratio: 0.20,
-    first: { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' }, second: 'plots' };
+export function defaultLayout(images: boolean, _dataWidth = 42): Layout {
+  const rail: Layout = {axis:'y',ratio:.58,first:'spots',second:'details'};
+  return {axis:'x',ratio:.16,first:rail,second:images
+    ? {axis:'x',ratio:.82,first:'plots',second:'images'} : 'plots'};
 }
 
 export const presets = ['Balanced', 'Plots focus', 'Image focus'] as const;
@@ -23,7 +20,7 @@ export type Preset = typeof presets[number];
 
 export function presetLayout(name: Preset, images: boolean): Layout {
   if (name === 'Balanced' || name === 'Image focus' && !images) return defaultLayout(images);
-  if (images) return defaultLayout(true, name === 'Image focus' ? 34 : 58);
+  if (images) return {axis:'x',ratio:.16,first:{axis:'y',ratio:.58,first:'spots',second:'details'},second:{axis:'x',ratio:name==='Image focus'?.42:.88,first:'plots',second:'images'}};
   return { axis: 'x', ratio: 0.18,
     first: { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' }, second: 'plots' };
 }
@@ -31,25 +28,6 @@ export function presetLayout(name: Preset, images: boolean): Layout {
 export function equalLayout(a: Layout, b: Layout): boolean {
   if (typeof a === 'string' || typeof b === 'string') return a === b;
   return a.axis === b.axis && a.ratio === b.ratio && equalLayout(a.first, b.first) && equalLayout(a.second, b.second);
-}
-
-// Match only the exact old preset trees. A changed divider or dock position is
-// user-owned. Reading migrates in memory; settings are saved only on an edit.
-export function migrateSplitLayout(layout: Layout, dataWidth: number): Layout {
-  const sidebar: Layout = { axis: 'y', ratio: 0.62, first: 'spots', second: 'details' };
-  for (const name of presets) {
-    const ratio = name === 'Balanced' ? dataWidth / 100 : name === 'Plots focus' ? 0.7 : 0.38;
-    const old: Layout = { axis: 'x', ratio: name === 'Balanced' ? 0.2 : 0.18, first: sidebar,
-      second: { axis: 'x', ratio, first: 'plots', second: 'images' } };
-    if (equalLayout(layout, old)) return name === 'Balanced' ? defaultLayout(true, dataWidth === 50 ? 42 : dataWidth) : presetLayout(name, true);
-  }
-  for (const [oldShare, name] of [[50, 'Balanced'], [70, 'Plots focus'], [38, 'Image focus']] as const) {
-    const previous: Layout = { axis: 'x', ratio: 0.17, first: 'spots', second: {
-      axis: 'x', ratio: oldShare / 100, first: 'plots', second: { axis: 'y', ratio: 0.6, first: 'images', second: 'details' },
-    } };
-    if (equalLayout(layout, previous)) return presetLayout(name, true);
-  }
-  return layout;
 }
 
 // Ratios reset only when the entire topology still corresponds to the default.
@@ -84,7 +62,14 @@ export function readLayout(raw: string, images: boolean, dataWidth: number): Lay
   try {
     const parsed: unknown = JSON.parse(raw);
     const value: unknown = parsed && typeof parsed === 'object' && 'tree' in parsed ? (parsed as {tree:unknown}).tree : parsed;
-    if (valid(value) && seen.size === (images ? 4 : 3)) return images ? migrateSplitLayout(value, dataWidth) : value;
+    if (valid(value) && seen.size === (images ? 4 : 3)) {
+      // Review-only v2: repair legacy layouts whose plot was squeezed. Keep
+      // useful custom layouts and every TIMS workspace untouched.
+      const version = parsed && typeof parsed === 'object' && 'version' in parsed ? (parsed as {version:number}).version : 1;
+      const plot = geometry(value,1512,800).tiles.plots;
+      if (version < 2 && plot && plot.width * plot.height < 1512 * 800 * .55) return defaultLayout(images);
+      return value;
+    }
   } catch { /* Use the default if settings were edited or corrupted. */ }
   return defaultLayout(images, dataWidth);
 }
@@ -122,8 +107,8 @@ export function resize<P extends string>(layout: Layout<P>, path: Path, ratio: n
 }
 
 export const minimum = {
-  spots: { x: 220, y: 108 }, plots: { x: 320, y: 240 },
-  details: { x: 240, y: 92 }, images: { x: 320, y: 240 },
+  spots: { x: 190, y: 108 }, plots: { x: 320, y: 390 },
+  details: { x: 190, y: 92 }, images: { x: 200, y: 240 },
 };
 export const railSize = 28;
 

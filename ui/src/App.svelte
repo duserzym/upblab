@@ -251,10 +251,10 @@
       {#each tabs as t (t.id)}
         <button class="btn" aria-current={shell.view === t.id ? 'page' : undefined} onclick={() => { navigationPopup?.hidePopover(); shell.show(t.id); }}>{t.label}</button>
       {/each}
-      <button class="btn scope-in-navigation" popovertarget="shell-scope">View as…</button>
+      {#if identity.signedIn && (identity.account?.can_view_as || oversight.viewAs)}<button class="btn scope-in-navigation" popovertarget="shell-scope">More: View as…</button>{/if}
     </div>
     <div id="shell-scope" class="shell-scope" onbeforetoggle={e => chromeToggle(e, 'shell-scope')}><ViewAsControl /></div>
-    <button class="tab scope-more" class:viewing={!!oversight.viewAs} aria-label={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} popovertarget="shell-scope"><Icon kind="person" /></button>
+    {#if identity.signedIn && (identity.account?.can_view_as || oversight.viewAs)}<button class="tab scope-more" class:viewing={!!oversight.viewAs} aria-label={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'More: View as…'} title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} popovertarget="shell-scope"><Icon kind="person" /></button>{/if}
     <div class="bar-right">
     <CheckUpdatesButton />
     {#if opener.dragging}
@@ -270,7 +270,7 @@
         title={identity.signedIn ? 'Open your account' : `Sign in to ${identity.target.server}`}
         onclick={() => identity.signedIn ? shell.show('account') : (identity.dialog = true)}
       >
-        {#if identity.signedIn}<span class="dot" aria-hidden="true" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-name" title={identity.label}>{identity.label}</span><span id="account-connection" hidden>{connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'Account offline or server unavailable' : 'Signed in'}</span>{:else}<span class="dot" aria-hidden="true" style="background:var(--warning)"></span><span class="account-name">Sign in</span>{/if}
+        {#if identity.signedIn}<span class="dot" aria-hidden="true" style="background: {connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'var(--warning)' : 'var(--ok)'}"></span><span class="account-avatar" aria-hidden="true">{identity.label.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase()}</span><span class="account-name" title={identity.label}>{identity.label}</span><span id="account-connection" hidden>{connectivity.state === 'offline' || connectivity.state === 'server-error' ? 'Account offline or server unavailable' : 'Signed in'}</span>{:else}<span class="dot" aria-hidden="true" style="background:var(--warning)"></span><span class="account-avatar" aria-hidden="true"><Icon kind="person" /></span><span class="account-name">Sign in</span>{/if}
       </button>
     {:else}<span class="connection-unconfigured" role="status" aria-label="No server configured" title="No server configured"><span class="dot" aria-hidden="true" style="background:var(--text-muted)"></span></span>{/if}
     <IconButton icon="settings" label="Settings" title="Settings (Ctrl/⌘ ,)" aria-pressed={shell.view === 'settings'}

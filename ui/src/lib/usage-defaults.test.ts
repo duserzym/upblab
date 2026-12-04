@@ -35,7 +35,9 @@ it('retains the preferred axis when another dataset needs a temporary fallback',
 });
 it('places Individual results below Ranked dates and right of Fraction details by default',()=>{
   const compileIds:PanelId[]=['concordia','ranked','density'];
-  expect(workspaceGeometry(defaultDocked(false,compileIds,1280),1200,500,false,compileIds).collapsed).toEqual([]);
+  const compact=workspaceGeometry(defaultDocked(false,compileIds,1280),1200,500,false,compileIds);
+  expect(compact.rails.table).toBeUndefined();expect(compact.tiles.table!.height).toBeGreaterThanOrEqual(180);
+  for(const id of compileIds)expect(compact.tiles[id]!.height).toBeGreaterThanOrEqual(215);
   for(const [width,height] of [[1200,580],[1360,680]]){
     const geo=workspaceGeometry(defaultDocked(true,ids,width),width,height,true,ids),t=geo.tiles;
     expect(geo.collapsed).toEqual([]);expect(t.table!.x).toBeGreaterThan(t.right!.x);expect(t.table!.y).toBeGreaterThan(t.ranked!.y);

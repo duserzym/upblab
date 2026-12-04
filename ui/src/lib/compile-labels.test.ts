@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./review-results-api',()=>({resultRead:vi.fn()}));
 import { resultRead } from './review-results-api';
-import { CompileLabels } from './compile-labels';
+import { CompileLabels, grainDisplayLabel } from './compile-labels';
 import { normalise } from './review-data';
 beforeEach(()=>{vi.mocked(resultRead).mockReset();});
 it('uses picker names without a read, and resolves a recalled sample outside the first search page',async()=>{
@@ -47,4 +47,11 @@ it('merges a second mount arriving during the first read without exceeding the s
  expect(published['arriving-0']).toBe('Label arriving-0');expect(published.first).toBe('First mount');
  expect(resultRead).toHaveBeenCalledTimes(20);expect(Object.keys(published)).toHaveLength(20);
  expect(published['arriving-19']).toBeUndefined();
+});
+
+it('uses shared human grain labels with explicit unloaded names and never UUID fallbacks',()=>{
+ const id='11111111-2222-4333-8444-555555555555';
+ expect(grainDisplayLabel({mountLabel:undefined,grainLabel:id})).toBe('mount not loaded / grain not loaded');
+ expect(grainDisplayLabel({mountLabel:id,grainLabel:'G12'})).toBe('mount not loaded / G12');
+ expect(grainDisplayLabel({mountLabel:'Named mount',grainLabel:'G12'})).toBe('Named mount / G12');
 });

@@ -1,16 +1,17 @@
 /** Measure the actual single-row content, including staff scope and long names.
- * CSS defines successive priorities: version, text widths, icon tabs, scope
- * overflow, navigation overflow. Reset and settle synchronously before paint;
+ * CSS tightens spacing, then yields brand/scope before tab labels and
+ * navigation overflow. Reset and settle synchronously before paint;
  * no saved state or viewport breakpoint can strand a control after a resize.
  */
 export function fitChrome(node: HTMLElement) {
-  let frame = 0, stopped = false;
+  let frame = 0, stopped = false, observedWidth = -1;
   const fit = () => {
     frame = 0;
     if (!node.clientWidth) return;
     const scope = node.querySelector<HTMLElement>('.shell-scope');
-    // A resize closes top-layer menus before their anchors move.
-    node.querySelectorAll<HTMLElement>(':popover-open').forEach(p => p.hidePopover());
+    // Content updates (download status, notes, account names) must never
+    // dismiss a menu. Popover components reposition their own anchors.
+    if(scope?.matches(':popover-open'))return;
     scope?.removeAttribute('popover');
     let level = 0;
     for (; level < 5; level++) {
@@ -18,20 +19,27 @@ export function fitChrome(node: HTMLElement) {
       if (node.scrollWidth <= node.clientWidth) break;
     }
     node.dataset.fit = String(level);
-    if (level >= 4) scope?.setAttribute('popover', 'auto');
+    if (level >= 3) scope?.setAttribute('popover', 'auto');
   };
   const schedule = () => { if (!frame && !stopped) frame = requestAnimationFrame(fit); };
-  const size = new ResizeObserver(schedule);
+  const size = new ResizeObserver(() => {
+    // Integer geometry ignores subpixel font/scrollbar noise and height-only
+    // notifications. One scheduled frame covers a burst of real width changes.
+    const width=Math.round(node.clientWidth);
+    if(width!==observedWidth){observedWidth=width;schedule();}
+  });
   size.observe(node);
   // Account/scope/permission and tab changes can alter intrinsic widths even
   // without a window resize. Ignore our own data-fit/popover/style mutations.
   const content = new MutationObserver(records => {
-    if (records.some(record => !(record.target instanceof Element ? record.target : record.target.parentElement)?.closest('[popover]'))) schedule();
+    if (records.some(record => !(record.target instanceof Element ? record.target : record.target.parentElement)?.closest('[popover],.updates-popover'))) schedule();
   });
   content.observe(node, {subtree:true, childList:true, characterData:true});
+  const closed=(event:Event)=>{if(event.target instanceof Element&&event.target.matches('.shell-scope')&&(event as ToggleEvent).newState==='closed')schedule();};
+  node.addEventListener('toggle',closed,true);
   void document.fonts.ready.then(schedule);
   fit();
-  return {destroy() { stopped=true; cancelAnimationFrame(frame); size.disconnect(); content.disconnect(); }};
+  return {destroy() { stopped=true; cancelAnimationFrame(frame); size.disconnect(); content.disconnect(); node.removeEventListener('toggle',closed,true); }};
 }
 
 /** Content headers may use another line when their actual controls need it.

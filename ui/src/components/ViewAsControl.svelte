@@ -26,7 +26,7 @@
         const person = viewAccounts.rows.find(p => p.username === e.currentTarget.value);
         if (person) oversight.select({ username: person.username, name: person.display_name || person.username });
       }}>
-        <option value="">Your own view</option>
+        <option value="">View as: Self</option>
         {#each viewAccounts.rows as person (person.id)}
           <option value={person.username}>{person.display_name || person.username} ({person.username})</option>
         {/each}

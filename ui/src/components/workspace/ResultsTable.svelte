@@ -3,9 +3,10 @@
   import Facts from '../ui/Facts.svelte';
   import { formatTimsPair, formatTimsRatio, formatTimsMetric, timsPairTitle } from '../../lib/tims-reduction-display';
   import type { Revision } from '../../lib/tims-reduction-api';
+  import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import type { ReviewSpot } from '../../lib/review-data';
-  let { rows, selected, onselect, capsules = {}, timsRevisions = {}, viewer = 'review-tims', filterNotes = new Map<string,string>() }: {filterNotes?:ReadonlyMap<string,string>;rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;capsules?:Record<string,string>;timsRevisions?:Record<string,Revision>;viewer?:string}=$props();
+  let { rows, selected, onselect, capsules = {}, timsRevisions = {}, viewer = 'review-tims', filterNotes = new Map<string,string>(), toolbar }: {toolbar?:Snippet;filterNotes?:ReadonlyMap<string,string>;rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;capsules?:Record<string,string>;timsRevisions?:Record<string,Revision>;viewer?:string}=$props();
   let table=$state<HTMLTableElement>();
   const ratios=$derived(usageRead(viewer).ratios);
   const axes=$derived(ratios?['206Pb/238U','207Pb/235U','207Pb/206Pb']:['206Pb/238U date','207Pb/235U date','207Pb/206Pb date']);
@@ -26,7 +27,7 @@
     e.preventDefault();const i=rows.findIndex(r=>r.key===selected),next=e.key==='Home'?0:e.key==='End'?rows.length-1:Math.max(0,Math.min(rows.length-1,i+(e.key==='ArrowDown'?1:-1)));onselect(rows[next]);
   }
 </script>
-<div class="row table-tools"><button class="btn" aria-pressed={!ratios} onclick={()=>void usageSave(viewer,{ratios:false})}>Dates</button><button class="btn" aria-pressed={ratios} onclick={()=>void usageSave(viewer,{ratios:true})}>Ratios</button><span class="muted"><Facts values={{Uncertainty: ratios?rows.some(row=>!!timsCells(row))?'TIMS relative 2σ %, LA absolute 2σ':'Ratios ± absolute 2σ':'Ma ± 2σ', Loaded: rows.length}} /></span><button class="btn" disabled={!rows.length} onclick={()=>onselect(rows[(rows.findIndex(r=>r.key===selected)+1)%rows.length])}>Next fraction</button></div>
+<div class="row table-tools">{@render toolbar?.()}<button class="btn" aria-pressed={!ratios} onclick={()=>void usageSave(viewer,{ratios:false})}>Dates</button><button class="btn" aria-pressed={ratios} onclick={()=>void usageSave(viewer,{ratios:true})}>Ratios</button><span class="muted"><Facts values={{Uncertainty: ratios?rows.some(row=>!!timsCells(row))?'TIMS relative 2σ %, LA absolute 2σ':'Ratios ± absolute 2σ':'Ma ± 2σ', Loaded: rows.length}} /></span><button class="btn" disabled={!rows.length} onclick={()=>onselect(rows[(rows.findIndex(r=>r.key===selected)+1)%rows.length])}>Next fraction</button></div>
 <div class="table-scroll">
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Arrow keys navigate the linked result selection) -->
 <table bind:this={table} tabindex="0" onkeydown={keydown} aria-label="Individual results"><thead><tr><th>Fraction / spot (capsule)</th><th>Sample</th>{#each axes as axis}<th>{axis.replace(' date','')} {ratios?'ratio':'(Ma)'}</th>{/each}<th>rho</th><th>Pbc (pg)</th><th>% disc</th></tr></thead><tbody>
@@ -39,7 +40,7 @@
   .table-tools .btn:last-child { margin-left: auto; }
   .table-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
   table { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-label); font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  th, td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
   th { position: sticky; top: 0; z-index: 1; background: var(--plot-bg); font-weight: 600; color: var(--text-muted); line-height: 1.25; vertical-align: bottom; white-space: nowrap; overflow-wrap: normal; word-break: normal; border-bottom-color: color-mix(in srgb, var(--text) 16%, transparent); }
   th:first-child { width: 180px; }
   th:first-child,td:first-child {position:sticky;left:0;background:var(--plot-bg);z-index:1;}

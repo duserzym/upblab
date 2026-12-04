@@ -84,7 +84,7 @@ for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640
       await expect(scopeField.locator('.value')).toBeVisible();
       await expect(scopeField.locator('.value')).toHaveText(session.session_key);
       await expect(runField.locator('.value')).toBeVisible();
-      await expect(runField.locator('.value')).toContainText('Started:');
+      await expect(runField.locator('.value')).toContainText('·');
       await expect.poll(() => problems(page, 'Review LA-ICP-MS')).toEqual([]);
       await page.getByRole('radio', { name: 'TIMS', exact: true }).click();
       await iconSize(page.locator('[data-design-header="review-tims"] [data-method-icon="tims"]'), 24);
