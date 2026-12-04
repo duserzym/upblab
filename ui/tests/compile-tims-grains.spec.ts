@@ -43,6 +43,16 @@ async function fitRange(page:Page,panel:string,axis:'x'|'y',low:number,high:numb
  const bounds=JSON.parse((await chart.getAttribute('data-viewport'))!);
  expect(bounds[axis][0]).toBeGreaterThan(low);expect(bounds[axis][1]).toBeLessThan(high);
 }
+async function fittedRankedRange(page:Page,low:number,high:number){
+ const chart=root(page).locator('[data-panel=ranked] [data-testid=review-plot]');
+ await expect.poll(async()=>{
+  const bounds=JSON.parse((await chart.getAttribute('data-viewport'))!);
+  const height=await chart.evaluate(node=>node.getBoundingClientRect().height);
+  // RankedDates adds 10 px around the 8% data fit, using height - 60.
+  const pixelFactor=1+20/Math.max(1,height-80);
+  return bounds.y[0]<=low&&bounds.y[1]>=high&&bounds.y[1]-bounds.y[0]<=(high-low)*1.16*pixelFactor+1;
+ }).toBe(true);
+}
 async function csv(page:Page){
  // Observe the exact Blob delivered to the browser's download boundary.
  await page.evaluate(()=>{
@@ -94,4 +104,71 @@ for(const [width,height] of [[1512,982],[1440,900],[1280,800]])test(`TIMS-dated 
  await expect.poll(()=>captureLabels(page)).toEqual(labels);
  await filter.check();await assertFocused(page);await expect.poll(()=>problems(page,'Compile TIMS restart')).toEqual([]);
  const paths=(await writes(page)).map(write=>write.path);expect(paths).toEqual([]);
+});
+
+// Authored before the production fix. The contract-shaped rows deliberately
+// omit fixture-only basis/accepted flags and include nullable run timestamps.
+test('saved real-structure compilation shows all dated grains with stored TIMS ellipses',async({page})=>{
+ const {availableAnalysisFixtures:realFixtures,realSaved,realGrains}=await import('./fixtures/compile-real-shape');
+ await openReview(page,{fixtures:realFixtures,persistStore:true});
+ await page.getByRole('tab',{name:'Compile',exact:true}).click();
+ const compile=root(page);await compile.getByLabel('Colour',{exact:true}).selectOption('grain');
+ await compile.getByLabel('Choose compilation',{exact:true}).click();
+ await compile.getByLabel('Saved compilations',{exact:true}).selectOption(realSaved.id);
+ await compile.getByRole('checkbox',{name:'Grains with TIMS dates',exact:true}).check();
+ await expect(compile.getByRole('status').filter({hasText:'grains with TIMS dates'})).toHaveText('3 grains with TIMS dates · 9 laser spots · 3 TIMS fractions');
+ await expect(targets(page)).toHaveCount(12);
+ const inks=[];
+ for(const grain of realGrains){const styles=await targets(page).evaluateAll((nodes,id)=>nodes.filter(n=>n.getAttribute('data-grain-id')===id).map(n=>JSON.parse(n.getAttribute('data-grain-style')!)),grain);expect(styles.length).toBeGreaterThanOrEqual(3);expect(new Set(styles.map(s=>s.ink)).size).toBe(1);inks.push(styles[0].ink);}
+ expect(new Set(inks).size).toBe(3);
+ await fittedRankedRange(page,601,623.4);await fitRange(page,'density','x',595,630);
+ await fitRange(page,'concordia','x',.7,.9);
+ await expect(compile.getByRole('checkbox',{name:'Include TIMS · 2026-10-12 · 3 fractions',exact:true})).toBeChecked();
+ await expect(compile.locator('.dataset').filter({has:page.locator('input[aria-label="Include TIMS · 2026-10-12 · 3 fractions"]')})).toContainText('2026');
+ await expect(compile).toContainText('stored 2σ');
+ const expand=compile.getByRole('button',{name:'Expand Datasets & filters',exact:true});if(await expand.isVisible())await expand.click();
+ const source=compile.getByRole('region',{name:'Datasets & filters',exact:true});
+ await expect(source.getByRole('checkbox',{name:'Accepted only',exact:true}).nth(0)).toBeChecked();
+ await expect.poll(()=>problems(page,'Real structure TIMS')).toEqual([]);
+});
+
+test('real-structure source filters mark all linked laser spots and retain explicit rejection controls',async({page})=>{
+ const {realFixtures,realSaved,realSample,realLaser,realDates}=await import('./fixtures/compile-real-shape');
+ const rows=realLaser.map((r,i)=>({...r,...(i<6?{preferred_date_pass:false}:i===8?{'disc%':11,preferred_date:660,'206Pb/238U_age':660}:{})}));
+ const fixtures={...realFixtures,[`/v1/samples/${realSample}/results?limit=200`]:{rows},
+  '/v1/tims/reduction/date-revisions/details':{items:realDates.map((d,i)=>i===2?{...d,canonical_results:'{"accepted":false}'}:d),missing_ids:[],remaining_ids:[],too_large_ids:[],partial:false}};
+ await openReview(page,{fixtures,persistStore:true});await page.getByRole('tab',{name:'Compile',exact:true}).click();
+ const compile=root(page);await compile.getByLabel('Choose compilation',{exact:true}).click();await compile.getByLabel('Saved compilations',{exact:true}).selectOption(realSaved.id);
+ await compile.getByRole('checkbox',{name:'Grains with TIMS dates',exact:true}).check();
+ const status=compile.getByRole('status').filter({hasText:'grains with TIMS dates'});
+ await expect(status).toHaveText('3 grains with TIMS dates · 9 laser spots (7 outside dataset filters, dashed) · 3 TIMS fractions');
+ await expect(targets(page)).toHaveCount(12);
+ await expect(compile.locator('[data-panel=concordia] .point-target[data-filtered=true]')).toHaveCount(7);
+ const filtered=targets(page).locator('xpath=self::*[@data-filtered="true"]');
+ for(const style of await filtered.evaluateAll(nodes=>nodes.map(node=>JSON.parse(node.getAttribute('data-grain-style')!)))){expect(style.dash).toEqual([4,3]);expect(style.ellipseFillOpacity).toBe(.025);expect(style.markerFillOpacity).toBe(.2);}
+ await expect(filtered.first()).toHaveAttribute('title','Hidden by dataset filter: not accepted');
+ await expect(compile.locator('[data-panel=concordia] .point-target[title="Hidden by dataset filter: |disc| > 10 %"]')).toHaveCount(1);
+ const table=compile.getByRole('table',{name:'Individual results'});
+ await expect(table.locator('tbody tr')).toHaveCount(12);await expect(table.locator('tbody tr[data-filtered=true]')).toHaveCount(7);
+ await expect(table).toContainText('Hidden by dataset filter: |disc| > 10 %');
+ await fittedRankedRange(page,601,661);
+ const density=compile.locator('[data-panel=density] [data-testid=review-plot]');
+ await expect.poll(async()=>JSON.parse((await density.getAttribute('data-viewport'))!).x[1]).toBeGreaterThanOrEqual(660);
+ const expand=compile.getByRole('button',{name:'Expand Datasets & filters',exact:true});if(await expand.isVisible())await expand.click();
+ const tims=compile.locator('.dataset:has(input[aria-label^="Include z3"])');
+ await expect(tims.getByRole('checkbox',{name:'Include z3 · Unknown analysis date',exact:true})).toBeChecked();
+ await expect(tims.locator('.dataset-title')).toContainText('Unknown analysis date');
+ await expect(tims.locator('.dataset-method')).toContainText('Not recorded');
+ await tims.getByRole('checkbox',{name:'Show rejected grey',exact:true}).uncheck();
+ await expect(status).toHaveText('3 grains with TIMS dates · 9 laser spots (7 outside dataset filters, dashed) · 2 TIMS fractions');
+ await expect(targets(page)).toHaveCount(11);
+ const unknownTims=compile.locator('.dataset:has(input[aria-label^="Include z1"])');
+ await unknownTims.getByRole('checkbox',{name:'Accepted only',exact:true}).check();
+ await expect(status).toHaveText('3 grains with TIMS dates · 9 laser spots (7 outside dataset filters, dashed) · 2 TIMS fractions');
+ await expect(targets(page)).toHaveCount(11);
+ await expect(table.locator('tbody tr')).toHaveCount(11);
+ await compile.getByRole('checkbox',{name:'Grains with TIMS dates',exact:true}).uncheck();
+ await expect(compile.locator('.point-target[data-filtered=true]')).toHaveCount(0);
+ await expect(targets(page)).toHaveCount(309);
+ await expect.poll(()=>problems(page,'Real structure filters')).toEqual([]);
 });

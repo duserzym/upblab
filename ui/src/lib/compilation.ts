@@ -34,7 +34,9 @@ export function accepted(row:ReviewSpot): boolean | null {
 export function filteredRows(dataset: Dataset) {
   const f=dataset.ref.filters;
   return dataset.rows.filter(row=> {
-    if (f.accepted_only && accepted(row)!==true || accepted(row)===false && !f.show_rejected_grey) return false;
+    const decision=accepted(row);
+    // TIMS commonly has no acceptance flag: absence is not a rejection.
+    if (f.accepted_only && (dataset.ref.kind.startsWith('tims')?decision===false:decision!==true) || decision===false && !f.show_rejected_grey) return false;
     const disc = row.values['disc%'];
     return f.disc_max_pct===null || typeof disc==='number' && Math.abs(disc)<=f.disc_max_pct;
   });
@@ -48,27 +50,38 @@ export function basisWarnings(datasets:Dataset[],level:string):string[] {
     if(values.size>1) warnings.push(`${label} differs between datasets.`);
   }
   for(const d of datasets) {
-    if(d.rows.some(r=>accepted(r)===null))warnings.push(`${d.ref.label}: acceptance not recorded for some results${d.ref.filters.accepted_only?'; excluded by Accepted only':''}.`);
+    if(d.rows.some(r=>accepted(r)===null))warnings.push(`${d.ref.label}: acceptance not recorded for some results${d.ref.kind.startsWith('tims')?'; retained for TIMS when no rejection is recorded':d.ref.filters.accepted_only?'; excluded by Accepted only':''}.`);
     if(basisValue(d.basis.uncertainty).includes('not recorded'))warnings.push(`${d.ref.label}: uncertainty components not recorded.`);
+    if(usesStoredUncertainty(d,level))warnings.push(`${d.ref.label}: showing stored 2σ; internal/systematic components are not recorded.`);
     if(!supportsLevel(d,level)) warnings.push(`${d.ref.label}: ${level==='internal'?'internal uncertainties':'uncertainties with systematics'} not recorded; excluded from plots.`);
     if(d.ref.filters.disc_max_pct!==null && d.rows.some(r=>typeof r.values['disc%']!=='number')) warnings.push(`${d.ref.label}: results without stored discordance are excluded by the filter.`);
   }
   return warnings;
 }
+/** The default view may show explicitly stored TIMS 2σ as recorded. This is
+ * never an internal or systematic uncertainty claim, including in CSV. */
+export const storedUncertaintyLabel='Stored 2σ; components not recorded';
+export function usesStoredUncertainty(d:Dataset,level:string):boolean {
+  return level==='internal'&&d.ref.kind.startsWith('tims')&&d.basis.stored_2sigma_available===true&&d.basis.uncertainty===storedUncertaintyLabel;
+}
+export const uncertaintyLabel=(d:Dataset,level:string)=>usesStoredUncertainty(d,level)?storedUncertaintyLabel:level;
 const isotopeKeys=['206Pb/238U','207Pb/235U','207Pb/206Pb'];
 /** A level must cover every displayed error, not just the ranked 206/238 date. */
 export function supportsLevel(d:Dataset,level:string) {
+  if(usesStoredUncertainty(d,level))return true;
   const suffix=level==='internal'?'_no_calibration':'_with_calibration';
   const explicit=d.basis.uncertainty===level;
   if(explicit || level==='internal'&&d.basis.internal_available===true&&d.basis.uncertainty!=='with_systematics')return true;
   if(level!=='internal'&&d.basis.with_systematics_available!==true)return false;
-  return d.rows.length>0&&d.rows.every(r=>{
-    const v=r.values,required=[...isotopeKeys.flatMap(k=>[...(typeof v[k+' date']==='number'?[k+' date ±']:[]),...(typeof v[k]==='number'?[k+'_2e']:[])]),...(typeof v['238U/206Pb']==='number'?['238U/206Pb_2e']:[]),...['err_corr','tw_rho'].filter(k=>typeof v[k]==='number')];
+  const displayed=filteredRows(d);
+  return displayed.length>0&&displayed.every(r=>{
+    const v=r.values,required=[...isotopeKeys.flatMap(k=>[...(typeof v[k+' date ±']==='number'?[k+' date ±']:[]),...(typeof v[k+'_2e']==='number'?[k+'_2e']:[])]),...(typeof v['238U/206Pb_2e']==='number'?['238U/206Pb_2e']:[]),...['err_corr','tw_rho'].filter(k=>typeof v[k]==='number')];
     return required.length>0&&required.every(k=>typeof v[k+suffix]==='number');
   });
 }
 export function levelRows(d:Dataset,level:string):ReviewSpot[] {
   if(!supportsLevel(d,level))return [];
+  if(usesStoredUncertainty(d,level))return filteredRows(d);
   return filteredRows(d).map(row=> {
     const suffix=level==='internal'?'_no_calibration':'_with_calibration';
     const values={...row.values};
@@ -122,7 +135,7 @@ const csvCell=(v:unknown)=>`"${String(v??'').replaceAll('"','""')}"`;
 export function compilationCsv(datasets:Dataset[],level:string) {
   const keys=['206Pb/238U date','206Pb/238U date ±','207Pb/235U date','207Pb/235U date ±','207Pb/206Pb date','207Pb/206Pb date ±','disc%'];
   const lines=[['Dataset','Result','Sample','Uncertainty level','Accepted',...keys].map(csvCell).join(',')];
-  for(const d of datasets)for(const r of levelRows(d,level))lines.push([d.ref.label,r.label,r.sampleName,level,accepted(r),...keys.map(k=>r.values[k] as Value)].map(csvCell).join(','));
+  for(const d of datasets)for(const r of levelRows(d,level))lines.push([d.ref.label,r.label,r.sampleName,uncertaintyLabel(d,level),accepted(r),...keys.map(k=>r.values[k] as Value)].map(csvCell).join(','));
   lines.push('',csvCell(`Dates in Ma; errors absolute 2σ. Discordance: ${discDefinition}. No fits.`));
   for(const d of datasets)lines.push(csvCell(`${d.ref.label}: ${basisFields.map(([key,label])=>`${label}: ${basisValue(d.basis[key])}`).join('; ')}; filters: ${JSON.stringify(d.ref.filters)}; revision: ${d.revision??'not recorded'}`));
   return lines.join('\r\n');

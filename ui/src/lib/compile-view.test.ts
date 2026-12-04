@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { readTimsGrains, writeTimsGrains, timsDatedView, timsViewCounts, visibleGrainStyles, labelCompileRows } from './compile-view';
-import { datasetRef, buildSpec, newSpec, compilationCsv, type Dataset } from './compilation';
+import { readTimsGrains, writeTimsGrains, timsDatedView, timsViewCounts, visibleGrainStyles, labelCompileRows, compileViewRows, linkedLaserFilterNotes, markLinkedLaserFilters } from './compile-view';
+import { datasetRef, buildSpec, newSpec, compilationCsv, filteredRows, styleDatasetMarks, type Dataset } from './compilation';
 import { normalise } from './review-data';
 import { grainMarks } from './grain-colour';
 import { seriesColors } from './chart-colors';
@@ -50,4 +50,24 @@ it('restores presentation labels independently of list arrival and keeps stored 
  const restored=labelCompileRows([original],{'sample-id':'Named sample'},{'invented-mount':'Named mount'},'sample-id')[0];
  expect(restored.sampleName).toBe('Named sample');expect(restored.mountLabel).toBe('Named mount');expect(restored.values).toBe(original.values);
  expect(original.sampleName).toBe('sample-id');expect(original.mountLabel).toBeNull();
+});
+
+it('shows all linked laser rows only in the focused view and marks exact source-filter reasons',()=>{
+ const laser=dataset('laicpms_session','laser',['g1','g1','g1','g1']);
+ laser.rows=laser.rows.map((r,i)=>({...r,values:{...r.values,accepted:i===0||i===3,'disc%':i===2?11:i===3?null:1}}));
+ const before=JSON.stringify(laser),spec=JSON.stringify(buildSpec([laser.ref],['sample-id'],newSpec().display)),csv=compilationCsv([laser],'internal');
+ expect(filteredRows(laser)).toHaveLength(1);
+ const notes=linkedLaserFilterNotes([laser]);
+ expect([...notes.values()]).toEqual(['Hidden by dataset filter: not accepted','Hidden by dataset filter: not accepted; |disc| > 10 %','Hidden by dataset filter: discordance not recorded']);
+ expect(compileViewRows(laser,'internal',false)).toHaveLength(1);
+ const rows=compileViewRows(laser,'internal',true);expect(rows).toHaveLength(4);
+ const styles=visibleGrainStyles(rows);
+ const marked=markLinkedLaserFilters(grainMarks(styleDatasetMarks(rows.map(spot=>({spot,point:[1,2]})),[laser]).map(m=>({...m,ink:undefined})),styles),notes);
+ const rendered=grainMarks(marked,styles);
+ expect(new Set(rendered.map(m=>m.ink)).size).toBe(1);
+ expect(rendered[0].dash).toEqual([]);expect(rendered[0].filterNote).toBeUndefined();
+ for(const m of rendered.slice(1)){expect(m.dash).toEqual([4,3]);expect(m.ellipseFillOpacity).toBe(.025);expect(m.markerFillOpacity).toBe(.2);expect(m.filterNote).toBe(notes.get(m.spot.key));}
+ expect(JSON.stringify(laser)).toBe(before);expect(JSON.stringify(buildSpec([laser.ref],['sample-id'],newSpec().display))).toBe(spec);expect(compilationCsv([laser],'internal')).toBe(csv);
+ const dated=dataset('tims_date_revision','date',['g1']);dated.rows[0].values.accepted=false;dated.ref.filters.show_rejected_grey=false;
+ expect(compileViewRows(dated,'internal',true)).toEqual([]);expect(linkedLaserFilterNotes([dated]).size).toBe(0);
 });

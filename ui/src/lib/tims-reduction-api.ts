@@ -15,7 +15,7 @@ export interface RunFile { id: string; kind: 'raw' | 'xls' | 'trip'; original_na
 export interface Acquisition extends ReductionRecord { fraction_id: string | null; element: 'Pb' | 'U'; run_name: string; state: RunState; note: string; files: RunFile[]; acquired_at: string | null; instrument: string }
 export interface Revision extends ReductionRecord {
   is_current: boolean; ever_approved: boolean;
-  fraction_id: string; parent_id: string | null; author_id: string; engine_version: string;
+  fraction_id: string; parent_id: string | null; author_id?: string; engine_version: string;
   revision_hash: string; warnings: string[]; app_version?: string; parameters_id?: string;
   canonical_row?: string; canonical_results?: string; settings_canonical_json?: string;
   ratio_revision_id?: string; is_stale?: boolean;

@@ -71,7 +71,7 @@
   const outside = $derived(viewport ? points.filter(p => !contains(viewport!, p)).length : 0);
   const boxedKeys = $derived(shown.filter(m => boxed.has(m.spot.key)).map(m => m.spot.key));
   const marks = $derived(ellipses && !boxedKeys.length ? allMarks : allMarks.map(m => ({
-    ink:m.ink,opacity:m.opacity,ellipseFillOpacity:m.ellipseFillOpacity,layer:m.layer,strokeWidth:m.strokeWidth,dash:m.dash,marker:m.marker,spot: m.spot, point: m.point, ellipse: ellipses ? m.ellipse : undefined,
+    ink:m.ink,opacity:m.opacity,ellipseFillOpacity:m.ellipseFillOpacity,markerFillOpacity:m.markerFillOpacity,filterNote:m.filterNote,layer:m.layer,strokeWidth:m.strokeWidth,dash:m.dash,marker:m.marker,spot: m.spot, point: m.point, ellipse: ellipses ? m.ellipse : undefined,
     get polygon() { return ellipses ? m.polygon : undefined; }, boxed: boxed.has(m.spot.key),
   })));
   // The inverse U/Pb coordinate is unbounded as age approaches zero.

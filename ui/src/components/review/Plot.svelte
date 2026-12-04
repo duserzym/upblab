@@ -66,7 +66,8 @@
   const colouredMarks = $derived(followGrain && grainColour?.mode() === 'grain' ? grainMarks(marks, grainColour.styles?.()) : marks);
   const hiddenKeys = $derived(new Set([...hidden, ...(visibility?.hidden() ?? [])]));
   const data = $derived(plotVisibility({ marks: colouredMarks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
-  const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth})])));
+  const filterNotes = $derived(new Map(data.marks.flatMap(m=>m.filterNote?[[m.spot.key,m.filterNote] as const]:[])));
+  const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth,ellipseFillOpacity:m.ellipseFillOpacity,markerFillOpacity:m.markerFillOpacity})])));
   const visibleKeys = $derived(new Set(data.marks.map(m => m.spot.key)));
   const navigationId = $props.id();
   let navigationAnchor = $state<HTMLButtonElement>();
@@ -398,7 +399,7 @@
           }
         }
       }
-      const pens = new Map<string, { stroke: Path2D; fill: Path2D; ellipseFill: Path2D; ellipseAlpha: number; color: string; alpha: number; width: number; dash: number[] }>();
+      const pens = new Map<string, { stroke: Path2D; fill: Path2D; ellipseFill: Path2D; ellipseAlpha: number; markerAlpha: number; color: string; alpha: number; width: number; dash: number[] }>();
       // Selection changes only pens/dimming, so reuse pixel geometry and the hit grid.
       if (!projectionCache || projectionCache.marks !== data.marks || projectionCache.bounds !== bounds ||
           projectionCache.left !== u.bbox.left || projectionCache.top !== u.bbox.top || projectionCache.width !== u.bbox.width || projectionCache.height !== u.bbox.height || projectionCache.dpr !== dpr) {
@@ -431,9 +432,9 @@
           const active = key === selectedKey || !!mark.boxed;
           if (active !== activePass) continue;
           const alpha = (emphasis && !active ? 0.45 : 1) * (mark.opacity ?? 1), lineWidth = (active ? 2.5 : mark.strokeWidth ?? 1.2) * dpr;
-          const penKey = `${ink}/${alpha}/${lineWidth}/${mark.ellipseFillOpacity??0}/${mark.layer??0}/${mark.dash?.join(",")??""}`;
+          const penKey = `${ink}/${alpha}/${lineWidth}/${mark.ellipseFillOpacity??0}/${mark.layer??0}/${mark.markerFillOpacity??1}/${mark.dash?.join(",")??""}`;
           let pen = pens.get(penKey);
-          if (!pen) { pen = { stroke: new Path2D(), fill: new Path2D(), ellipseFill: new Path2D(), ellipseAlpha: mark.ellipseFillOpacity??0, color: ink, alpha, width: lineWidth, dash:mark.dash ?? [] }; pens.set(penKey, pen); }
+          if (!pen) { pen = { stroke: new Path2D(), fill: new Path2D(), ellipseFill: new Path2D(), ellipseAlpha: mark.ellipseFillOpacity??0, markerAlpha: mark.markerFillOpacity??1, color: ink, alpha, width: lineWidth, dash:mark.dash ?? [] }; pens.set(penKey, pen); }
           // Paths and bands keep their existing rendering and null-gap behaviour.
           ctx.globalAlpha = alpha; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = lineWidth; ctx.setLineDash(mark.dash ?? []);
           if (mark.path) {
@@ -469,7 +470,8 @@
         for (const pen of pens.values()) {
           ctx.globalAlpha = pen.alpha; ctx.strokeStyle = pen.color; ctx.fillStyle = pen.color; ctx.lineWidth = pen.width;
           if(pen.ellipseAlpha){ctx.globalAlpha=pen.alpha*pen.ellipseAlpha;ctx.fill(pen.ellipseFill);ctx.globalAlpha=pen.alpha;}
-          ctx.setLineDash(pen.dash.map(v=>v*dpr)); ctx.stroke(pen.stroke); ctx.setLineDash([]); ctx.fill(pen.fill);
+          ctx.setLineDash(pen.dash.map(v=>v*dpr)); ctx.stroke(pen.stroke); ctx.setLineDash([]); ctx.globalAlpha=pen.alpha*pen.markerAlpha; ctx.fill(pen.fill); ctx.globalAlpha=pen.alpha;
+          if(pen.markerAlpha!==1){ctx.setLineDash(pen.dash.map(v=>v*dpr));ctx.stroke(pen.fill);ctx.setLineDash([]);}
         }
         if (activePass) for (const { mark, key, ink, series, centre } of projected) if ((key === selectedKey || mark.boxed) && centre) {
           const [x, y] = centre;
@@ -779,7 +781,7 @@
 <div class="chart" class:compact data-tool={tool} class:navigable={!!onbox} class:panning={tool === 'pan'} bind:this={chart} data-testid="review-plot" data-viewport={JSON.stringify(bounds)} data-drawn={'{}'} data-point-count={pointTargets.length} data-hovered-key={sharedHover ? review.hoveredKey ?? '' : ''}>
   <div class="point-targets" style:visibility={gesturing ? 'hidden' : 'visible'}>
   {#each pointTargets as t (t.spot.key)}
-    <button class="point-target" aria-haspopup={pointActions ? 'menu' : undefined} aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-grain-id={t.spot.grainId??''} data-grain-style={followGrain&&grainColour?.mode()==='grain'?renderedStyles.get(t.spot.key):undefined} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
+    <button class="point-target" aria-haspopup={pointActions ? 'menu' : undefined} aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-grain-id={t.spot.grainId??''} data-grain-style={followGrain&&grainColour?.mode()==='grain'?renderedStyles.get(t.spot.key):undefined} title={filterNotes.get(t.spot.key)} data-filtered={filterNotes.get(t.spot.key)?'true':undefined} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
@@ -789,7 +791,7 @@
       style:width="{Math.abs(box.start[0] - box.end[0])}px" style:height="{Math.abs(box.start[1] - box.end[1])}px"></div>
   {/if}
   {#if bandHovered}<div class="tooltip band-tooltip small" role="tooltip">{bandTitle}</div>{/if}
-  {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
+  {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if filterNotes.get(hovered.key)}<br />{filterNotes.get(hovered.key)}{/if}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
 </div>
 <div popover="manual" role="menu" tabindex="-1" aria-label="Spot actions" class="panel stack spot-menu" bind:this={menu} use:containedPopover={{ anchor: () => menuAnchor, w: 220, h: ontoggle ? 190 : 150 }} onkeydown={menuKey}>
   <button class="btn" role="menuitem" disabled={!menuSpot?.atlasProjectId} title={menuSpot?.atlasProjectId ? 'Edit in grainatlas (E)' : 'No published images'} onclick={() => act('atlas')}>Edit in grainatlas <kbd>E</kbd></button>

@@ -6,6 +6,8 @@ export interface Mark {
   ink?: string;
   opacity?: number;
   ellipseFillOpacity?: number;
+  markerFillOpacity?: number;
+  filterNote?: string;
   layer?: number;
   strokeWidth?: number;
   dash?: number[];

@@ -5,7 +5,7 @@ import { onlineForm } from './tims-api';
 import { parseSpec, type CompilationRecord, type CompilationSpec, type Dataset, datasetRef, styleDatasetGroups, basisValue } from './compilation';
 import { normalise } from './review-data';
 import { reduction, dateDetails } from './tims-reduction-api';
-import { timsSpot, reductionUnavailable, resultObject, type DateRevision, type Acquisition, type FractionReview } from './tims-review';
+import { timsSpot, reductionUnavailable, resultObject, finiteCell, type DateRevision, type Acquisition } from './tims-review';
 export function localCompilations():CompilationRecord[] {
   try {const values=JSON.parse(viewerRead('compilations')??'[]');return Array.isArray(values)?values.filter(r=>{try{parseSpec(r.spec);return typeof r.id==='string';}catch{return false;}}):[];}catch{return [];}
 }
@@ -30,6 +30,13 @@ export const readBasis=(r:Record<string,unknown>):Record<string,unknown>=>{
   const commonIdentity=useLegacy?b.common_pb_identity??JSON.stringify([common.branch,legacy]):commonPbIdentity(common);
   return {...b,common_pb_identity:commonIdentity,uncertainty,primary_reference_material:b.primary_reference_material??r.primary_reference_material,secondary_reference_material:b.secondary_reference_material??r.secondary_reference_material,decay_constants:b.decay_constants??r.decay_constants,common_pb:commonLabel,correction_207:b.correction_207??r.correction_207,tracer:b.tracer??r.spike_version_id,blank_model:b.blank_model??r.blank_model,internal_available:b.internal_available??/^(internal|analytical)$/i.test(String(uncertainty)),with_systematics_available:b.with_systematics_available??false};
 };
+/** Typed TIMS columns explicitly carry stored 2σ, but do not identify its
+ * analytical/systematic components. Keep that distinction in plots and exports. */
+export function readTimsBasis(d: DateRevision): Record<string,unknown> {
+  const basis=readBasis({...resultObject(d.settings_canonical_json),...resultObject(d.canonical_results),...d,decay_constants:d.constants_version});
+  return {...basis,stored_2sigma_available:['68','75','76'].some(code=>finiteCell(d['date'+code+'_ma'])!==null&&finiteCell(d['date'+code+'_2s_ma'])!==null)};
+}
+const datedRuns=(runs:readonly Acquisition[])=>runs.filter(run=>!!run.acquired_at&&Number.isFinite(Date.parse(run.acquired_at))).sort((a,b)=>Date.parse(b.acquired_at!)-Date.parse(a.acquired_at!));
 export async function sampleLaser(sample:string,cursor?:string):Promise<{datasets:Dataset[];next:string|null}> {
   const params=new URLSearchParams({limit:'200',...(cursor?{after:cursor}:{})});
   const path=`/v1/samples/${encodeURIComponent(sample)}/results`;
@@ -65,10 +72,10 @@ export async function sampleTims(sample:string,cursor?:string):Promise<{datasets
     const summary=f.current_date??f.latest_date;if(!summary)continue;const d=details.get(summary.id)??summary;
     // The contract has acquisitions, not a run entity. A pinned date revision is
     // therefore the resolvable compilation reference; do not invent a run ID.
-    const runs=[...(f.runs??[])].sort((a,b)=>(b.acquired_at??'').localeCompare(a.acquired_at??''));
+    const runs=datedRuns(f.runs??[]);
     const ref=datasetRef('tims_date_revision',d.id,`${f.name} · ${runs[0]?.acquired_at?.slice(0,10)??'Unknown analysis date'}`,[sample]);
     const spot=timsSpot(d,undefined,f);spot.key=`tims_date_revision:${d.id}:${spot.key}`;
-    groups.set(d.id,{ref,hasDateRevision:true,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readBasis({...resultObject(d.canonical_results),...d,decay_constants:d.constants_version}),acquisitionIds:runs.map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
+    groups.set(d.id,{ref,hasDateRevision:true,rows:[spot],group:runs[0]?.acquired_at?{id:JSON.stringify(['tims',runs[0].acquired_at.slice(0,10),runs[0].instrument??'']),label:`TIMS · ${runs[0].acquired_at.slice(0,10)}`} : undefined,fractionId:f.fraction_id,basis:readTimsBasis(d),acquisitionIds:(f.runs??[]).map(r=>r.id),date:runs[0]?.acquired_at??'',instrument:runs[0]?.instrument??'not recorded',revision:d.id});
   }
   let datasets=[...groups.values()],runNext:string|null|undefined;const notes:string[]=[];
   // Older cached/summary overviews may omit acquisition metadata. Reuse the
@@ -85,7 +92,7 @@ export function withTimsRuns(datasets:readonly Dataset[],runs:readonly Acquisiti
   return datasets.map(dataset=>{
     if(!dataset.ref.kind.startsWith('tims'))return dataset;
     const linked=[...(dataset.fractionId?byFraction.get(dataset.fractionId)??[]:[]),...(dataset.acquisitionIds??[]).flatMap(id=>byId.has(id)&&(!dataset.fractionId||byId.get(id)!.fraction_id===dataset.fractionId)?[byId.get(id)!]:[])];
-    const latest=linked.filter(run=>!!run.acquired_at&&Number.isFinite(Date.parse(run.acquired_at))).sort((a,b)=>Date.parse(b.acquired_at!)-Date.parse(a.acquired_at!))[0];
+    const latest=datedRuns(linked)[0];
     if(!latest || dataset.date&&Date.parse(dataset.date)>=Date.parse(latest.acquired_at!))return dataset;
     const day=latest.acquired_at!.slice(0,10),instrument=latest.instrument||dataset.instrument||'';
     return {...dataset,date:latest.acquired_at!,instrument,acquisitionIds:[...new Set([...(dataset.acquisitionIds??[]),...linked.map(run=>run.id)])],
