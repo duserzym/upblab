@@ -1,6 +1,20 @@
 import { expect, it } from 'vitest';
 import { defaultLayout, defaultRatio, dock, equalLayout, gap, geometry, minimum, presetLayout, presets, railSize, readLayout, readHidden, visibleTree, resizeVisible, resize, type Layout, type Pane } from './review-layout';
 
+it.each([600,700,900])('reserves chart and measured controls in a shallow saved %s px plot stack', width => {
+  const tree: Layout = {axis:'x',ratio:width/1504,first:{axis:'y',ratio:.01,first:'plots',second:'images'},second:{axis:'y',ratio:.58,first:'spots',second:'details'}};
+  for (const chrome of [122,180]) {
+    const result = geometry(tree,1512,830,{minimum:{...minimum,plots:{...minimum.plots,y:300+chrome}},collapseOrder:['details','spots','images','plots']});
+    expect(result.rails.plots).toBeUndefined();
+    expect(result.tiles.plots!.height-chrome).toBeGreaterThanOrEqual(300);
+    expect(result.tiles.images!.height).toBeGreaterThanOrEqual(minimum.images.y);
+    for (const tile of Object.values(result.tiles)) {
+      expect(tile.x+tile.width).toBeLessThanOrEqual(1512);
+      expect(tile.y+tile.height).toBeLessThanOrEqual(830);
+    }
+  }
+});
+
 it.each([[1280,650],[1512,800],[2560,1250]])('keeps 5b plots dominant and full height at %s × %s', (width,height) => {
   const {tiles,collapsed}=geometry(defaultLayout(true,42,width),width,height);
   expect(collapsed).toEqual([]);

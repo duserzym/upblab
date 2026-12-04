@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { observePlotSize, readPlotSize } from './plot-size';
+import { observePlotMinimum, observePlotSize, readPlotSize } from './plot-size';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 it('updates the hit-surface size on the delivered layout, without a debounce after maximize', () => {
@@ -82,4 +82,59 @@ it('ignores a retired observer callback after a replacement has measured the hos
   callbacks[1]([], {} as ResizeObserver);
   expect(resize).toHaveBeenLastCalledWith(600, 400);
   stopReplacement();
+});
+
+it('reserves 300 px plus live controls once and settles after the dock grows', () => {
+  let deliver!: ResizeObserverCallback;
+  let frame!: FrameRequestCallback;
+  const request = vi.fn((callback: FrameRequestCallback) => { frame = callback; return 1; });
+  const cancel = vi.fn();
+  vi.stubGlobal('requestAnimationFrame',request);
+  vi.stubGlobal('cancelAnimationFrame',cancel);
+  const observe = vi.fn(), disconnect = vi.fn(), change = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: ResizeObserverCallback) { deliver = callback; }
+    observe = observe;
+    disconnect = disconnect;
+  });
+  let tileHeight = 390, chartHeight = 268, width = 600;
+  const tile = {getBoundingClientRect: () => ({width, height:tileHeight})} as Element;
+  const chart = {getBoundingClientRect: () => ({width, height:chartHeight})} as Element;
+  const stop = observePlotMinimum(tile,chart,300,change);
+  expect(change.mock.calls).toEqual([[422]]);
+  expect(observe.mock.calls).toEqual([[tile],[chart]]);
+  const layout = (panel: number, plot: number) => {
+    tileHeight = panel; chartHeight = plot;
+    deliver([], {} as ResizeObserver);
+    frame(0);
+  };
+  layout(422,300);
+  layout(800,678); // Maximising does not increase the reserved minimum.
+  expect(change.mock.calls).toEqual([[422]]);
+  layout(422,242); // A bounded Grain legend takes another 54 + 4 px gap.
+  expect(change).toHaveBeenLastCalledWith(480);
+  layout(480,300);
+  expect(change).toHaveBeenCalledTimes(2);
+  layout(480,358); // Hiding the legend gives the space back.
+  expect(change).toHaveBeenLastCalledWith(422);
+  width = 0;
+  layout(0,0); // Hidden views must not replace their useful minimum.
+  expect(change).toHaveBeenCalledTimes(3);
+  width = 700;
+  layout(422.5,300); // Round up so fractional controls cannot steal a pixel.
+  expect(change).toHaveBeenLastCalledWith(423);
+  deliver([], {} as ResizeObserver);
+  const requests = request.mock.calls.length;
+  deliver([], {} as ResizeObserver);
+  expect(request).toHaveBeenCalledTimes(requests); // Coalesce the burst.
+  expect(change).toHaveBeenCalledTimes(4); // Never change geometry in delivery.
+  tileHeight = 600; chartHeight = 400;
+  frame(0); // Read the newer live size, not the earlier observer's geometry.
+  expect(change).toHaveBeenLastCalledWith(500);
+  deliver([], {} as ResizeObserver);
+  stop();
+  layout(800,300);
+  expect(change).toHaveBeenCalledTimes(5);
+  expect(cancel).toHaveBeenCalledWith(1);
+  expect(disconnect).toHaveBeenCalledOnce();
 });

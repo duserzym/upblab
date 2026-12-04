@@ -6,7 +6,8 @@
   import { settings } from '../../lib/settings.svelte';
   import { defaultRatio, equalLayout, dock, edgeAt, gap, geometry, minimum, panes, presetLayout, readLayout, readHidden, visibleTree, resizeVisible, resize, type Preset, type Edge, type Layout, type Pane, type Rect } from '../../lib/review-layout';
 
-  let { active, ready, split, spots, plots, details, images, headerActions, detailsRail, imagesTitle, maximised=$bindable(null), width=$bindable(0) }: {
+  let { active, ready, split, spots, plots, details, images, headerActions, detailsRail, imagesTitle, plotMinHeight=minimum.plots.y, maximised=$bindable(null), width=$bindable(0) }: {
+    plotMinHeight?: number;
     maximised?: Pane|null; width?: number;
     active: boolean; ready: boolean; split: boolean;
     spots: Snippet; plots: Snippet; details: Snippet; images: Snippet<[boolean, string]>;
@@ -50,7 +51,13 @@
   // When only metadata and the plot remain, reuse the metadata rail so the
   // plot gets the freed width. Expand still offers the full metadata view.
   const effectiveCollapsed = $derived(metadataRail && !hidden.includes('details') ? [...new Set<Pane>([...collapsed, 'details'])] : collapsed);
-  const { tiles, dividers, rails } = $derived(geometry(visibleLayout, width, height, {minimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
+  const panelMinimum = $derived.by(() => {
+    const wanted = {...minimum, plots:{...minimum.plots, y:Math.max(minimum.plots.y,plotMinHeight)}};
+    // At short window heights the chart must yield, rather than turn the main
+    // plot into a rail solely because its controls need more space.
+    return geometry(visibleLayout,width,height,{minimum:wanted,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}).rails.plots ? minimum : wanted;
+  });
+  const { tiles, dividers, rails } = $derived(geometry(visibleLayout, width, height, {minimum:panelMinimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
   const scope=$derived(viewerScope(split?'review-la-split':'review-la-solo'));
   $effect(()=>{void scope;draft=undefined;drag=undefined;sizing=undefined;imagesMenu=false;});
   const empty = { x: 0, y: 0, width: 0, height: 0 };
@@ -106,7 +113,7 @@
   function expandPane(pane:Pane){
     if (pane === 'details') metadataRail = false;
     const next=collapsed.filter(id=>id!==pane);
-    if(geometry(visibleLayout,width,height,{minimum,collapseOrder:['details','spots','images','plots'],collapsed:next}).rails[pane])maximise(pane);
+    if(geometry(visibleLayout,width,height,{minimum:panelMinimum,collapseOrder:['details','spots','images','plots'],collapsed:next}).rails[pane])maximise(pane);
     else {collapsed=next;save(layout);}
   }
   export function panelChoices() {
@@ -131,7 +138,7 @@
     if (!document.querySelector('[role="menu"][aria-label="Panels"]:popover-open')) document.querySelector<HTMLButtonElement>('.la-review [data-panels-trigger]')?.focus();
   }
   function resized(path: import('../../lib/review-layout').Path, ratio: number) {
-    const projected = resize(visibleLayout, path, ratio, {width, height}, {minimum, collapseOrder:['details','spots','images','plots'], collapsed:effectiveCollapsed});
+    const projected = resize(visibleLayout, path, ratio, {width, height}, {minimum:panelMinimum, collapseOrder:['details','spots','images','plots'], collapsed:effectiveCollapsed});
     let node = projected;
     for (const side of path) {if (typeof node === 'string') break; node = node[side];}
     return resizeVisible(layout, hidden, path, typeof node === 'string' ? ratio : node.ratio);
@@ -202,7 +209,7 @@
     const delta = e.shiftKey ? 40 : 12;
     const ratio = e.key === 'Home' ? 0 : e.key === 'End' ? 1 :
       (divider.position + (e.key === back ? -delta : delta)) / length(divider);
-    save(resize<Pane>(layout, divider.path, ratio, { width, height }, {minimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
+    save(resize<Pane>(layout, divider.path, ratio, { width, height }, {minimum:panelMinimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
   }
 </script>
 

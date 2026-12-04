@@ -13,6 +13,7 @@
   import ScopePicker from '../components/review/ScopePicker.svelte';
   import PanelsMenu from '../components/workspace/PanelsMenu.svelte';
   import ReviewDock from '../components/workspace/ReviewDock.svelte';
+  import { observePlotMinimum } from '../components/review/plot-size';
   import type { Bounds } from '../components/review/plot-viewport';
   import type { Mineral, Panel } from '../lib/geochem-board';
   import type { ConcordiaMode } from '../lib/concordia';
@@ -24,7 +25,7 @@
   import { dateLabel, groupSpots, filterTimsSpots, isPlucked, spotGroupKey, type ReviewSpot } from '../lib/review-data';
   import { identity } from '../lib/identity.svelte';
   import { selection } from '../lib/selection.svelte';
-  import { equalLayout, presetLayout, presets, readLayout } from '../lib/review-layout';
+  import { equalLayout, minimum, presetLayout, presets, readLayout } from '../lib/review-layout';
   import { settings } from '../lib/settings.svelte';
   import { PLOT_VISIBILITY, type PlotVisibility } from '../components/review/plot-visibility';
   import { color } from '../components/review/plot-data';
@@ -338,6 +339,19 @@
     });
   });
   const runContext = $derived(JSON.stringify(review.scope));
+  let plotRoot = $state<HTMLDivElement>();
+  let plotMinHeight = $state(minimum.plots.y);
+  $effect(() => {
+    void runContext; // A new run replaces the keyed chart element.
+    const root = plotRoot;
+    if (!active || method !== 'la' || plot !== 'Concordia') {
+      plotMinHeight = minimum.plots.y;
+      return;
+    }
+    const chart = root?.querySelector('.chart.compact');
+    const tile = root?.closest('[data-review-panel="plots"]');
+    if (tile && chart) return observePlotMinimum(tile, chart, 300, height => plotMinHeight = height);
+  });
   $effect(() => {
     if (!active || !settings.loaded || identity.checking)
       return;
@@ -440,7 +454,7 @@
     {#if review.error}<p class="error small notice" role="status">{review.error}</p>{/if}
   {/if}
   <GrainAtlasLocalNotice {active} view="review" />
-  <ReviewDock bind:width={dockWidth} bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} bind:this={dock}>
+  <ReviewDock bind:width={dockWidth} bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} {plotMinHeight} bind:this={dock}>
     {#snippet imagesTitle()}
       <span class="image-heading" title={imageHeading.full}><span class="image-label">SEM images</span>{#if imageHeading.label}{' '}<span class="mount-prefix">Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}<span class="image-samples">Samples: {imageHeading.samples}</span>{/if}{/if}</span>
     {/snippet}
@@ -484,7 +498,7 @@
       </aside>
     {/snippet}
     {#snippet plots()}
-      <div class="plots stack" class:concordia={plot==='Concordia'}>
+      <div class="plots stack" class:concordia={plot==='Concordia'} bind:this={plotRoot}>
         <SegmentedControl label="Review plots" size="small" wrap options={['Concordia','Geochemistry','Depth profile'].map(value => ({value,label:value}))} bind:value={plot} />
         {#if plot==='Concordia'}<ColourControl rows={plotted} legendOnly />{:else}<ColourControl rows={plotted} />{/if}
         {#if plot==='Concordia'}{#if samplesShown.length===0}<p class="muted small">No samples shown</p>{/if}{#key runContext}<ConcordiaPlot bind:mode={concordiaMode} bind:viewport={concordiaViewport} bind:ellipses={concordiaEllipses} rows={plotRows} selected={review.selectedKey} onselect={selectSpot}

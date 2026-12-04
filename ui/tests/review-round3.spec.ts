@@ -51,6 +51,11 @@ async function colourControl(root:Locator){
 }
 async function assertVisibleFit(root:Locator){
  const chart=root.getByTestId('review-plot');await expect.poll(async()=>(await box(chart)).height).toBeGreaterThanOrEqual(300);
+ await inside(chart,root);
+ await expect.poll(()=>chart.evaluate(node=>{
+  const plot=node.querySelector('.uplot')?.getBoundingClientRect(),host=node.getBoundingClientRect();
+  return !!plot&&Math.abs(plot.width-host.width)<=1&&Math.abs(plot.height-host.height)<=1;
+ })).toBe(true);
  await root.getByRole('button',{name:'Fit all',exact:true}).click();
  await expect.poll(async()=>{
   const bounds=JSON.parse((await chart.getAttribute('data-viewport'))!);

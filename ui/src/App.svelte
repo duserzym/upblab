@@ -254,7 +254,7 @@
       {#if identity.signedIn && (identity.account?.can_view_as || oversight.viewAs)}<button class="btn scope-in-navigation" popovertarget="shell-scope">More: View as…</button>{/if}
     </div>
     <div id="shell-scope" class="shell-scope" onbeforetoggle={e => chromeToggle(e, 'shell-scope')}><ViewAsControl /></div>
-    {#if identity.signedIn && (identity.account?.can_view_as || oversight.viewAs)}<button class="tab scope-more" class:viewing={!!oversight.viewAs} aria-label={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'More: View as…'} title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as'} popovertarget="shell-scope"><Icon kind="person" /></button>{/if}
+    {#if identity.signedIn && (identity.account?.can_view_as || oversight.viewAs)}<button class="tab scope-more" class:viewing={!!oversight.viewAs} aria-label={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'More: View as…'} title={oversight.viewAs ? `Viewing as ${oversight.viewAs.name} (read-only)` : 'View as: Self'} popovertarget="shell-scope"><Icon kind="person" /></button>{/if}
     <div class="bar-right">
     <CheckUpdatesButton />
     {#if opener.dragging}
