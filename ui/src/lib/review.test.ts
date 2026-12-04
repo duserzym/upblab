@@ -582,6 +582,24 @@ it('indexes thousands of stored spots, preserves first-match selection and follo
 
 describe('Review region lifecycle', () => {
   const region = { type: 'lab.viewer.region' as const, kind: 'mount' as const, project: 'project-demo', mount: 'mount-demo', mountLabel: 'Demo', area: null, areaLabel: null, sample: null, spots: [] };
+  it('opens a 5,000-spot summary with one mount results read and no session reads', async () => {
+    await review.open({ kind: 'session', id: session.id });
+    const previous = get.getMockImplementation()!;
+    const spots = Array.from({ length: 5000 }, (_, i) => ({ ...rows[i % rows.length],
+      acquisition_id: `large-acq-${i}`, spot_id: `large-spot-${i}`,
+      session_id: `large-session-${i % 40}` }));
+    get.mockImplementation(async path => path === '/v1/mounts/mount-demo/results'
+      ? { status: 200, body: { spots } } as never : previous(path));
+    get.mockClear();
+    await review.showRegion(region, 'header');
+    expect(review.regionRows).toHaveLength(5000);
+    expect(get.mock.calls.filter(([path]) => path === '/v1/mounts/mount-demo/results')).toHaveLength(1);
+    expect(get.mock.calls.filter(([path]) => path.includes('/sessions/'))).toHaveLength(0);
+    review.closeRegion();
+    await review.showRegion(region, 'header');
+    expect(get.mock.calls.filter(([path]) => path === '/v1/mounts/mount-demo/results')).toHaveLength(2);
+    expect(get.mock.calls.filter(([path]) => path.includes('/sessions/'))).toHaveLength(0);
+  });
   it('makes one mount read outside mount scope, revalidates on reopening and restores the prior spot', async () => {
     await review.open({ kind: 'session', id: session.id });
     const prior = review.selected!;

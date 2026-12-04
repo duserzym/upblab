@@ -154,6 +154,9 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 .bar:is([data-fit="4"],[data-fit="5"]) .version { display:none; }
 .bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .shell-scope:not(:popover-open) { display:none; }
 .bar:is([data-fit="3"],[data-fit="4"]):has(.view-as-control) .scope-more { display:inline-flex; align-items:center; justify-content:center; width:var(--control-height); padding:0; flex:none; }
+.bar[data-fit="3"] .tab-symbol { display:none; }
+.bar[data-fit="3"] .account-name { display:none; }
+.bar[data-fit="3"] .account { width:var(--control-height); padding:0; justify-content:center; flex:none; }
 .bar:is([data-fit="4"],[data-fit="5"]) .tab-label,
 .bar:is([data-fit="4"],[data-fit="5"]) .account-name { display:none; }
 .bar:is([data-fit="4"],[data-fit="5"]) .tabs .tab,

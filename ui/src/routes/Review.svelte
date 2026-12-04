@@ -510,7 +510,8 @@
   .image-heading > span {flex:none;}
   .image-heading .image-samples {flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;}
   .mount-title {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;}
-  @container (max-width:400px) { .image-heading:has(.mount-title) > span {display:none;} }
+  @container (max-width:600px) { .image-heading .image-samples {display:none;} }
+  @container (max-width:480px) { .image-heading:has(.mount-title) > span {display:none;} }
   .mount-title:hover {text-decoration:underline;}
   .mount-title:focus-visible {outline:2px solid var(--focus);outline-offset:1px;}
   .atlas-edit {font-size:var(--font-label);padding:2px 8px;gap:4px;white-space:nowrap;border-radius:var(--radius-sm);}
@@ -549,7 +550,10 @@
   .section-label {font-size:var(--font-label);text-transform:none;letter-spacing:normal;color:var(--text-muted);}
   .section-label[aria-pressed='mixed'] {background:var(--accent-soft);border-style:dashed;}
   .tree,.plots,.details {flex:1;padding:8px;min-height:0;min-width:0;gap:8px;}
-  .tree {overflow:hidden;}
+  .tree {overflow-y:auto;overflow-x:hidden;}
+  /* A wrapped server error must not consume the tree's entire pointer area.
+     Keep the full message scrollable along with the filters at short heights. */
+  .tree :global(.layer-tree) {flex-shrink:0;min-height:calc(3 * var(--control-compact));}
   .tree .error {overflow-wrap:anywhere;}
   .group-option {font-size:var(--font-label);align-items:flex-start;}
   .plots {overflow:auto;background:var(--glass);padding:4px;gap:4px;}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}

@@ -16,13 +16,15 @@ async function restoreDetails(page: Page) {
 }
 const mountRequests = async (page: Page) => (await calls(page)).filter(([c, a]) => c === 'api_get' && a?.path === `/v1/mounts/${mount.id}/results`);
 
-for (const [width, height] of [[1440, 900], [1280, 800]]) {
-  test(`${width}x${height}: mount title shrinks before header actions`, async ({ page }) => {
+for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
+  test(`${width}x${height}: mount title stays usable beside or above header actions`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openReview(page, { store: { reviewSplit: true }, fixtures: regionReviewFixtures });
     const tile = page.locator('[data-review-panel="images"]'), header = tile.locator('header');
     const title = header.getByRole('button', { name: `Summarise mount ${mount.label}`, exact: true });
     await expect(title).toBeVisible();
+    await inside(title, header);
+    expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(80);
     await expect(header).toContainText(`SEM images Mount: ${mount.label}`);
     await expect(header.locator('.image-heading')).toHaveAttribute('title', /Mount Demo zircon mount: Sample A, Sample B\. standards Demo reference/);
     for (const name of ['Edit in grainatlas', 'Maximise SEM images', 'Move SEM images']) {
@@ -32,9 +34,10 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     const bounds = await header.evaluate(el => {
       const heading = el.querySelector('.heading')!.getBoundingClientRect();
       const actions = el.querySelector('.header-actions')!.getBoundingClientRect();
-      return { right: heading.right, left: actions.left, fits: document.documentElement.scrollWidth <= innerWidth };
+      return { separated: heading.right <= actions.left + 1 || heading.bottom <= actions.top + 1,
+        fits: document.documentElement.scrollWidth <= innerWidth };
     });
-    expect(bounds.right).toBeLessThanOrEqual(bounds.left + 1); expect(bounds.fits).toBe(true);
+    expect(bounds.separated).toBe(true); expect(bounds.fits).toBe(true);
     await title.focus(); await title.press('Enter');
     await expandDetails(page);
     await expect(summary(page)).toContainText('Whole mount');

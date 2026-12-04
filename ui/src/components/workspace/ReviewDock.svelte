@@ -316,6 +316,10 @@
   }
   @container (max-width:340px) {
     .header-actions :global(.atlas-edit .edit-short), .header-actions :global(.atlas-edit .edit-long) { display:none; }
+    /* Preserve a readable mount opener before the fixed-size actions. */
+    .tile[data-review-panel="images"] header {height:auto;min-height:calc(2 * var(--control-height));flex-wrap:wrap;gap:0;}
+    .tile[data-review-panel="images"] .heading {flex-basis:100%;height:var(--control-height);}
+    .tile[data-review-panel="images"] .header-actions {margin-left:auto;}
   }
   .dock-menu { cursor: pointer; font-weight: 700; font-size: var(--font-label); }
   .grip:hover, .dock-menu:hover { background: var(--row-hover); }

@@ -311,7 +311,7 @@ class Identity {
   /** What the tab bar shows. */
   get label(): string {
     const a = this.state.account;
-    if (a) return a.display_name || a.username;
+    if (a) return a.display_name || a.username || 'Signed in';
     return this.state.signedIn ? 'Signed in' : '';
   }
 

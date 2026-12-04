@@ -45,7 +45,11 @@ for (const [width,height] of [[1280,800],[1512,982]]) {
     await expect(panel(page,'plots').getByRole('button',{name:'Close Age & plots',exact:true})).toBeDisabled();
     const menu=await panels(page);
     await expect(menu.getByRole('menuitemcheckbox',{name:'Age & plots',exact:true})).toHaveAttribute('aria-disabled','true');
-    await menu.getByRole('menuitemcheckbox',{name:'Age & plots',exact:true}).click();
+    const lastPlot=menu.getByRole('menuitemcheckbox',{name:'Age & plots',exact:true});
+    await lastPlot.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await expect(lastPlot).toHaveAttribute('aria-checked','true');
     await expect(panel(page,'plots')).toBeVisible();
     await page.keyboard.press('Escape');
     for (const id of ['spots','images']) await panel(page,id).getByRole('button',{name:`Close ${id==='spots'?'Spots':'SEM images'}`,exact:true}).click();

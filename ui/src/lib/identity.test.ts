@@ -12,6 +12,10 @@ const { desktopAuth } = await import('./platform');
 const { identity } = await import('./identity.svelte');
 
 describe('identity server changes', () => {
+  it('keeps a signed-in account recognizable when an older reply omits its name', () => {
+    identity.state = { signedIn: true, offline: true, account: {} as NonNullable<AuthState['account']> };
+    expect(identity.label).toBe('Signed in');
+  });
   it('drops the old account before waiting for the new server to confirm access', async () => {
     identity.target = { server: 'https://old.example', key: 'old' };
     identity.state = { signedIn: true, offline: false, account: { username: 'demo', can_manage_people: true } };
