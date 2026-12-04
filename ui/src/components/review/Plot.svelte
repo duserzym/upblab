@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GRAIN_COLOUR, grainMarks, type GrainColourContext } from '../../lib/grain-colour';
   import { canvasColor, storedNeutralInk } from '../../lib/chart-colors';
   import SegmentedControl from '../ui/SegmentedControl.svelte';
   import IconButton from '../ui/IconButton.svelte';
@@ -22,7 +23,8 @@
   import { calendarTicks } from './plot-calendar';
   import { observePlotSize } from './plot-size';
   import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
+  let { followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, toolbar, overflow }: {
+    followGrain?: boolean;
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
     toolbar?: Snippet;
@@ -59,8 +61,11 @@
     ontoggle?: (spot: ReviewSpot) => void;
   } = $props();
   const visibility = getContext<PlotVisibility | undefined>(PLOT_VISIBILITY);
+  const grainColour = getContext<GrainColourContext | undefined>(GRAIN_COLOUR);
+  const colouredMarks = $derived(followGrain && grainColour?.mode() === 'grain' ? grainMarks(marks) : marks);
   const hiddenKeys = $derived(new Set([...hidden, ...(visibility?.hidden() ?? [])]));
-  const data = $derived(plotVisibility({ marks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
+  const data = $derived(plotVisibility({ marks: colouredMarks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
+  const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth})])));
   const visibleKeys = $derived(new Set(data.marks.map(m => m.spot.key)));
   const navigationId = $props.id();
   let navigationAnchor = $state<HTMLButtonElement>();
@@ -770,7 +775,7 @@
 <div class="chart" class:compact data-tool={tool} class:navigable={!!onbox} class:panning={tool === 'pan'} bind:this={chart} data-testid="review-plot" data-viewport={JSON.stringify(bounds)} data-drawn={'{}'} data-point-count={pointTargets.length} data-hovered-key={sharedHover ? review.hoveredKey ?? '' : ''}>
   <div class="point-targets" style:visibility={gesturing ? 'hidden' : 'visible'}>
   {#each pointTargets as t (t.spot.key)}
-    <button class="point-target" aria-haspopup={pointActions ? 'menu' : undefined} aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
+    <button class="point-target" aria-haspopup={pointActions ? 'menu' : undefined} aria-label={`Select ${t.spot.label}`} use:targetFlags={t.spot.key} data-grain-id={t.spot.grainId??''} data-grain-style={followGrain&&grainColour?.mode()==='grain'?renderedStyles.get(t.spot.key):undefined} data-point-key={t.spot.key} data-sample={t.spot.sampleName} oncontextmenu={e => { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); }} onkeydown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); e.stopPropagation(); openMenu(t.spot, e.currentTarget); } }} onclick={e=>{if(!onbox||e.detail===0)onselect(t.spot);}} onmouseenter={()=>pointHover(t)} onmouseleave={clearPointHover} onfocus={()=>pointHover(t)} onblur={clearPointHover}></button>
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
@@ -799,7 +804,7 @@
 {#if legend}<div class="legend small" aria-label="Sample legend">{#each data.legend as sample (sample.key)}
   <button class="chip" class:dimmed={!sample.shown} aria-pressed={sample.shown} aria-label={`${sample.shown ? 'Hide' : 'Show'} ${sample.name}`}
     title="Click to toggle; Shift-click to toggle a range; Alt/Option-click or Alt+Enter/Space to show only this sample"
-    onclick={e => visibility?.toggle(sample.key, e)} onkeydown={e => visibility?.keydown(sample.key, e)}><i style:background={color(sample.name)}></i>{sample.name}</button>
+    onclick={e => visibility?.toggle(sample.key, e)} onkeydown={e => visibility?.keydown(sample.key, e)}>{#if !followGrain||grainColour?.mode()!=='grain'}<i style:background={color(sample.name)}></i>{/if}{sample.name}</button>
 {/each}</div>{/if}
 {#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
 <style>

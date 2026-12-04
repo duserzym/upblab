@@ -112,7 +112,7 @@
             {/each}
           </div>
         {/if}
-        <Plot bind:viewport sharedHover={false} legend={false} {marks} {bands} hidden={hiddenColumns} selected={null} onselect={()=>{}} xLabel={axisLabel(xKey)} yLabel="Stored values" />
+        <Plot followGrain={false} bind:viewport sharedHover={false} legend={false} {marks} {bands} hidden={hiddenColumns} selected={null} onselect={()=>{}} xLabel={axisLabel(xKey)} yLabel="Stored values" />
       </div>
     </div>
   </div>

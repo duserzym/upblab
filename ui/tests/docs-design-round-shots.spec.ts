@@ -104,7 +104,7 @@ for(const shot of captures)test(`${shot.tab} ${shot.state} ${shot.width}x${shot.
  }
  if(shot.tab==='compile'){
   const expand=page.getByRole('button',{name:'Expand Datasets & filters',exact:true});if(await expand.isVisible())await expand.click();
-  await required(page.getByRole('button',{name:'Add another sample',exact:true}),'Compile sample');
+  await required(page.getByRole('button',{name:/^Add (another )?sample$/,exact:true}),'Compile sample');
   await expect(page.getByRole('checkbox',{name:/^Include /}).first()).toBeVisible();
   for(const control of await page.getByRole('checkbox',{name:/^Include /}).all())await control.check();
  }

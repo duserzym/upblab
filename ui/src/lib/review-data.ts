@@ -43,6 +43,7 @@ export interface ReviewSpot {
   label: string;
   sampleName: string;
   grainLabel: string | null;
+  mountLabel?: string | null;
   grainId: string | null;
   mountId: string | null;
   sessionId: string | null;
@@ -102,7 +103,7 @@ export function normalise(row: ResultRow, table: Partial<ResultTable> = {}): Rev
   return {
     key: acquisitionId ?? spotId ?? atlasSpotId ?? String(row.label ?? 'unmeasured'), acquisitionId, spotId,
     atlasProjectId: str(row.atlas_project_id), atlasSpotId, label,
-    sampleName, grainLabel: str(row.grain_label), grainId: str(row.grain_id),
+    sampleName, mountLabel: str(row.mount_label), grainLabel: str(row.grain_label), grainId: str(row.grain_id),
     mountId: str(row.mount_id), sessionId: str(row.session_id) ?? table.session_id ?? null,
     sessionKey: str(row.session_key) ?? table.session_key ?? null, runId: str(row.run_id) ?? table.run?.run_id ?? null,
     kind, isReference: reference, values, flags,

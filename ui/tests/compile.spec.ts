@@ -23,7 +23,7 @@ async function savedChoices(page:import('@playwright/test').Page){
   const select=page.getByLabel('Saved compilations');await expect(select).toBeVisible();return select;
 }
 async function chooseSaved(page:import('@playwright/test').Page,id:string){await (await savedChoices(page)).selectOption(id);}
-async function addSources(page:import('@playwright/test').Page){await page.getByRole('button',{name:'Add another sample',exact:true}).click();await expect(page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true})).toBeVisible();await page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true}).check();const tims=page.getByRole('checkbox',{name:/Include .*2026-11-30/}).first();await tims.check();}
+async function addSources(page:import('@playwright/test').Page){await page.getByRole('button',{name:/^Add (another )?sample$/,exact:true}).click();await expect(page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true})).toBeVisible();await page.getByRole('checkbox',{name:`Include ${session.session_key}`,exact:true}).check();const tims=page.getByRole('checkbox',{name:/Include .*2026-11-30/}).first();await tims.check();}
 test('builds mixed sources, linked selection, filters, basis warnings, legend and reference-only save',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true,apiReplies:{'POST /v1/compilations':{status:201,body:{...saved,name:'My compilation'}}}});await addSources(page);
   await expect(page.locator('.warning-strip')).toContainText('Common Pb');await page.getByRole('button',{name:'Inspect',exact:true}).click();await expect(page.getByRole('list',{name:'Basis notes'})).toContainText('Common Pb differs');await page.getByRole('radio',{name:'Results',exact:true}).click();await expect(page.locator('.legend-item')).toHaveCount(2);await expect(page.locator('.legend-item svg')).toHaveCount(2);const before=await panelBoxes(page);
@@ -62,7 +62,7 @@ for(const [width,height] of [[1440,900],[1280,800],[1024,640]])for(const theme o
 for(const [width,height] of [[1440,900],[1024,640]])test(`Compile numeric canvas axes ${width}x${height}`,async({page})=>{
   await page.setViewportSize({width,height});await observeAxisText(page);await openWorkbench(page,{compile:true});
   const expand=page.getByRole('button',{name:'Expand Datasets & filters',exact:true});if(await expand.isVisible())await expand.click();
-  await page.getByRole('button',{name:'Add another sample',exact:true}).click();
+  await page.getByRole('button',{name:/^Add (another )?sample$/,exact:true}).click();
   const datasets=page.getByRole('checkbox',{name:/^Include /});await expect(datasets).toHaveCount(4);
   for(const checkbox of await datasets.all())await checkbox.check();
   const charts=page.getByTestId('review-plot').filter({visible:true});await expect(charts).toHaveCount(3);
@@ -80,7 +80,7 @@ for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640]])for(co
   await openWorkbench(page,{compile:true,store:{theme,themeChosen:true},apiReplies:{[`/v1/samples/${sampleId}/results?limit=200`]:{status:200,body:{rows}}}});
   const expand=page.getByRole('button',{name:'Expand Datasets & filters',exact:true});
   if(await expand.isVisible())await expand.click();
-  await page.getByRole('button',{name:'Add another sample',exact:true}).click();
+  await page.getByRole('button',{name:/^Add (another )?sample$/,exact:true}).click();
   const rail=page.getByRole('region',{name:'Datasets & filters',exact:true});
   await expect(rail.getByTestId('dataset-name')).toHaveCount(4);
   await page.evaluate(()=>document.fonts.ready.then(()=>undefined));

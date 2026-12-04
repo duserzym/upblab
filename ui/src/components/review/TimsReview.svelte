@@ -1,4 +1,8 @@
 <script lang="ts">
+  import ColourControl from './ColourControl.svelte';
+  import { GRAIN_COLOUR, readColour, linkGrain } from '../../lib/grain-colour';
+  import { sampleGrainLinks, grainLinkIndex, type GrainLinks } from '../../lib/grain-links-api';
+  import { viewerRead } from '../../lib/viewer-settings.svelte';
   import MethodIcon from '../ui/MethodIcon.svelte';
   import Facts from '../ui/Facts.svelte';
   import { displayDate } from '../../lib/display-date';
@@ -35,6 +39,7 @@
   import { stepCode } from '../../lib/tims-schedule';
   import { PLOT_VISIBILITY } from './plot-visibility';
   let {active,methods}:{active:boolean;methods:Snippet}=$props();
+  setContext(GRAIN_COLOUR, {mode:()=>readColour(viewerRead('plot-colour'))});
   setContext('upbstudio.review-visible',()=>active);
   setContext(PLOT_VISIBILITY,{hidden:()=>new Set(),samples:()=>undefined});
   let summaries=$state<RunSummary[]>([]),legacy=$state(false),runGeneration=0,searchTimer:ReturnType<typeof setTimeout>;
@@ -50,8 +55,12 @@
   const replies=new ReplyScope(()=>run),records=new ReplyScope(()=>[run,selected,tab]);
   const source=$derived(JSON.stringify([identity.target?.server,identity.account?.id,identity.revision]));
   const runs=$derived(legacy?runGroups(acquisitions).filter(r=>`${r.date}; ${r.instrument || 'Instrument not recorded'}`.toLowerCase().includes(search.toLowerCase())):summaries.map(r=>({id:r.id,date:r.analysis_date??'Unknown analysis date',instrument:r.instrument,label:`Date: ${displayDate(r.analysis_date)}. Instrument: ${r.instrument||'Not recorded'}. Fractions: ${r.fraction_count}`,fractionIds:[] as string[]}))),selectedRun=$derived(runs.find(r=>r.id===run));
-  const fractions=$derived(new Map(batch?.fractions.map(f=>[f.id,f])??[]));
-  const rows=$derived(overview.filter(o=>o.current_date||o.latest_date).map(o=>timsSpot(details[(o.current_date??o.latest_date)!.id]??(o.current_date??o.latest_date)!,fractions.get(o.fraction_id),o)));
+  let knownFractions=$state<Record<string,FractionOut>>({}), runLinks=$state<GrainLinks|null>(null), linksBusy=$state(false);
+  const linkIndex=$derived(grainLinkIndex(runLinks?[runLinks]:[],linkedSpots));
+  const sourceFractions=$derived(new Map([...(runLinks?.fractions??[]),...Object.values(knownFractions)].map(f=>[f.id,f])));
+  $effect(()=>{void source;void run;untrack(()=>{knownFractions={};runLinks=null;linksBusy=false;});});
+  $effect(()=>{const loaded=batch?.fractions;if(loaded)untrack(()=>knownFractions={...knownFractions,...Object.fromEntries(loaded.map(f=>[f.id,f]))});});
+  const rows=$derived(overview.filter(o=>o.current_date||o.latest_date).map(o=>{const row=timsSpot(details[(o.current_date??o.latest_date)!.id]??(o.current_date??o.latest_date)!,sourceFractions.get(o.fraction_id),o);return linkIndex.has(o.fraction_id)?linkGrain(row,linkIndex.get(o.fraction_id)??null):row;}));
   const displayedRevisions=$derived(Object.fromEntries(overview.flatMap(o=>{const d=o.current_date??o.latest_date;return d?[[o.fraction_id,details[d.id]??d]]:[];})));
   const picked=$derived(rows.find(r=>r.key===selected)??null),fraction=$derived(batch?.fractions.find(f=>f.id===selected)),entry=$derived(overview.find(o=>o.fraction_id===selected));
   const revision=$derived(entry?(details[(entry.current_date??entry.latest_date)?.id??'']??entry.current_date??entry.latest_date):null);
@@ -97,12 +106,19 @@
     try{
       const p=await reduction.fractions(legacy?{fraction_ids:ids.join(',')}:{run_key:selectedRun.id},more?fractionCursor??undefined:undefined);
       if(!current())return;fractionChunk=requestedChunk;overview=more?[...overview,...p.items]:p.items;fractionCursor=p.next;
+      if(!runLinks&&!linksBusy&&new Set(overview.map(o=>o.sample_id)).size===1)void loadRunGrainLinks();
       if(!rows.some(row=>row.key===selected))selected=rows[0]?.key??null;
       if(legacy&&(fractionChunk+1)*500<selectedRun.fractionIds.length)notice='More fraction groups are available. Load more fractions to continue.';
       const notes=await dateDetails(p.items.flatMap(o=>o.current_date?[o.current_date.id]:o.latest_date?[o.latest_date.id]:[]),items=>{if(current())details={...details,...Object.fromEntries(items.map(d=>[d.id,d]))};});
       if(current())notice=[notice,...notes].filter(Boolean).join(' ');
     }catch(e){if(current()){unavailable=reductionUnavailable(e);error=unavailable?'This server does not have TIMS results yet':String(e);}}
     finally{if(current())busy=false;}
+  }
+  async function loadRunGrainLinks(more=false){
+    const samples=[...new Set(overview.map(o=>o.sample_id))];if(samples.length!==1)return;
+    const current=replies.capture();linksBusy=true;
+    try{const links=await sampleGrainLinks(samples[0],more?runLinks??undefined:undefined);if(current()){runLinks=links;if(links.notes.length)notice=links.notes.join(' ');}}
+    finally{if(current())linksBusy=false;}
   }
   // A delivered explicit edit refreshes only its loaded fraction, preserving the
   // workspace selection and all other loaded pages. This is not a row-read loop.
@@ -155,6 +171,8 @@
     <span class="run-count muted" title={`${rows.length} fractions in loaded run`}>{rows.length} fractions</span>
     <div class="layout-actions">{@render layoutActions()}</div>
   </div>
+  <ColourControl {rows} note={linksBusy?'Reading registered grain links…':new Set(overview.map(o=>o.sample_id)).size>1?'For a run with several samples, grain links are available from inspected capsule batches only. Grey also includes links not yet served and fractions containing several grains.':runLinks?.fractionNext||runLinks?.looseNext?'More registered links are available. Load more grain links to continue.':'Grey includes analyses without an available single registered grain link.'} />
+  {#if runLinks&&(runLinks.fractionNext||runLinks.looseNext||runLinks.notes.length)}<button class="btn" disabled={linksBusy} onclick={()=>loadRunGrainLinks(!runLinks?.notes.length)}>Load more grain links</button>{/if}
   <div class="status" role="status">{error||notice||(busy?'Loading stored TIMS results…':'')}{#if fractionCursor||(selectedRun&&(fractionChunk+1)*500<selectedRun.fractionIds.length)}<button class="btn" disabled={busy} onclick={()=>loadFractions(true)}>Load more fractions</button>{/if}</div>
   {/snippet}
   {#snippet concordia()}<ConcordiaPlot compact viewer="review-tims-band" rows={rows} {selected} onselect={select} hidden={hidden} onhide={keys=>hidden=new Set([...hidden,...keys])} onrestore={()=>hidden=new Set()} bind:mode styleMarks={style} />{/snippet}

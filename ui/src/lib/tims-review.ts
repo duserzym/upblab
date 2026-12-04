@@ -1,3 +1,4 @@
+import { sourceGrain } from './grain-colour';
 import { displayDate } from './display-date';
 import { normalise, type ReviewSpot } from './review-data';
 import type { FractionOut } from './tims-api';
@@ -33,9 +34,10 @@ export function timsSpot(revision: DateRevision, fraction?: FractionOut, overvie
     values['238U/206Pb_2e'] = e68 === null ? null : e68/(r68*r68);
   }
   const source = fraction?.sources.find(s => !s.retired_at);
+  const grain = fraction ? sourceGrain(fraction.sources) : null;
   return normalise({ ...values, settings_canonical_json: revision.settings_canonical_json, acquisition_id: revision.fraction_id, label: fraction?.name ?? overview?.name ?? revision.fraction_id,
     sample_id: fraction?.sample.id ?? overview?.sample_id, sample_name: fraction?.sample.name ?? overview?.sample_id ?? 'Not recorded',
-    mount_id: source?.mount_id, grain_id: source?.grain_id, atlas_spot_id: source?.atlas_spot_id, preferred_date: values['206Pb/238U date'], preferred_date_2e: values['206Pb/238U date ±'], preferred_date_method:'206Pb/238U',
+    mount_id: grain?.mount_id ?? source?.mount_id, mount_label: grain?.mount_label ?? source?.mount_label, grain_id: grain?.id, grain_label: grain?.label, atlas_spot_id: source?.atlas_spot_id, preferred_date: values['206Pb/238U date'], preferred_date_2e: values['206Pb/238U date ±'], preferred_date_method:'206Pb/238U',
     preferred_date_pass: typeof results.accepted === 'boolean' ? results.accepted : typeof results.preferred_date_pass === 'boolean' ? results.preferred_date_pass : null,
     automatic_flags: [revision.is_stale ? 'Stale date' : '', !revision.is_current ? revision.ever_approved ? 'Previously approved' : 'Draft' : ''].filter(Boolean).join(';'),
   });

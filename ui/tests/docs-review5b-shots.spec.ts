@@ -35,7 +35,7 @@ test('TIMS default, cluster band and maximized concordia',async({page})=>{
 });
 test('Compile with all invented SF datasets included',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await observeAxisText(page);await openWorkbench(page,{compile:true});
-  await page.getByRole('button',{name:'Add another sample',exact:true}).click();
+  await page.getByRole('button',{name:/^Add (another )?sample$/,exact:true}).click();
   const included=page.getByRole('checkbox',{name:/^Include /});await expect(included).toHaveCount(4);
   for(const checkbox of await included.all())await checkbox.check();
   await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(100);

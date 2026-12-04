@@ -6,6 +6,8 @@
 export interface FakeOptions {
   /** Stored settings (plugin-store); mode '' shows the first-run wizard. */
   store: Record<string, unknown>;
+  /** Opt-in synthetic plugin-store durability for restart tests. */
+  persistStore?: boolean;
   update?: { version: string; currentVersion: string; notes: string | null; date: string | null; ready: boolean };
   fixtures?: Record<string, unknown>;
   standards?: { warning: boolean; message: string; changed: string[] };
@@ -51,7 +53,7 @@ export function installFakeTauri(opts: FakeOptions) {
     bridgeTokens.push({ module, token });
     return token; // Embedded modules can read a copy; standalone launches remain local.
   };
-  const store = { ...opts.store };
+  const store = { ...opts.store, ...(opts.persistStore ? JSON.parse(localStorage.getItem('__fakeStore') ?? '{}') : {}) };
   let update = opts.update;
   const fixtures = { ...opts.fixtures };
   const apiReplies = { ...opts.apiReplies };
@@ -189,6 +191,7 @@ export function installFakeTauri(opts: FakeOptions) {
           return [store[args!.key as string] ?? null, (args!.key as string) in store];
         case 'plugin:store|set':
           store[args!.key as string] = args!.value as string;
+          if(opts.persistStore)localStorage.setItem('__fakeStore',JSON.stringify(store));
           return null;
         case 'local_service_status':
           return status;
