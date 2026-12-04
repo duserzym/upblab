@@ -24,7 +24,7 @@
   import { focusedMarks, offscaleGroups } from './plot-focus';
   import { niceTicks, tickText } from './plot-ticks';
   import { calendarTicks } from './plot-calendar';
-  import { observePlotSize } from './plot-size';
+  import { observePlotSize, readPlotSize } from './plot-size';
   import { aspectBounds, panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
   let { lockAspect = false, aspectKey = '', followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, readableAxes = false, toolbar, toolbarMinWidth = 230, overflow }: {
     lockAspect?: boolean;
@@ -220,12 +220,7 @@
   $effect(() => {
     if (!visible() || !host)
       return;
-    // Start at the mounted size; the observer's first delivery is asynchronous.
-    // Default 400 × 300 coordinates can otherwise escape a narrow inspector.
-    const rect = host.getBoundingClientRect();
-    width = Math.max(1, Math.floor(rect.width)); height = Math.max(1, Math.floor(rect.height));
-    // No debounce: newly exposed space must receive drags after maximize.
-    // Resize the existing canvas without writing the bindable viewport.
+    // Includes the mounted size, before the observer's asynchronous delivery.
     return observePlotSize(host, (w, h) => { width = w; height = h; });
   });
   const valid = (p: Point | null | undefined): p is Point => !!p && p.every(Number.isFinite) && (!logX || p[0] > 0) && (!logY || p[1] > 0);
@@ -244,7 +239,9 @@
       const dpr = instance ? instance.ctx.canvas.width / instance.width : 1;
       const w = instance ? instance.bbox.width / dpr : Math.max(1, width - 112);
       const h = instance ? instance.bbox.height / dpr : Math.max(1, height - 60);
-      aspectInsets = {x:width - w, y:height - h};
+      // The reactive host size can be newer than the last uPlot render.
+      // Insets must come from the same render as its drawing rectangle.
+      aspectInsets = {x:(instance?.width ?? width) - w, y:(instance?.height ?? height) - h};
       aspect = (requestedBounds.x[1] - requestedBounds.x[0]) / (requestedBounds.y[1] - requestedBounds.y[0]) * h / w;
     });
   });
@@ -585,7 +582,8 @@
       });
       calendarCache = {lo,hi,pixels,ticks}; return ticks;
     };
-    const opts: uPlot.Options = { width: untrack(() => width), height: untrack(() => height), padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
+    const size = readPlotSize(plotHost);
+    const opts: uPlot.Options = { ...size, padding: compact ? [10, 14, 0, yAxisInset] : undefined, series: [{}, { show: false }], scales: { x: { time: false, distr: logX ? 3 : 1, range: () => bounds.x }, y: { distr: logY ? 3 : 1, range: () => bounds.y } },
       axes: [{ label: isotopeLabel(untrack(() => xLabel)), ...(readableAxes ? {labelFont: `bold ${getComputedStyle(host).getPropertyValue('--font-heading').trim()} system-ui`} : {}), labelSize: readableAxes ? 24 : compact ? 18 : 20, size: readableAxes ? 36 : compact ? 32 : 42, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logX ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.width/devicePixelRatio), values: (_u, vals) => vals.map(v=>xValueFormat ? xValueFormat(v) : tickText(v, vals.length>1?vals[1]-vals[0]:1))} : {}), ...(xCalendar ? {splits:(u:uPlot,_axis:number,lo:number,hi:number)=>calendarAxis(u,lo,hi).map(t=>t.value), values:(u:uPlot,vals:number[])=>{labelledDates=calendarAxis(u,u.scales.x.min!,u.scales.x.max!).filter(t=>vals.includes(t.value));const labels=new Map(labelledDates.map(t=>[t.value,t.label]));return vals.map(v=>labels.get(v)??'');}} : {}), ...(logX && !xTicks.length ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), ...(xTicks.length ? { splits: () => xTicks.map((_, i) => i), values: (_u: uPlot, vals: number[]) => vals.map(v => xTicks[v] ?? '') } : {}) },
         { label: isotopeLabel(untrack(() => yLabel)), ...(readableAxes ? {labelFont:`bold ${getComputedStyle(host).getPropertyValue('--font-heading').trim()} system-ui`} : yAxisInset ? {labelFont:`bold ${axisFont}`} : {}), labelSize: readableAxes || yAxisInset ? 24 : 18, size: readableAxes ? 94 : 80, stroke: axis, border: {show:true, stroke:axis, width:1}, grid: { show:true, stroke: grid }, ticks: { stroke: grid }, font: axisFont, ...(!logY ? {splits: (u,_axis,lo,hi) => niceTicks(lo,hi,u.bbox.height/devicePixelRatio)} : {}), ...(logY ? { filter: decades, grid: { stroke: grid, filter: decades }, ticks: { stroke: grid, filter: decades } } : {}), values: (_u, vals) => vals.map(v => v == null || !Number.isFinite(v) ? '' : logY ? Number(v.toPrecision(4)).toString() : tickText(v, vals.length>1 ? vals[1]-vals[0] : 1)) }],
       legend: { show: false }, cursor: { show: false }, select: { show: false, left: 0, top: 0, width: 0, height: 0 }, hooks: { draw: [u => untrack(() => draw(u))], ready: [u => untrack(() => placeTargets(u))] },
@@ -792,8 +790,15 @@
     void fitBounds;
     void selected;
     const labelX = isotopeLabel(xLabel), labelY = isotopeLabel(yLabel);
-    if (!plot) return;
+    if (!plot || !host) return;
     untrack(() => {
+      const current = readPlotSize(host!);
+      if (current.width !== w || current.height !== h) {
+        // Layout can change between observer delivery and this effect. Publish
+        // the live size and recompute aspect bounds before committing to uPlot.
+        width = current.width; height = current.height;
+        return;
+      }
       plot.batch(() => {
         plot.axes[0].label = labelX; plot.axes[1].label = labelY;
         if (plot.width !== w || plot.height !== h) plot.setSize({ width: w, height: h });
@@ -895,9 +900,9 @@
   .chart.compact{min-height:90px;}
   .spot-menu {background:var(--plot-bg);color:var(--text);gap:4px;padding:6px;border:1px solid var(--hairline);}
   .spot-menu:not(:popover-open) {display:none;} .spot-menu .btn {white-space:normal;justify-content:space-between;text-align:left;font-size:var(--font-label);}
-  .chart { position:relative; flex:1; min-height:150px;min-width:0;border-radius:var(--radius-sm); background:var(--plot-bg); overflow:hidden; }
+  .chart { position:relative; flex:1; min-height:150px;min-width:0;max-width:100%;max-height:100%;contain:size layout paint;border-radius:var(--radius-sm); background:var(--plot-bg); overflow:hidden; }
   .point-targets {position:absolute;inset:0;pointer-events:none;z-index:1;}
-  .hover-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .hover-overlay {position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;pointer-events:none;}
   .point-target {pointer-events:auto;position:absolute;z-index:1;width:12px;height:12px;transform:translate(-50%,-50%);padding:0;border:0;background:transparent;border-radius:50%;cursor:pointer;}
   .navigable .point-target {touch-action:none;}
   .navigable:not(.panning) .point-target {cursor:crosshair;}
@@ -909,7 +914,9 @@
   .navigation-secondary {display:contents;}
   @container (max-width:760px) {.navigation-secondary {display:none;}}
   .zoom-axis select {font-size:var(--font-label);padding:2px 4px;}
-  .canvas { position:absolute; inset:0; }
+  .canvas { position:absolute; inset:0; width:100%;height:100%;max-width:100%;max-height:100%;contain:strict;overflow:hidden; }
+  .canvas :global(.uplot) {width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;}
+  .canvas :global(.u-wrap) {max-width:100%;max-height:100%;overflow:hidden;}
   .legend { display:flex; flex-wrap:wrap; gap:4px 12px; padding:4px; overflow-wrap:anywhere; }
   .legend .chip { gap:5px; padding:2px 6px; font-size:var(--font-label); }
   .legend .dimmed {opacity:0.45;}

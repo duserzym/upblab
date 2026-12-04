@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { observePlotSize } from './plot-size';
+import { observePlotSize, readPlotSize } from './plot-size';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 it('updates the hit-surface size on the delivered layout, without a debounce after maximize', () => {
@@ -11,12 +11,15 @@ it('updates the hit-surface size on the delivered layout, without a debounce aft
     observe = observe;
     disconnect = disconnect;
   });
-  const host = {} as Element, stop = observePlotSize(host, resize);
+  let rect = { width: 400, height: 300 };
+  const host = { getBoundingClientRect: () => rect } as Element, stop = observePlotSize(host, resize);
   expect(observe).toHaveBeenCalledWith(host);
-  const layout = (width: number, height: number) => deliver(
-    [{ contentRect: { width, height } } as ResizeObserverEntry], {} as ResizeObserver);
-  layout(400,300);
+  // The mounted size is available before the first observer delivery.
   expect(resize).toHaveBeenLastCalledWith(400,300);
+  const layout = (width: number, height: number) => {
+    rect = { width, height };
+    deliver([{ contentRect: rect } as ResizeObserverEntry], {} as ResizeObserver);
+  };
   layout(1418.5,640.25);
   expect(resize).toHaveBeenLastCalledWith(1418,640);
   expect(vi.getTimerCount()).toBe(0);
@@ -24,4 +27,59 @@ it('updates the hit-surface size on the delivered layout, without a debounce aft
   expect(resize).toHaveBeenLastCalledWith(1,1);
   stop();
   expect(disconnect).toHaveBeenCalledOnce();
+});
+
+it('keeps the latest live size when observer entries arrive out of order', () => {
+  let deliver!: ResizeObserverCallback;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: ResizeObserverCallback) { deliver = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  let rect = { width: 1490, height: 830 };
+  const host = { getBoundingClientRect: () => rect } as Element;
+  const resize = vi.fn();
+  const stop = observePlotSize(host, resize);
+  const entry = (width: number, height: number) =>
+    [{ contentRect: { width, height } } as ResizeObserverEntry];
+  const wide = entry(1490, 830), tall = entry(778, 1042);
+
+  // A parent observer has already laid out the tall panel before our delivery.
+  rect = { width: 778, height: 1042 };
+  deliver(wide, {} as ResizeObserver);
+  expect(resize).toHaveBeenLastCalledWith(778, 1042);
+  deliver(tall, {} as ResizeObserver);
+  expect(resize).toHaveBeenCalledTimes(2);
+
+  // Shrink back. A late tall entry must never restore its extra 212 px.
+  rect = { width: 1490, height: 830 };
+  deliver(wide, {} as ResizeObserver);
+  deliver(tall, {} as ResizeObserver);
+  expect(resize.mock.calls).toEqual([[1490, 830], [778, 1042], [1490, 830]]);
+
+  // A render-time read also sees layout newer than the most recent delivery.
+  rect = { width: 900.75, height: 500.5 };
+  expect(readPlotSize(host)).toEqual({ width: 900, height: 500 });
+  stop();
+});
+
+it('ignores a retired observer callback after a replacement has measured the host', () => {
+  const callbacks: ResizeObserverCallback[] = [];
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+    observe() {}
+    disconnect() {}
+  });
+  let rect = { width: 778, height: 1042 };
+  const host = { getBoundingClientRect: () => rect } as Element, resize = vi.fn();
+  const stop = observePlotSize(host, resize);
+  stop();
+  rect = { width: 1490, height: 830 };
+  const stopReplacement = observePlotSize(host, resize);
+  rect = { width: 600, height: 400 };
+  callbacks[0]([], {} as ResizeObserver);
+  expect(resize.mock.calls).toEqual([[778, 1042], [1490, 830]]);
+  callbacks[1]([], {} as ResizeObserver);
+  expect(resize).toHaveBeenLastCalledWith(600, 400);
+  stopReplacement();
 });

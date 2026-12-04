@@ -558,7 +558,7 @@
   .tree .error {overflow-wrap:anywhere;}
   .group-option {font-size:var(--font-label);align-items:flex-start;}
   .plots {overflow:auto;background:var(--glass);padding:4px;gap:4px;}.details {overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;}
-  .plots.concordia :global(.chart.compact) {min-height:300px;flex-shrink:0;}
+  .plots.concordia :global(.chart.compact) {min-height:0;flex:1 1 0%;}
   .notice {margin:0;padding:4px 12px;}
   :global(.review .wrap) {flex-wrap:wrap;}
   :global(.review .plots label) {display:inline-flex;align-items:center;gap:4px;font-size:var(--font-label);min-width:0;max-width:100%;}

@@ -228,7 +228,7 @@
     {@const rail = !maximised && rails[pane]}
     {@const shown = active && ready && !!tiles[pane] && (!maximised || maximised === pane)}
     <section data-collapsed={!!rail} data-review-panel={pane} class="tile" class:rail={!!rail} class:rail-x={rail === 'x'} class:drag-source={drag?.moving && drag.pane === pane} hidden={!shown} aria-label={title[pane]}
-      style={tileStyle(rect)}>
+      style={tileStyle(rect)} style:max-width={`max(0px, calc(100% - ${rect.x}px))`} style:max-height={`max(0px, calc(100% - ${rect.y}px))`}>
       {#if rail}
         <span class="rail-close"><IconButton class="panel-close" size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} onclick={() => togglePane(pane)} /></span>
         {#if pane === 'details' && rail === 'y' && detailsRail}
@@ -289,6 +289,8 @@
 
 <style>
   .dock { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+  /* The inline maxima follow the live dock even before its size bindings run.
+     A tall-window tile must not retain that height for one frame on shrink. */
   .tile { container-type: inline-size; position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; contain:layout paint; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
   .tile.rail:not(.rail-x) {padding-right:var(--control-compact);}
   .tile.rail { border: 0; box-shadow: inset 0 0 0 1px var(--hairline); }
