@@ -439,7 +439,7 @@
   .local-session-card { min-width: 0; overflow-wrap: anywhere; gap: var(--space-2); padding: var(--space-3); }
   .local-session-card .btn { align-self: flex-start; padding: 0.1rem var(--space-2); font-size:var(--font-label); }
   .local-session-card .mono { min-width: 0; }
-  .board { width: 100%; max-width: var(--content-max); gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-6); }
+  .board { width: 100%; max-width: none; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-6); }
   .intro { display: flex; align-items: center; gap: var(--space-1) var(--space-3); flex-wrap: nowrap; min-width: 0; }
   h1 { font-size:var(--font-title); }
   .hint { flex: 1 1 12rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

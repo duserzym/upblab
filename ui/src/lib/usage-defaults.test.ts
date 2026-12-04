@@ -14,13 +14,13 @@ it('migrates older and unknown versions by field, preserving compatible values',
   for(const version of [undefined,0,7]){
     expect(readUsage(JSON.stringify({version,sort:'oldest',ratios:'bad',timsView:'samples',rankedAxis:4}))).toEqual({...usageDefaults(),sort:'oldest',timsView:'samples'});
     const l=readDocked(JSON.stringify({...defaultDocked(true,ids),version,table:233,split:'bad'}),true,ids);
-    expect(l.table).toBe(233);expect(l.split).toBe(.55);
+    expect(l.table).toBe(233/600);expect(l.split).toBe(.55);
   }
 });
 it('repairs missing, duplicate, renamed and extra panels while retaining valid fields',()=>{
   const read=readDocked(JSON.stringify({version:1,stacked:true,right:333,tree:{axis:'x',ratio:.42,first:'individualResults',second:{axis:'y',ratio:.6,first:'ranked',second:'removed'}}}),true,ids);
   const leaves=(v:typeof read.tree):string[]=>typeof v==='string'?[v]:[...leaves(v.first),...leaves(v.second)];
-  expect(leaves(read.tree).sort()).toEqual(['left',...ids,'right','table'].sort());expect(read.right).toBe(333);expect(read.stacked).toBe(true);
+  expect(leaves(read.tree).sort()).toEqual(['left',...ids,'right','table'].sort());expect(read.right).toBe(333/1280);expect(read.stacked).toBe(true);
   const duplicates=readDocked('{"tree":{"axis":"x","ratio":0.5,"first":"table","second":"table"}}',true,ids);
   expect(new Set(leaves(duplicates.tree)).size).toBe(5);
   const hidden=workspaceGeometry({...defaultDocked(true,ids),hidden:ids},1200,580,true,ids);
@@ -70,6 +70,31 @@ it('reads legacy LA trees and versioned trees with the current LA default unchan
   for(const images of [true,false]){
     const original=defaultLayout(images);expect(readLayout(JSON.stringify({version:1,tree:original}),images,42)).toEqual(original);
     const geo=geometry(original,1200,580);for(const r of Object.values(geo.tiles))expect(r.x+r.width).toBeLessThanOrEqual(1200);
+  }
+});
+
+it('restores laptop layouts as proportions and tiles every monitor without changing saved settings',()=>{
+  for(const tims of [true,false]){
+    const plots:PanelId[]=tims?ids:['concordia','ranked','density'];
+    const original=defaultDocked(tims,plots,1440);
+    original.tree=resize(original.tree,[],.24);
+    const raw=JSON.stringify({...original,left:192,right:260,table:170});
+    for(const [width,height] of [[1280,800],[1440,900],[1512,982],[1920,1080],[2560,1440],[3440,1440]]){
+      const layout=readDocked(raw,tims,plots,width);
+      expect(layout.tree).toEqual(original.tree);
+      expect([layout.left,layout.right,layout.table]).toEqual([192/1280,260/1280,170/600]);
+      const saved=JSON.stringify(layout),geo=workspaceGeometry(layout,width,height,tims,plots);
+      const tiles=Object.values(geo.tiles);
+      expect(tiles).toHaveLength(plots.length+3);
+      expect(geo.collapsed).toEqual([]);
+      expect(Math.min(...tiles.map(r=>r.x))).toBe(0);
+      expect(Math.max(...tiles.map(r=>r.x+r.width))).toBe(width);
+      expect(Math.max(...tiles.map(r=>r.y+r.height))).toBe(height);
+      for(const r of tiles){expect(r.width).toBeGreaterThan(0);expect(r.height).toBeGreaterThan(0);}
+      expect(JSON.stringify(layout)).toBe(saved);
+      expect(readDocked(saved,tims,plots,width)).toEqual(layout);
+      expect(defaultDocked(tims,plots,width).tree).toEqual(defaultDocked(tims,plots,1440).tree);
+    }
   }
 });
 

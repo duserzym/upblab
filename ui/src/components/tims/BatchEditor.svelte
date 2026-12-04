@@ -564,6 +564,11 @@
   .batch > .panel, .bench > .panel { margin: 0; }
   .batch > header { flex-shrink: 0; }
   .bench { display: grid; grid-template-columns: clamp(300px, calc(100% - (100% - 196px) * .48 - 16px - 345px), 400px) calc((100% - 196px) * .48) minmax(345px, 1fr); grid-template-columns: round(down, clamp(300px, calc(100% - (100% - 196px) * .48 - 16px - 345px), 400px), 1px) calc((100% - 196px) * .48) minmax(345px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; align-items: stretch; min-height: 0; flex: 1; overflow: hidden; }
+  /* Above the laptop breakpoint, scale all three tracks from their rounded
+     1512 px window shares (400 / 540 / 366), without capping the puck board. */
+  @media (min-width: 1513px) {
+    .bench { grid-template-columns: minmax(0, 400fr) minmax(0, 540fr) minmax(0, 366fr); }
+  }
   .board { background: var(--glass); overflow: auto; }
   .board, .inspector, .picker-panel { padding: 8px; min-height: 0; min-width: 0; gap: 8px; }
   /* Inset edges keep every measured puck and inspector content box unchanged. */

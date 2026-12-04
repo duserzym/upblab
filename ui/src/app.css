@@ -155,7 +155,6 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 @media(max-width:1300px) { .tab-symbol { display:none; } }
 @media(max-width:1100px) { .bar .brand { font-size:var(--font-label); } .bar .tabs .tab { padding-inline:6px; } }
 
-/* Dense workspaces can use more width than prose, but do not stretch forever.
-   Sessions stays full width: its native/hosted module owns that content box. */
-.content > :is(.review, .compile, .tims) { width:100%; max-width:var(--workspace-max); margin-inline:auto; }
-.content > .reduce { width:100%; max-width:var(--content-max); margin-inline:auto; }
+/* Panel workspaces follow the window, including full screen and external
+   monitors. Reading-width limits belong on prose, never on these ancestors. */
+.content > :is(.review, .compile, .tims, .reduce) { width:100%; }
