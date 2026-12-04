@@ -19,7 +19,7 @@ for (const [width, height] of [[1512, 982], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await openReview(page, { store: { reviewSplit: true } });
       await chooseReviewLayout(page, preset);
-      await expect.poll(() => saved(page)).toEqual(presetLayout(preset, true));
+      await expect.poll(() => saved(page)).toEqual(presetLayout(preset, true, width));
       await page.locator('[data-spot-key="acq-1"]').click();
       await page.getByRole('radio', { name: 'Depth profile', exact: true }).click();
       await page.getByRole('button', { name: /^Channels \(/ }).click();

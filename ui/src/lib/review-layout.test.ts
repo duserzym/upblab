@@ -60,6 +60,32 @@ it('keeps a usable plot in short vertical arrangements',()=>{
   expect(result.tiles.plots!.height).toBeGreaterThanOrEqual(390);
   for(const pane of result.collapsed)expect(result.tiles[pane]!.height).toBe(railSize);
 });
+it('automatically rails crowded metadata at 900 px and restores it without saving a collapse', () => {
+  const tree: Layout = {axis:'x',ratio:.25,first:'details',second:{axis:'x',ratio:.3,first:'spots',second:{axis:'x',ratio:.5,first:'plots',second:'images'}}};
+  const before = JSON.stringify(tree);
+  // Use the same options as ReviewDock, including its expand feasibility check.
+  const options = {minimum, collapseOrder:['details','spots','images','plots'] as Pane[], collapsed:[]};
+  for (const config of [undefined, options]) {
+    const narrow = geometry(tree,900,450,config);
+    expect(narrow.collapsed).toEqual(['details']);
+    expect(narrow.rails.details).toBe('x');
+    expect(narrow.tiles.details!.width).toBe(railSize);
+    for (const pane of ['spots','plots','images'] as const) expect(narrow.tiles[pane]!.width).toBeGreaterThanOrEqual(minimum[pane].x);
+    expect(geometry(tree,1512,800,config).collapsed).toEqual([]);
+  }
+  expect(JSON.stringify(tree)).toBe(before);
+});
+it('derives exact Balanced ratios from the measured dock width', () => {
+  expect(presetLayout('Balanced',true,1280)).toMatchObject({ratio:180/1272,second:{ratio:1-180/1084}});
+  expect(presetLayout('Balanced',true,1512)).toMatchObject({ratio:.14,second:{ratio:1-180/(1504-1504*.14-8)}});
+  for (const width of [1280,1512,2560]) {
+    const tree = presetLayout('Balanced',true,width);
+    expect(readLayout(JSON.stringify({version:3,tree}),true,42,width)).toEqual(tree);
+    const {tiles,collapsed} = geometry(tree,width,650,{minimum,collapseOrder:['details','spots','images','plots']});
+    expect(collapsed).toEqual([]);
+    expect(tiles.plots!.width*tiles.plots!.height/(width*650)).toBeGreaterThan(.70);
+  }
+});
 it('resets splitters to this mode default and custom topologies to one half',()=>{
   expect(defaultRatio(defaultLayout(true),[],true)).toBe(180/1272);
   expect(defaultRatio(defaultLayout(true),['second'],true)).toBe(1-180/1084);

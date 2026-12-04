@@ -142,12 +142,13 @@ export function resize<P extends string>(layout: Layout<P>, path: Path, ratio: n
 }
 
 export const minimum = {
-  spots: { x: 180, y: 108 }, plots: { x: 320, y: 390 },
-  details: { x: 180, y: 92 }, images: { x: 180, y: 240 },
+  spots: { x: 180, y: 108, collapseWidth: 190 }, plots: { x: 320, y: 390 },
+  details: { x: 180, y: 92, collapseWidth: 190 }, images: { x: 180, y: 240, collapseWidth: 200 },
 };
 export const railSize = 28;
 
-export type GeometryOptions<P extends string> = { minimum: Record<P, {x:number;y:number}>; collapseOrder: P[]; collapsed?: P[] };
+type PaneMinimum = { x: number; y: number; collapseWidth?: number };
+export type GeometryOptions<P extends string> = { minimum: Record<P, PaneMinimum>; collapseOrder: P[]; collapsed?: P[] };
 export function geometry<P extends string = Pane>(layout: Layout<P>, width: number, height: number, options?: GeometryOptions<P>) {
   const tiles: Partial<Record<P, Rect>> = {};
   const dividers: Divider[] = [];
@@ -160,11 +161,12 @@ export function geometry<P extends string = Pane>(layout: Layout<P>, width: numb
   // The under-image reading order needs room for identity, date and actions.
   // At the shortest window it yields to a useful summary rail instead.
   const detailsHeight = !options && hasImageDetailsStack(layout) ? 260 : minimum.details.y;
-  const sizes = options?.minimum ?? minimum as Record<string, {x:number;y:number}>;
+  const sizes = options?.minimum ?? minimum as Record<string, PaneMinimum>;
   for (const pane of options?.collapsed ?? []) { rails[pane] = 'x'; collapsed.push(pane); }
-  function minSize(node: Layout<P>, axis: Axis): number {
-    if (typeof node === 'string') return rails[node] ? railSize : !options && node === 'details' && axis === 'y' ? detailsHeight : sizes[node][axis];
-    const a = minSize(node.first, axis), b = minSize(node.second, axis);
+  function minSize(node: Layout<P>, axis: Axis, forCollapse = false): number {
+    if (typeof node === 'string') return rails[node] ? railSize : !options && node === 'details' && axis === 'y' ? detailsHeight :
+      forCollapse && axis === 'x' ? sizes[node].collapseWidth ?? sizes[node].x : sizes[node][axis];
+    const a = minSize(node.first, axis, forCollapse), b = minSize(node.second, axis, forCollapse);
     return node.axis === axis ? a + gap + b : Math.max(a, b);
   }
   function includes(node: Layout<P>, pane: P): boolean {
@@ -173,8 +175,10 @@ export function geometry<P extends string = Pane>(layout: Layout<P>, width: numb
   // Metadata and Spots yield first. In a tall stack even the two primary
   // tiles can exceed the available height; SEM yields before the plots then.
   // A visible tile never shrinks below its minimum while a rail can free room.
+  // Keep the narrow-window collapse thresholds even when compact content can
+  // fit smaller physical widths in a plot-first default or a custom split.
   for (const pane of options?.collapseOrder ?? ['details', 'spots', 'images', 'plots'] as P[]) {
-    const shortX = minSize(layout, 'x') > width, shortY = minSize(layout, 'y') > height;
+    const shortX = minSize(layout, 'x', true) > width, shortY = minSize(layout, 'y') > height;
     if (!shortX && !shortY) break;
     if (!includes(layout, pane) || rails[pane]) continue;
     rails[pane] = shortX ? 'x' : 'y';
