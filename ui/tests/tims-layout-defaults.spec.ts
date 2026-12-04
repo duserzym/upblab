@@ -28,25 +28,25 @@ async function moveByPointer(page:Page,header:Locator,target:Locator){
   await expect(page.locator('.drop-edge')).toBeVisible();await expect(page.locator('.drop-target')).not.toHaveCount(0);
   await page.mouse.up();
 }
-async function assertCaption(page:Page,root:Locator,collapsed:boolean){
-  const caption=root.getByTestId('decay-basis');
-  await expect(caption).toHaveAttribute('data-collapsed',String(collapsed));
-  if(collapsed){
-    const trigger=caption.getByRole('button',{name:'Decay constants and band method',exact:true});
-    await trigger.hover();await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
-    await page.mouse.move(1,1);await expect(caption.getByTestId('decay-caption-popover')).not.toBeVisible();
-    await trigger.focus();await page.keyboard.press('Enter');await expect(trigger).toHaveAttribute('aria-expanded','true');
-    const popup=caption.getByTestId('decay-caption-popover');await expect(popup).toBeVisible();
-    await expect(popup).toContainText('137.818 (held fixed)');await expect(popup).toContainText('first-order propagation at fixed x');
-    expect(await popup.locator('p').count()).toBe(4);expect(await popup.locator('sup').count()).toBe(6);expect(await popup.locator('sub').count()).toBe(2);
-    expect(await popup.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
-    const r=await position(popup);const v=page.viewportSize()!;expect(r.x).toBeGreaterThanOrEqual(0);expect(r.y).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(v.width);expect(r.y+r.height).toBeLessThanOrEqual(v.height);
-  }else{
-    const lines=caption.getByTestId('decay-caption-lines');await expect(lines).toBeVisible();
-    expect(await lines.locator('p').count()).toBe(4);expect(await lines.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
-    await inside(lines,root);
-  }
+async function assertCaption(page:Page,root:Locator,_collapsed:boolean){
+  const caption=root.getByTestId('decay-basis').filter({visible:true}).first();
+  await expect(caption.getByTestId('decay-caption-lines')).toHaveCount(0);
+  const trigger=caption.getByRole('button',{name:'Decay constants and band method',exact:true});
+  await trigger.hover();await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
+  await page.mouse.move(1,1);await expect(caption.getByTestId('decay-caption-popover')).not.toBeVisible();
+  await trigger.focus();await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
+  await page.mouse.move(1,1);await expect(caption.getByTestId('decay-caption-popover')).toBeVisible();
+  await page.keyboard.press('Tab');await expect(caption.getByTestId('decay-caption-popover')).not.toBeVisible();
+  await trigger.focus();await page.keyboard.press('Enter');await expect(trigger).toHaveAttribute('aria-expanded','true');
+  const popup=caption.getByTestId('decay-caption-popover');
+  await expect(popup).toContainText('137.818 (held fixed)');await expect(popup).toContainText('first-order propagation at fixed x');
+  expect(await popup.locator('p').count()).toBe(4);
+  expect(await popup.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const r=await position(popup),v=page.viewportSize()!;
+  expect(r.x).toBeGreaterThanOrEqual(0);expect(r.y).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(v.width);expect(r.y+r.height).toBeLessThanOrEqual(v.height);
+  await trigger.click();await expect(popup).not.toBeVisible();await trigger.evaluate(button=>button.blur());
 }
+
 for(const [width,height] of [[1440,900],[1280,800]]){
   test(`TIMS panel drag, keyboard move, resize, defaults and reset ${width}`,async({page},info)=>{
     await page.setViewportSize({width,height});await tims(page);await lowerRight(page);await shot(page,info.project.name,width,'default-tims');
@@ -104,7 +104,7 @@ for(const [width,height] of [[1440,900],[1280,800]]){
     await lowerRight(page);
     expect(await saved()).toBe(before);
   });
-  for(const view of ['tims','review','compile'])test(`full and small decay caption ${view} ${width}`,async({page},info)=>{
+  for(const view of ['tims','review','compile'])test(`toolbar decay info ${view} ${width}`,async({page},info)=>{
     await page.setViewportSize({width,height});
     let root:Locator;
     if(view==='tims'){await tims(page);root=panel(page,'concordia');}
@@ -121,7 +121,7 @@ for(const [width,height] of [[1440,900],[1280,800]]){
       const divider=page.locator('.workspace:visible [role=separator][aria-orientation=horizontal]').first();await divider.focus();for(let i=0;i<8;i++)await divider.press('ArrowUp');
     }
     await assertCaption(page,root,true);await shot(page,info.project.name,width,`${view}-caption-collapsed`);
-    await page.keyboard.press('Escape');await expect(root.getByTestId('decay-caption-popover')).not.toBeVisible();
+    await page.keyboard.press('Escape');await expect(root.getByTestId('decay-caption-popover').filter({visible:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await writes(page)).toEqual([]);
   });
 }

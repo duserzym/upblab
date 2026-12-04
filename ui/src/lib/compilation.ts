@@ -11,7 +11,7 @@ export interface DatasetRef {kind: DatasetKind; ref_id: string; sample_ids?:stri
 export interface CompilationSpec {spec_version:1;datasets:DatasetRef[];samples:string[];display:{diagram:'wetherill'|'tera_wasserburg';uncertainty_level:'internal'|'with_systematics';decay_band:boolean;panels:Record<string,unknown>;[key:string]:unknown};[key:string]:unknown}
 export interface CompilationRecord {id:string;name:string;description:string;visibility:'private'|'lab';spec:CompilationSpec;revision:number;lab_id?:string;owner_id?:string;archived_at?:string|null;resolution?:{datasets?:Resolution[]}|Resolution[];[key:string]:unknown}
 export interface Resolution {changed_since_saved?:boolean;reason?:string;exists?:boolean;visible?:boolean;[key:string]:unknown}
-export interface Dataset {hasDateRevision?:boolean;ref:DatasetRef;rows:ReviewSpot[];basis:Record<string,unknown>;fractionId?:string;acquisitionIds?:string[];date?:string;instrument?:string;revision?:string;accepted?:number;total?:number;referenceMaterials?:string;error?:string;group?:{id:string;label:string};next?:string|null;resultPath?:string;loading?:boolean}
+export interface Dataset {mineral?:string;pairedSpots?:{spotId:string|null;atlasSpotId:string|null}[];hasDateRevision?:boolean;ref:DatasetRef;rows:ReviewSpot[];basis:Record<string,unknown>;fractionId?:string;acquisitionIds?:string[];date?:string;instrument?:string;revision?:string;accepted?:number;total?:number;referenceMaterials?:string;error?:string;group?:{id:string;label:string};next?:string|null;resultPath?:string;loading?:boolean}
 export function newSpec(): CompilationSpec {return {spec_version:1,datasets:[],samples:[],display:{diagram:'wetherill',uncertainty_level:'internal',decay_band:false,panels:{}}};}
 export function datasetRef(kind:DatasetKind,ref_id:string,label:string,sample_ids:string[]=[]):DatasetRef {return {kind,ref_id,label,sample_ids,filters:{accepted_only:!kind.startsWith('tims'),show_rejected_grey:kind.startsWith('tims'),disc_max_pct:kind.startsWith('tims')?null:10,disc_definition:discDefinition},visible:true};}
 /** Assigned once in sorted reference order, serialized with the reference. */
@@ -160,7 +160,7 @@ export function groupDatasets(datasets:Dataset[]):DatasetGroup[] {
       const values=[...new Set(members.map(d=>basisValue(field==='common_pb'?d.basis.common_pb_identity??d.basis[field]:d.basis[field])))];
       basis[field]=values.length===1?first.basis[field]:[...new Set(members.map(d=>basisValue(d.basis[field])))].join(' / ');
     }
-    return {...first,id,members,rows,basis,
+    return {...first,id,members,rows,basis,mineral:[...new Set(members.map(d=>d.mineral||'mineral not recorded'))].join(' / '),
       ref:{...first.ref,label:first.group?`Method: TIMS. Date: ${displayDate(first.date)}. Fractions: ${new Set(members.flatMap(d=>d.fractionId?[d.fractionId]:d.rows.map(r=>r.key))).size}`:first.ref.label},
       error:[...new Set(members.flatMap(d=>d.error?[d.error]:[]))].join(' ')||undefined,
       fractionId:members.length===1?first.fractionId:undefined};

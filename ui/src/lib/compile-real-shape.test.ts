@@ -8,7 +8,7 @@ import { resultRead } from './review-results-api';
 import { reduction, dateDetails } from './tims-reduction-api';
 import { sampleLaser,sampleTims } from './compilation-api';
 import { grainLinkIndex,linkedRows } from './grain-links-api';
-import { timsDatedView,timsViewCounts,hiddenLinkedLaserCount,visibleGrainStyles,compileViewRows,linkedLaserFilterNotes,markLinkedLaserFilters } from './compile-view';
+import { sourceMetadata,compileFitKeys,otherLaserNotes,timsDatedView,timsViewCounts,hiddenLinkedLaserCount,visibleGrainStyles,compileViewRows,linkedLaserFilterNotes,markLinkedLaserFilters } from './compile-view';
 import { levelRows,filteredRows,styleDatasetMarks,compilationCsv,basisWarnings,accepted } from './compilation';
 import { grainMarks } from './grain-colour';
 import { ratioMarks } from '../components/review/plot-data';
@@ -20,30 +20,31 @@ beforeEach(()=>{
  vi.mocked(reduction.runs).mockReset().mockResolvedValue({items:realAcquisitions,next:null});
  vi.mocked(dateDetails).mockReset().mockImplementation(async(ids,publish)=>{publish(realDates.filter(d=>ids.includes(d.id)));return [];});
 });
-async function focused(){
+async function focused(otherSpots=false){
  const la=await sampleLaser(realSample),tims=await sampleTims(realSample),all=[...la.datasets,...tims.datasets];
  const index=grainLinkIndex([{fractions:realFractions,loose:[],fractionNext:null,looseNext:null,notes:[]}],all.flatMap(d=>d.rows));
  const linked=all.map(d=>({...d,rows:linkedRows(d.rows,d.fractionId,index)}));
- return timsDatedView(linked,linked,true);
+ const enriched=sourceMetadata(linked,[{fractions:realFractions,loose:[],fractionNext:null,looseNext:null,notes:[]}]);
+ return timsDatedView(enriched,enriched,true,otherSpots);
 }
-it('maps real response keys to 3 dated grains / 9 laser spots / 3 TIMS fractions',async()=>{
+it('maps real response keys to 3 dated grains / 3 paired laser spots / 3 TIMS fractions',async()=>{
  const view=await focused(),plotted=view.map(d=>({...d,rows:levelRows(d,'internal')}));
  console.info('Invented response structure visible counts',timsViewCounts(plotted));
- expect(timsViewCounts(plotted)).toEqual({grains:3,laser:9,fractions:3});
+ expect(timsViewCounts(plotted)).toEqual({grains:3,laser:3,fractions:3});
  expect(resultRead).toHaveBeenCalledTimes(1);expect(reduction.fractions).toHaveBeenCalledTimes(1);expect(dateDetails).toHaveBeenCalledTimes(1);expect(reduction.runs).toHaveBeenCalledTimes(1);
  expect(view.flatMap(d=>d.rows).some(r=>r.grainId==='invented-structure-D'||r.grainId?.includes('laser-only'))).toBe(false);
  expect(view.filter(d=>d.ref.kind==='laicpms_session').every(d=>d.ref.filters.accepted_only&&d.ref.filters.disc_max_pct===10)).toBe(true);
  vi.mocked(resultRead).mockResolvedValue({body:{rows:optionalUncertaintyLaser},next:null});
- const optional=await focused();expect(timsViewCounts(optional.map(d=>({...d,rows:levelRows(d,'internal')})))).toEqual({grains:3,laser:9,fractions:3});
+ const optional=await focused();expect(timsViewCounts(optional.map(d=>({...d,rows:levelRows(d,'internal')})))).toEqual({grains:3,laser:3,fractions:3});
 });
-it('draws all TIMS ellipses with their laser grain colour and fits the visible 600–625 Ma cluster',async()=>{
+it('draws all TIMS ellipses with their laser grain colour and fits the paired 575–625 Ma cluster',async()=>{
  const view=await focused(),plotted=view.map(d=>({...d,rows:levelRows(d,'internal')})),rows=plotted.flatMap(d=>d.rows);
  const marks=grainMarks(styleDatasetMarks(ratioMarks(rows,'wetherill'),plotted),visibleGrainStyles(rows));
- expect(marks).toHaveLength(12);
+ expect(marks).toHaveLength(6);
  for(const grain of realGrains){const shared=marks.filter(m=>m.spot.grainId===grain);expect(new Set(shared.map(m=>m.ink)).size).toBe(1);expect(shared.some(m=>m.layer===1&&!!m.ellipse)).toBe(true);}
  expect(new Set(marks.map(m=>m.ink)).size).toBe(3);
- const bounds=markBounds(marks,[],false,false);expect(bounds.x[0]).toBeGreaterThan(.7);expect(bounds.x[1]).toBeLessThan(.9);
- expect(Math.min(...rows.map(r=>r.date!.value))).toBeGreaterThan(600);expect(Math.max(...rows.map(r=>r.date!.value))).toBeLessThan(625);
+ const bounds=markBounds(marks,[],false,false);expect(bounds.x[0]).toBeGreaterThan(.74);expect(bounds.x[1]).toBeLessThan(.9);
+ expect(Math.min(...rows.map(r=>r.date!.value))).toBeGreaterThan(575);expect(Math.max(...rows.map(r=>r.date!.value))).toBeLessThan(625);
 });
 it('uses a valid stored acquisition analysis date when a sibling acquired_at is null',async()=>{
  vi.mocked(reduction.fractions).mockResolvedValue({items:availableAnalysisOverview,next:null});
@@ -58,7 +59,7 @@ it('does not invent an analysis date from record creation when every acquired_at
  const {datasets}=await sampleTims(realSample);expect(datasets.every(d=>!d.date&&d.ref.label?.includes('Unknown analysis date'))).toBe(true);
 });
 it('preserves Accepted only and |disc| filters, with unknown TIMS acceptance visible and explicit rejection respected',async()=>{
- const view=await focused(),laser=view.filter(d=>d.ref.kind==='laicpms_session');
+ const view=await focused(true),laser=view.filter(d=>d.ref.kind==='laicpms_session');
  laser[0].rows[0].values.preferred_date_pass=false;laser[1].rows[0].values['disc%']=11;
  const hidden=laser.reduce((n,d)=>n+d.rows.length-filteredRows(d).length,0);expect(hidden).toBe(2);expect(hiddenLinkedLaserCount(view)).toBe(2);
  const tims=view.find(d=>d.ref.kind==='tims_date_revision')!;
@@ -90,7 +91,7 @@ it('ignores an invalid acquisition timestamp while keeping its registered acquis
 });
 
 it('ignores filter-hidden rows when validating requested uncertainty coverage',async()=>{
- const laser=(await focused()).find(d=>d.ref.kind==='laicpms_session'&&d.rows.length===2)!;
+ const laser=(await focused(true)).find(d=>d.ref.kind==='laicpms_session'&&d.rows.length===2)!;
  const excluded:ReviewSpot={...laser.rows[0],key:'invented-excluded',values:{...laser.rows[0].values,accepted:false}};
  delete excluded.values['206Pb/238U_2e_no_calibration'];laser.rows.push(excluded);
  expect(levelRows(laser,'internal')).toHaveLength(2);expect(hiddenLinkedLaserCount([laser])).toBe(1);
@@ -127,7 +128,7 @@ it('retains non-rejected TIMS rows under Accepted only while LA still requires e
 });
 
 it('keeps nine linked spots including seven outside filters, without changing saved specs or CSV',async()=>{
- const view=await focused(),laser=view.filter(d=>d.ref.kind==='laicpms_session');
+ const view=await focused(true),laser=view.filter(d=>d.ref.kind==='laicpms_session');
  let index=0;
  for(const d of laser)for(const row of d.rows){row.values.preferred_date_pass=index++<2;}
  const before=JSON.stringify(view),csv=compilationCsv(view,'internal');
@@ -137,4 +138,43 @@ it('keeps nine linked spots including seven outside filters, without changing sa
  expect(marks.filter(m=>m.filterNote)).toHaveLength(7);expect(marks.filter(m=>!m.filterNote).every(m=>m.dash?.length===0)).toBe(true);
  expect(JSON.stringify(view)).toBe(before);expect(compilationCsv(view,'internal')).toBe(csv);
  expect(timsViewCounts(view.map(d=>({...d,rows:compileViewRows(d,'internal',false)})))).toEqual({grains:3,laser:2,fractions:3});
+});
+
+it('adds nine same-grain spots only on request and keeps rutile recorded but out of the view',async()=>{
+ const paired=await focused(),other=await focused(true);
+ expect(timsViewCounts(paired)).toEqual({grains:3,laser:3,fractions:3});
+ expect(timsViewCounts(other)).toEqual({grains:3,laser:9,fractions:3});
+ const {datasets}=await sampleLaser(realSample),rutile=datasets.find(d=>d.mineral==='rutile')!;
+ expect(rutile.rows).toHaveLength(22);expect(filteredRows(rutile)).toHaveLength(0);
+ expect(other.some(d=>d.ref.ref_id===rutile.ref.ref_id)).toBe(false);
+ expect(datasets.filter(d=>d.mineral==='zircon')).toHaveLength(4);
+});
+it('fits paired dates and passing shown spots while inherited context stays off scale',async()=>{
+ const view=await focused(true),rows=view.flatMap(d=>d.rows);
+ const notes=new Map([...otherLaserNotes(view,view),...linkedLaserFilterNotes(view)]),keys=compileFitKeys(view,notes);
+ const marks=ratioMarks(rows,'wetherill'),bounds=markBounds(marks.filter(m=>keys.has(m.spot.key)),[],false,false,undefined,true);
+ expect(bounds.x[0]).toBeGreaterThan(.74);expect(bounds.x[1]).toBeLessThan(.9);
+ expect(rows.filter(row=>keys.has(row.key))).toHaveLength(6);
+ expect(notes.size).toBe(6);
+ expect(Math.max(...marks.map(m=>m.point![0]))).toBeGreaterThan(10);
+});
+
+it('joins a large mocked result page without any request per row',async()=>{
+ const large=Array.from({length:6000},(_,i)=>({...realLaser[i%realLaser.length],acquisition_id:`invented-large-${i}`,spot_id:`invented-large-spot-${i}`}));
+ vi.mocked(resultRead).mockResolvedValue({body:{rows:large},next:'invented-next-page'});
+ const start=performance.now(),page=await sampleLaser(realSample),mapped=sourceMetadata(page.datasets,[{fractions:realFractions,loose:[],fractionNext:null,looseNext:null,notes:[]}]);
+ console.info(`Invented 6000-row local mapping: ${vi.mocked(resultRead).mock.calls.length} request, ${(performance.now()-start).toFixed(1)} ms`);
+ expect(page.next).toBe('invented-next-page');expect(mapped.flatMap(d=>d.rows)).toHaveLength(6000);
+ expect(resultRead).toHaveBeenCalledTimes(1);expect(reduction.fractions).not.toHaveBeenCalled();
+});
+
+it.each(['grain','loose'] as const)('keeps a %s-only fraction TIMS ellipse without guessing a paired laser spot',async(kind)=>{
+ const la=await sampleLaser(realSample),tims=(await sampleTims(realSample)).datasets.slice(0,1);
+ const fraction={...realFractions[0],sources:realFractions[0].sources.map(source=>({...source,spot_id:null,atlas_spot_id:null,grain_id:kind==='loose'?null:source.grain_id,loose_grain_id:kind==='loose'?'invented-unmounted-loose':null}))};
+ const page={fractions:[fraction],loose:[],fractionNext:null,looseNext:null,notes:[]},all=[...la.datasets,...tims];
+ const index=grainLinkIndex([page],all.flatMap(d=>d.rows)),linked=sourceMetadata(all,[page]).map(d=>({...d,rows:linkedRows(d.rows,d.fractionId,index)}));
+ const view=timsDatedView(linked,linked,true),marks=ratioMarks(view.flatMap(d=>d.rows),'wetherill');
+ expect(timsViewCounts(view)).toMatchObject({laser:0,fractions:1});expect(marks).toHaveLength(1);expect(marks[0].ellipse).toBeDefined();
+ expect(view[0].pairedSpots?.some(pair=>pair.spotId||pair.atlasSpotId)).toBe(false);
+ expect(timsViewCounts(timsDatedView(linked,linked,true,true)).laser).toBe(kind==='grain'?3:0);
 });

@@ -4,7 +4,7 @@ import type { Mark } from '../components/review/plot-data';
 import type { SourceOut } from './tims-api';
 export const GRAIN_COLOUR = Symbol('grain-colour');
 export type ColourMode = 'default' | 'grain';
-export interface GrainColourContext { mode: () => ColourMode; styles?: () => ReadonlyMap<string, ReturnType<typeof grainStyle>>; fitKey?: () => unknown }
+export interface GrainColourContext { mode: () => ColourMode; styles?: () => ReadonlyMap<string, ReturnType<typeof grainStyle>>; fitKey?: () => unknown; fitKeys?: () => ReadonlySet<string> | undefined }
 export function readColour(value?: string): ColourMode {
   try { const v = JSON.parse(value ?? 'null'); return v?.version === 1 && v.mode === 'grain' ? 'grain' : 'default'; } catch { return 'default'; }
 }

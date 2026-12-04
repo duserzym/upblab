@@ -20,6 +20,7 @@
   import type { Point } from '../../lib/concordia';
   import { color, isotopeLabel, type Mark, type Guide, type Band } from './plot-data';
   import { PLOT_VISIBILITY, plotVisibility, type PlotVisibility, type DrawnCounts, type DrawnSummary } from './plot-visibility';
+  import { focusedMarks, offscaleGroups } from './plot-focus';
   import { niceTicks, tickText } from './plot-ticks';
   import { calendarTicks } from './plot-calendar';
   import { observePlotSize } from './plot-size';
@@ -68,7 +69,7 @@
   const hiddenKeys = $derived(new Set([...hidden, ...(visibility?.hidden() ?? [])]));
   const data = $derived(plotVisibility({ marks: colouredMarks, bands, samples: visibility?.samples(), hidden: hiddenKeys }));
   const filterNotes = $derived(new Map(data.marks.flatMap(m=>m.filterNote?[[m.spot.key,m.filterNote] as const]:[])));
-  const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth,ellipseFillOpacity:m.ellipseFillOpacity,markerFillOpacity:m.markerFillOpacity})])));
+  const renderedStyles = $derived(new Map(data.marks.map(m=>[m.spot.key,JSON.stringify({ink:m.ink??color(m.spot.sampleName),marker:m.marker,dash:m.dash,strokeWidth:m.strokeWidth})])));
   const visibleKeys = $derived(new Set(data.marks.map(m => m.spot.key)));
   const navigationId = $props.id();
   let navigationAnchor = $state<HTMLButtonElement>();
@@ -217,19 +218,27 @@
   });
   const valid = (p: Point | null | undefined): p is Point => !!p && p.every(Number.isFinite) && (!logX || p[0] > 0) && (!logY || p[1] > 0);
   const fullBounds = $derived.by(() => {
-    const fitted = fitBounds ?? markBounds(data.marks, data.bands, logX, logY, emptyBounds, compact);
+    const fitted = fitBounds ?? markBounds(focusedMarks(data.marks,grainColour?.fitKeys?.()), data.bands, logX, logY, emptyBounds, compact);
     return fitPadding ? padBoundsForPixels(fitted, width - 80 - (yAxisInset ? 24 : 18) - yAxisInset - 14, height - 60, fitPadding) : fitted;
   });
   const bounds = $derived(viewport ?? fullBounds);
   let cancelNavigation = () => {};
-  function fitAll() {
+  function resetDefault() {
     // Reset is a barrier: an older queued pan/up/wheel must not restore its
     // captured viewport after the fitted view has been selected.
     cancelNavigation();
     viewport = null; box = null; clearPointHover();
   }
+  function fitAll() {
+    resetDefault();
+    if(grainColour?.fitKeys?.()){
+      const all=markBounds(data.marks,data.bands,logX,logY,emptyBounds,compact);
+      viewport=fitBounds?{x:[Math.min(all.x[0],fitBounds.x[0]),Math.max(all.x[1],fitBounds.x[1])],y:[Math.min(all.y[0],fitBounds.y[0]),Math.max(all.y[1],fitBounds.y[1])]}:all;
+    }
+  }
+  const offscale=$derived(grainColour?.fitKeys?.()?offscaleGroups(data.marks,bounds):[]);
   // A Compile view change uses the same navigation barrier as Fit all.
-  $effect(() => { if (grainColour?.fitKey) { grainColour.fitKey(); untrack(fitAll); } });
+  $effect(() => { if (grainColour?.fitKey) { grainColour.fitKey(); untrack(resetDefault); } });
   function zoom(factor: number, anchor: Point = [0.5, 0.5]) {
     viewport = zoomBounds(bounds, factor, anchor, zoomAxis);
   }
@@ -805,6 +814,7 @@
   {/each}
   </div>
   <div class="canvas" bind:this={host}></div>
+  {#each offscale as group}<button type="button" class="offscale-arrow" class:left={group.edge==='left'} class:right={group.edge==='right'} class:top={group.edge==='top'} class:bottom={group.edge==='bottom'} aria-label={group.title} title={group.title}>{group.arrow} {group.marks.length}</button>{/each}
   <canvas class="hover-overlay" aria-hidden="true" bind:this={overlay}></canvas>
   {#if box}
     <div class="selection-box" style:left="{Math.min(box.start[0], box.end[0])}px" style:top="{Math.min(box.start[1], box.end[1])}px"
@@ -813,6 +823,7 @@
   {#if bandHovered}<div class="tooltip band-tooltip small" role="tooltip">{bandTitle}</div>{/if}
   {#if hovered && visibleKeys.has(hovered.key)}<div class="tooltip small" class:summary={hoverSummary} style:left="{hoverSummary ? 8 : tooltip.x}px" style:top="{hoverSummary ? 8 : tooltip.y}px">{sharedHover ? hovered.label : hovered.sampleName}{#if filterNotes.get(hovered.key)}<br />{filterNotes.get(hovered.key)}{/if}{#if sharedHover && hovered.date}<br />{dateLabel(hovered)} Ma{/if}</div>{/if}
 </div>
+{#if offscale.length}<div class="offscale-legend muted small" aria-label="Off scale spots">{#each offscale as group}<span title={group.title}>{group.marks.length} dashed spot{group.marks.length===1?'':'s'} off scale ({group.edge})</span>{/each}</div>{/if}
 <div popover="manual" role="menu" tabindex="-1" aria-label="Spot actions" class="panel stack spot-menu" bind:this={menu} use:containedPopover={{ anchor: () => menuAnchor, w: 220, h: ontoggle ? 190 : 150 }} onkeydown={menuKey}>
   <button class="btn" role="menuitem" disabled={!menuSpot?.atlasProjectId} title={menuSpot?.atlasProjectId ? 'Edit in grainatlas (E)' : 'No published images'} onclick={() => act('atlas')}>Edit in grainatlas <kbd>E</kbd></button>
   <button class="btn" role="menuitem" disabled={!menuSpot?.sessionId && !menuSpot?.runId} title={menuSpot?.sessionId || menuSpot?.runId ? 'Open in Studio (S)' : 'Not measured yet'} onclick={() => act('studio')}>Open in Studio <kbd>S</kbd></button>
@@ -834,6 +845,9 @@
 {/each}</div>{/if}
 {#if data.marks.length === 0}<p class="muted small">No stored values for these axes.</p>{/if}
 <style>
+  .offscale-arrow{min-height:0;min-width:0;width:auto;height:auto;line-height:1.2;position:absolute;z-index:2;background:var(--plot-bg);border:1px solid var(--hairline);border-radius:var(--radius-sm);font-size:var(--font-label);padding:2px 4px;}
+  .offscale-arrow.left{left:82px;top:50%;}.offscale-arrow.right{right:6px;top:50%;}.offscale-arrow.top{top:6px;left:50%;}.offscale-arrow.bottom{bottom:34px;left:50%;}
+  .offscale-legend{display:flex;gap:8px;flex-wrap:wrap;flex:none;}
   .plot-toolbar{display:flex;align-items:center;gap:3px;min-height:var(--control-height);flex:none;min-width:0;white-space:nowrap;}
   .primary-plot-toolbar{display:contents;}
   .quick-navigation{display:flex;}

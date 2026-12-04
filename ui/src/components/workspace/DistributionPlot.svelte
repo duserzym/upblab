@@ -5,10 +5,10 @@
   import type { Bounds } from '../review/plot-viewport';
   import { distribution } from '../../lib/distribution';
   import { accepted } from '../../lib/compilation';
-  let {rows,selected,onselect,styleMarks,fitAllRows=false}:{fitAllRows?:boolean;rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;styleMarks?:(m:Mark[])=>Mark[]}=$props();
+  let {rows,selected,onselect,styleMarks,fitAllRows=false,fitRows}:{fitAllRows?:boolean;fitRows?:ReviewSpot[];rows:ReviewSpot[];selected:string|null;onselect:(r:ReviewSpot)=>void;styleMarks?:(m:Mark[])=>Mark[]}=$props();
   let bandwidth=$state(1),histogram=$state(false),viewport=$state<Bounds|null>(null);
-  const curve=$derived(distribution(rows.filter(r=>accepted(r)!==false&&r.date).map(r=>r.date!.value),bandwidth,histogram));
-  const fitBounds=$derived.by(()=>{if(!curve.length)return undefined;let lo=Infinity,hi=-Infinity,top=0;for(const [x,y] of curve){lo=Math.min(lo,x);hi=Math.max(hi,x);top=Math.max(top,y);}if(fitAllRows)for(const row of rows)if(row.date){lo=Math.min(lo,row.date.value);hi=Math.max(hi,row.date.value);}return {x:[lo,hi] as [number,number],y:[-top*.05,top*1.1||1] as [number,number]};});
+  const curve=$derived(distribution((fitRows??rows).filter(r=>accepted(r)!==false&&r.date).map(r=>r.date!.value),bandwidth,histogram));
+  const fitBounds=$derived.by(()=>{if(!curve.length)return undefined;let lo=Infinity,hi=-Infinity,top=0;for(const [x,y] of curve){lo=Math.min(lo,x);hi=Math.max(hi,x);top=Math.max(top,y);}if(fitRows||fitAllRows)for(const row of fitRows??rows)if(row.date){lo=Math.min(lo,row.date.value);hi=Math.max(hi,row.date.value);}return {x:[lo,hi] as [number,number],y:[-top*.05,top*1.1||1] as [number,number]};});
   const raw=$derived(rows.filter(r=>r.date).map((spot):Mark=>({spot,point:[spot.date!.value,0]})));
   const marks=$derived(styleMarks?styleMarks(raw):raw);
 </script>

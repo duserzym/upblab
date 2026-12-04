@@ -1,7 +1,8 @@
 import { seriesColors } from './chart-colors';
 import { grainLegend, grainStyle } from './grain-colour';
-import { accepted, filteredRows, levelRows, type Dataset } from './compilation';
+import { accepted, filteredRows, levelRows, datasetRef, type DatasetRef, type Dataset } from './compilation';
 import type { Mark } from '../components/review/plot-data';
+import type { GrainLinks } from './grain-links-api';
 import type { ReviewSpot } from './review-data';
 
 export function readTimsGrains(value?: string): boolean {
@@ -12,12 +13,15 @@ export const writeTimsGrains = (on: boolean) => JSON.stringify({version: 1, on})
 const tims = (dataset: Dataset) => dataset.ref.kind.startsWith('tims');
 /** Eligibility uses included revision rows, independently of dataset visibility,
  * acceptance, and whether the revision contains a plottable numeric date. */
-export function timsDatedView(included: readonly Dataset[], visible: readonly Dataset[], on: boolean): Dataset[] {
+export function timsDatedView(included: readonly Dataset[], visible: readonly Dataset[], on: boolean, otherSpots = false): Dataset[] {
   if (!on) return [...visible];
   const grains = new Set(included.filter(d => d.ref.kind === 'tims_date_revision' || d.hasDateRevision === true)
     .flatMap(d => d.rows.flatMap(row => row.grainId ? [row.grainId] : [])));
-  return visible.map(d => ({...d, rows: d.rows.filter(row => !!row.grainId && grains.has(row.grainId) &&
-    (!tims(d) || d.ref.kind === 'tims_date_revision' || d.hasDateRevision === true))})).filter(d => d.rows.length > 0);
+  const pairs = included.filter(d=>d.ref.kind === 'tims_date_revision' || d.hasDateRevision === true).flatMap(d=>d.pairedSpots??[]);
+  const spots=new Set(pairs.flatMap(p=>p.spotId?[p.spotId]:[])),atlas=new Set(pairs.flatMap(p=>p.atlasSpotId?[p.atlasSpotId]:[]));
+  return visible.map(d => ({...d, rows: d.rows.filter(row => tims(d)
+    ? d.ref.kind === 'tims_date_revision' || d.hasDateRevision === true
+    : !!row.grainId && grains.has(row.grainId) && (otherSpots || !!row.spotId && spots.has(row.spotId) || !!row.atlasSpotId && atlas.has(row.atlasSpotId)))})).filter(d => d.rows.length > 0);
 }
 export function timsViewCounts(datasets: readonly Dataset[]) {
   const grains = new Set<string>(), laser = new Set<string>(), fractions = new Set<string>();
@@ -81,4 +85,33 @@ export function labelCompileRows(rows: readonly ReviewSpot[], samples: Readonly<
     sampleName: !row.isReference && (sample && samples[sample] || samples[row.sampleName]) || row.sampleName,
     mountLabel: row.mountLabel || row.mountId && mounts[row.mountId] || null,
   }));
+}
+
+/** Join the existing paged registry, never infer pairings from labels or grain proximity. */
+export function sourceMetadata(datasets: readonly Dataset[], links: readonly GrainLinks[]): Dataset[] {
+  const fractions=new Map(links.flatMap(page=>page.fractions.map(f=>[f.id,f] as const)));
+  return datasets.map(dataset=>{
+    const fraction=dataset.fractionId?fractions.get(dataset.fractionId):undefined;
+    return fraction?{...dataset,mineral:fraction.mineral||'mineral not recorded',pairedSpots:fraction.sources.filter(s=>!s.retired_at).map(s=>({spotId:s.spot_id,atlasSpotId:s.atlas_spot_id}))}:dataset;
+  });
+}
+export function otherLaserNotes(datasets:readonly Dataset[], included:readonly Dataset[]):ReadonlyMap<string,string> {
+  const pairs=included.filter(tims).flatMap(d=>d.pairedSpots??[]),spots=new Set(pairs.flatMap(p=>p.spotId?[p.spotId]:[])),atlas=new Set(pairs.flatMap(p=>p.atlasSpotId?[p.atlasSpotId]:[]));
+  return new Map(datasets.filter(d=>!tims(d)).flatMap(d=>d.rows.filter(row=>!(row.spotId&&spots.has(row.spotId)||row.atlasSpotId&&atlas.has(row.atlasSpotId))).map(row=>[row.key,'Other spot on this grain; not a recorded paired spot'] as const)));
+}
+/** Passing shown spots plus TIMS define the default window; dashed context never stretches it. */
+export function compileFitKeys(datasets:readonly Dataset[], notes:ReadonlyMap<string,string>):ReadonlySet<string> {
+  const all=datasets.flatMap(d=>d.rows),core=all.filter(row=>!notes.has(row.key));
+  return new Set((core.length?core:all).map(row=>row.key));
+}
+
+/** A source absent from a page is unresolved, never an implicit user untick. */
+export function rememberedSourceRefs(included:readonly string[],loaded:readonly Dataset[],original:readonly DatasetRef[]):DatasetRef[] {
+  const refs=new Map([...original,...loaded.map(d=>d.ref)].map(ref=>[`${ref.kind}:${ref.ref_id}`,ref]));
+  return included.map(key=>{
+    const ref=refs.get(key);if(ref)return ref;
+    const split=key.indexOf(':'),kind=key.slice(0,split),id=key.slice(split+1);
+    if(!['laicpms_session','tims_run','tims_date_revision','sample_results'].includes(kind)||!id)throw new Error(`Saved source ${key} is unresolved. Load its source before saving.`);
+    return datasetRef(kind as DatasetRef['kind'],id,`Unavailable source ${id}`);
+  });
 }

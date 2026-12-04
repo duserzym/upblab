@@ -55,7 +55,7 @@ for(const [width,height] of [[1440,900],[1280,800],[1024,640]])for(const theme o
   // At compact widths the source rail is deliberately collapsed.
   const expand=page.getByRole('button',{name:'Expand Datasets & filters',exact:true});if(await expand.isVisible())await expand.click();
   await addSources(page);await expect.poll(()=>problems(page,'Compile')).toEqual([]);await page.getByRole('button',{name:'Maximize Concordia',exact:true}).click();const plot=page.locator('[data-panel=concordia]'),before=await panelBoxes(page);
-  for(const diagram of ['Wetherill','Tera-Wasserburg']){await plot.getByRole('radio',{name:diagram,exact:true}).click();await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).check();await expect(plot.getByTestId('decay-basis')).toContainText('held fixed');stableBoxes(before,await panelBoxes(page));await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).uncheck();}
+  for(const diagram of ['Wetherill','Tera-Wasserburg']){await plot.getByRole('radio',{name:diagram,exact:true}).click();await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).check();await plot.getByRole('button',{name:'Decay constants and band method',exact:true}).filter({visible:true}).first().focus();await expect(plot.getByTestId('decay-caption-popover').filter({visible:true})).toContainText('held fixed');stableBoxes(before,await panelBoxes(page));await plot.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).uncheck();}
   await page.keyboard.press('Escape');expect(await writes(page)).toEqual([]);
 });
 

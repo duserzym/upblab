@@ -5,7 +5,7 @@ import { workbenchFixtures } from './fixtures/review5b';
 import { fixtures, batch } from './fixtures/tims';
 import { blankFixtures } from './fixtures/tims-blanks';
 
-const sizes = [[2560,1440],[1920,1080],[1512,982],[1440,900],[1352,878],[1147,745],[1280,800],[1024,700],[900,640]] as const;
+const sizes = [[2560,1440],[1920,1080],[1512,982],[1440,900],[1352,878],[1352,794],[1147,745],[1280,800],[1024,700],[900,640]] as const;
 const account = 'Demo analyst with a deliberately long account name';
 
 async function start(page: Page, signedIn = true) {
@@ -118,4 +118,21 @@ test('measured collapse, overflow and expansion keep every view reachable below 
     await chrome(page,`Review at ${width}px`);
   }
   await expect(page.getByRole('tab',{name:'Home',exact:true})).toBeVisible();
+});
+
+test('Individual results keeps words whole and scrolls inside its saved narrow panel at 1352 × 794',async({page})=>{
+ await page.setViewportSize({width:1352,height:794});await start(page);
+ await page.getByRole('radiogroup',{name:'Review method',exact:true}).getByRole('radio',{name:'TIMS',exact:true}).click();
+ const table=page.getByRole('table',{name:'Individual results'});
+ await expect(table).toBeVisible();
+ const headers=await table.locator('th').evaluateAll(nodes=>nodes.map(node=>{const style=getComputedStyle(node);return {whiteSpace:style.whiteSpace,wordBreak:style.wordBreak,overflowWrap:style.overflowWrap,width:node.getBoundingClientRect().width,text:node.textContent};}));
+ expect(headers.length).toBe(8);
+ for(const header of headers){expect(header.whiteSpace).toBe('nowrap');expect(header.wordBreak).toBe('normal');expect(header.overflowWrap).toBe('normal');expect(header.width).toBeGreaterThan(48);}
+ expect(headers[0].width).toBeGreaterThan(160);
+ const scroller=table.locator('..');
+ await expect.poll(()=>scroller.evaluate(node=>node.scrollWidth>node.clientWidth)).toBe(true);
+ const first=table.locator('tbody td').first(),before=await first.boundingBox();
+ await scroller.evaluate(node=>node.scrollLeft=150);
+ expect((await first.boundingBox())!.x).toBeCloseTo(before!.x,0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

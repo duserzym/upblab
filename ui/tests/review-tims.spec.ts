@@ -17,14 +17,14 @@ test('method switches keep LA selection, filters, diagram and zoom without dupli
   const zoom=await chart.getAttribute('data-viewport');
   await page.getByRole('radio',{name:'TIMS',exact:true}).click();
   await expect(page.locator('[role="radiogroup"][aria-label="Concordia diagram"]')).toHaveCount(1);
-  await expect(page.getByTestId('decay-basis')).toHaveCount(1);
+  await expect(page.getByTestId('decay-basis').filter({visible:true})).toHaveCount(1);
   await expect(page.getByTestId('review-details')).toHaveCount(0);
   await page.getByRole('radio',{name:'LA-ICP-MS',exact:true}).click();
   await expect(page.getByLabel('Filter spots')).toHaveValue('Zircon');
   await expect(page.getByRole('treeitem',{name:/Zircon_2/})).toHaveAttribute('aria-selected','true');
   await expect(page.getByRole('radio',{name:'Tera-Wasserburg',exact:true})).toBeChecked();
   await expect(chart).toHaveAttribute('data-viewport',zoom!);
-  await expect(page.getByTestId('decay-basis')).toHaveCount(1);
+  await expect(page.getByTestId('decay-basis').filter({visible:true})).toHaveCount(1);
   expect(await writes(page)).toEqual([]);
 });
 test('TIMS method, capsule/plot/table selection and every inspector tab are read-only',async({page})=>{

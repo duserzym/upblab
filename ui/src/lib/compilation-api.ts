@@ -47,7 +47,7 @@ export async function sampleLaser(sample:string,cursor?:string):Promise<{dataset
   for(const row of raw){
     const id=String(row.session_id??object.session_id??'');if(!id)continue;
     const key=`laicpms_session:${id}`;
-    const d=groups.get(key)??{ref:datasetRef('laicpms_session',id,String(row.session_key??id),[sample]),rows:[],basis:readBasis({...object,...row}),date:String(row.session_started_at??row.started_at??''),instrument:String(row.instrument??object.instrument??'not recorded'),revision:String(row.run_id??object.revision??''),referenceMaterials:basisValue(row.reference_materials??object.reference_materials)};
+    const d=groups.get(key)??{ref:datasetRef('laicpms_session',id,String(row.session_key??id),[sample]),rows:[],mineral:String(row.session_mineral??row.mineral??object.session_mineral??object.mineral??'mineral not recorded'),basis:readBasis({...object,...row}),date:String(row.session_started_at??row.started_at??''),instrument:String(row.instrument??object.instrument??'not recorded'),revision:String(row.run_id??object.revision??''),referenceMaterials:basisValue(row.reference_materials??object.reference_materials)};
     const canonical:Record<string,unknown>={};
     for(const isotope of ['206Pb/238U','207Pb/235U','207Pb/206Pb']) {
       canonical[isotope+' date']=row[isotope+' date']??row[isotope+'_age']??null;
@@ -102,7 +102,7 @@ export function withTimsRuns(datasets:readonly Dataset[],runs:readonly Acquisiti
 }
 export function mergeDatasets(existing:Dataset[],incoming:Dataset[]):Dataset[] {
   const map=new Map(existing.map(d=>[`${d.ref.kind}:${d.ref.ref_id}`,d]));
-  for(const d of incoming){const key=`${d.ref.kind}:${d.ref.ref_id}`,old=map.get(key);map.set(key,old?{...old,...d,ref:{...old.ref,sample_ids:[...new Set([...(old.ref.sample_ids??[]),...(d.ref.sample_ids??[])])]},rows:[...new Map([...old.rows,...d.rows].map(r=>[r.key,r])).values()]}:d);}
+  for(const d of incoming){const key=`${d.ref.kind}:${d.ref.ref_id}`,old=map.get(key);map.set(key,old?{...old,...d,error:d.error,ref:{...old.ref,sample_ids:[...new Set([...(old.ref.sample_ids??[]),...(d.ref.sample_ids??[])])]},rows:[...new Map([...old.rows,...d.rows].map(r=>[r.key,r])).values()]}:d);}
   return styleDatasetGroups([...map.values()]);
 }
 export {reductionUnavailable};

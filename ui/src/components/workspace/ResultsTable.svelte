@@ -38,10 +38,12 @@
   .table-tools .btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .table-tools .btn:last-child { margin-left: auto; }
   .table-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
-  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--font-label); font-variant-numeric: tabular-nums; }
+  table { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-label); font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
-  th { position: sticky; top: 0; z-index: 1; background: var(--plot-bg); font-weight: 600; color: var(--text-muted); line-height: 1.25; vertical-align: bottom; white-space: normal; overflow-wrap: anywhere; border-bottom-color: color-mix(in srgb, var(--text) 16%, transparent); }
-  th:first-child { width: 11.5%; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--plot-bg); font-weight: 600; color: var(--text-muted); line-height: 1.25; vertical-align: bottom; white-space: nowrap; overflow-wrap: normal; word-break: normal; border-bottom-color: color-mix(in srgb, var(--text) 16%, transparent); }
+  th:first-child { width: 180px; }
+  th:first-child,td:first-child {position:sticky;left:0;background:var(--plot-bg);z-index:1;}
+  th:first-child {z-index:2;}
   th:nth-child(2) { width: 12%; }
   th:nth-child(3), th:nth-child(4), th:nth-child(5) { width: 19.5%; }
   th:nth-child(6) { width: 5.5%; }

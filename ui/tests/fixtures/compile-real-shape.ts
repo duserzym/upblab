@@ -10,15 +10,15 @@ export const realMount='invented-structure-mount';
 export const realGrains=['invented-structure-A','invented-structure-B','invented-structure-C'];
 const memberships=[0,0,0,1,1,2,2,2,2];
 export const realLaser=Array.from({length:314},(_,i)=>{
- const grain=i<9?memberships[i]:i===9?3:i<276?i:10+(i-276),age=i<9?602+grain*10+(i%3)*.2:1800+i;
+ const grain=i<9?memberships[i]:i===9?3:i<276?i:10+(i-276),age=i<9?[592.4,831.2,595.8,581.3,624.2,590.6,642.8,2743.6,612.4][i]:1800+i;
  const [x,y]=concordia(age*1e6),r76=x/y/U238_U235;
- const row:Record<string,unknown>={session_id:`invented-structure-session-${i<3?1:i<5?0:i<9?2:3}`,session_key:`Invented laser campaign ${i<3?2:i<5?1:i<9?3:4}`,
-  run_id:`invented-structure-reduction-${i<3?1:i<5?0:i<9?2:3}`,is_preferred:true,acquisition_id:`invented-structure-acquisition-${i}`,spot_id:`invented-structure-spot-${i}`,
-  atlas_spot_id:`invented-structure-atlas-spot-${i}`,atlas_project_id:'invented-structure-atlas',label:`Invented laser ${i+1}`,kind:'sample',sample_id:realSample,sample_name:realName,
+ const row:Record<string,unknown>={session_id:`invented-structure-session-${i>=292?4:i<3?1:i<5?0:i<9?2:3}`,session_key:`Invented laser campaign ${i>=292?5:i<3?2:i<5?1:i<9?3:4}`,
+  run_id:`invented-structure-reduction-${i>=292?4:i<3?1:i<5?0:i<9?2:3}`,is_preferred:true,acquisition_id:`invented-structure-acquisition-${i}`,spot_id:`invented-structure-spot-${i}`,
+  session_mineral:i>=292?'rutile':'zircon',atlas_spot_id:`invented-structure-atlas-spot-${i}`,atlas_project_id:'invented-structure-atlas',label:`Invented laser ${i+1}`,kind:'sample',sample_id:realSample,sample_name:realName,
   grain_id:i<9?realGrains[grain]:i===9?'invented-structure-D':`invented-structure-laser-only-${grain}`,grain_label:i<9?String.fromCharCode(65+grain):`Laser ${i}`,
   mount_id:realMount,'207Pb/235U':x,'206Pb/238U':y,'207Pb/206Pb':r76,'238U/206Pb':1/y,
   '207Pb/235U_age':age,'206Pb/238U_age':age,'207Pb/206Pb_age':age,
-  'disc%':1,preferred_date:age,preferred_date_2e:1,preferred_date_method:'206Pb/238U',preferred_date_pass:true,
+  'disc%':1,preferred_date:age,preferred_date_2e:1,preferred_date_method:'206Pb/238U',preferred_date_pass:i<292,
   automatic_flags:'',err_corr:.6,err_corr_no_calibration:.6,err_corr_with_calibration:.6,tw_rho:-.5,tw_rho_no_calibration:-.5,tw_rho_with_calibration:-.5};
  for(const [isotope,ratio] of [['207Pb/235U',x],['206Pb/238U',y],['207Pb/206Pb',r76],['238U/206Pb',1/y]] as const){
   for(const suffix of ['','_no_calibration','_with_calibration'])row[isotope+'_2e'+suffix]=ratio*.002;
@@ -46,7 +46,7 @@ const structureSource=(i:number):SourceOut=>({id:`invented-structure-source-${i}
 const predecessor={sample_weight_mg:null,sample_weight_estimated:true,id:'invented-structure-retired-fraction',name:'Invented retired fraction',sample_name:realName,retired_at:'2026-09-30',retired_by_name:'Invented analyst',sources:[{...structureSource(9),retired_at:'2026-09-30',retired_by_id:'invented-analyst',retired_by_name:'Invented analyst',replaced_by_id:'invented-replacement-source'}]};
 export const realFractions:FractionOut[]=Array.from({length:5},(_,i):FractionOut=>({lab_id:'invented-lab',mineral:'zircon',status:'measured',batch_id:'invented-batch',capsule_number:i+1,capsule_label:`Invented capsule ${i+1}`,capsule_set_name:'Invented capsule set',notes:'',created_at:'2026-10-01',updated_at:'2026-10-01',created_by_id:'invented-analyst',retired_at:null,retired_by_id:null,replaced_by_id:null,id:`invented-structure-fraction-${i}`,name:i===3?'z5':i===4?'z4':`z${i+1}`,run_kind:'sample',sample_weight_mg:i===4?null:'0.012',sample_weight_estimated:true,sample:{id:realSample,name:realName},sources:i===4?[]:[structureSource(i)],replaced_sources:[],replaces:i===4?predecessor:null}));
 export const realDates:Revision[]=realFractions.slice(0,3).map((f,i)=>{
- const age=602+i*10,[ratio75,ratio68]=concordia(age*1e6);
+ const age=[619.8,608.2,614.6][i],[ratio75,ratio68]=concordia(age*1e6);
  return {id:`invented-structure-date-${i}`,lab_id:'invented-lab',created_at:'2026-11-20T12:00:00Z',created_by_id:'invented-analyst',created_by_name:'Invented analyst',fraction_id:f.id,parent_id:null,engine_version:'Invented/1',revision_hash:'invented-hash',row_hash:'invented-row-hash',ratio_revision_id:`invented-ratio-${i}`,spike_version_id:'invented-spike',spike_hash:'invented-spike-hash',constants_hash:'invented-constants-hash',settings_hash:'invented-settings-hash',diagnostic_substitutions:[{message:'Invented diagnostic'}],warnings:Array.from({length:i===2?11:10},()=> 'Invented warning'),is_current:true,ever_approved:true,is_stale:false,
  date68_ma:age,date68_2s_ma:.05,date75_ma:age,date75_2s_ma:.2,date76_ma:age,date76_2s_ma:2,
  ratio68,ratio68_2s_pct:.01,ratio75,ratio75_2s_pct:.02,ratio76:ratio75/ratio68/U238_U235,ratio76_2s_pct:.02,rho75_68:.7,
@@ -72,7 +72,7 @@ export const realOverview:ReductionFraction[]=realFractions.map((f,i)=>{
 });
 export const availableAnalysisOverview=realOverview.map(f=>({...f,runs:f.runs.map((r,i)=>({...r,acquired_at:i===1?'2026-10-12T10:00:00Z':null}))}));
 export const realSaved={id:'invented-structure-compilation',lab_id:'invented-lab',name:'Invented stored selection',description:'',visibility:'private',revision:1,
- spec:buildSpec([...Array.from({length:4},(_,i)=>datasetRef('laicpms_session',`invented-structure-session-${i}`,`Invented laser campaign ${i+1}`,[realSample])),...realDates.map((d,i)=>datasetRef('tims_date_revision',d.id,`z${i+1} · Unknown analysis date`,[realSample]))],[realSample],newSpec().display)};
+ spec:buildSpec([...Array.from({length:5},(_,i)=>datasetRef('laicpms_session',`invented-structure-session-${i}`,`Invented laser campaign ${i+1}`,[realSample])),...realDates.map((d,i)=>datasetRef('tims_date_revision',d.id,`z${i+1} · Unknown analysis date`,[realSample]))],[realSample],newSpec().display)};
 export const realFixtures:Record<string,unknown>={...workbenchFixtures,
  '/v1/samples?limit=200&q=':[{id:realSample,name:realName}],
  [`/v1/samples/${realSample}`]:{id:realSample,name:realName},[`/v1/mounts/${realMount}`]:{id:realMount,label:'Invented structure mount'},
