@@ -4,7 +4,7 @@
   import { containedPopover } from '../../lib/contained-popover';
   import type { Snippet } from 'svelte';
   import { settings } from '../../lib/settings.svelte';
-  import { defaultRatio, equalLayout, dock, edgeAt, gap, geometry, minimum, panes, presetLayout, readLayout, resize, type Preset, type Edge, type Layout, type Pane, type Rect } from '../../lib/review-layout';
+  import { defaultRatio, equalLayout, dock, edgeAt, gap, geometry, minimum, panes, presetLayout, readLayout, readHidden, visibleTree, resizeVisible, resize, type Preset, type Edge, type Layout, type Pane, type Rect } from '../../lib/review-layout';
 
   let { active, ready, split, spots, plots, details, images, headerActions, detailsRail, imagesTitle, maximised=$bindable(null) }: {
     maximised?: Pane|null;
@@ -21,7 +21,9 @@
   let width = $state(0), height = $state(0);
   let draft = $state.raw<Layout>();
   let collapsed = $state<Pane[]>([]);
-  $effect(()=>{void scope;try {const value=JSON.parse(stored??'{}');collapsed=Array.isArray(value.collapsed)?value.collapsed.filter((id:Pane)=>panes.includes(id)&&id!=='plots'):[];}catch{collapsed=[];}});
+  let hidden = $state<Pane[]>([]);
+  let metadataRail = $state(false);
+  $effect(()=>{void scope;hidden=readHidden(stored);try {const value=JSON.parse(stored??'{}');metadataRail=value.metadataRail===true;collapsed=Array.isArray(value.collapsed)?value.collapsed.filter((id:Pane)=>panes.includes(id)&&id!=='plots'):[];}catch{collapsed=[];metadataRail=false;}});
   let drag = $state<{ pane: Pane; pointer: number; x: number; y: number; moving: boolean; target?: Pane; edge?: Edge }>();
   let sizing = $state<{ pointer: number; offset: number }>();
   const stored = $derived(viewerRead(split ? 'review-la-split' : 'review-la-solo'));
@@ -33,7 +35,7 @@
     if(!active||!ready||Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')))return;
     const migrated:Record<string,string>={};
     for(const [view,raw,images] of [['review-la-split',settings.reviewDockSplit,true],['review-la-solo',settings.reviewDockSolo,false]] as const){
-      if(raw)migrated[viewerScope(view)]=JSON.stringify({version:2,collapsed,tree:readLayout(raw,images,settings.reviewDataWidth)});
+      if(raw)migrated[viewerScope(view)]=JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:readLayout(raw,images,settings.reviewDataWidth)});
     }
     if(Object.keys(migrated).length)void settings.update({viewerWorkspaces:{...settings.viewerWorkspaces,...migrated}},{keysOnly:true}).catch(()=>{});
   });
@@ -41,10 +43,14 @@
     const raw=stored;if(!active||!ready||!raw)return;
     try {const value=JSON.parse(raw);if((value.version??1)>=2)return;
       const tree=readLayout(raw,split,settings.reviewDataWidth);
-      if(!equalLayout(tree,value.tree??value))void viewerSave(split?'review-la-split':'review-la-solo',JSON.stringify({version:2,tree,collapsed:value.collapsed??[]}));
+      if(!equalLayout(tree,value.tree??value))void viewerSave(split?'review-la-split':'review-la-solo',JSON.stringify({version:3,tree,collapsed:value.collapsed??[]}));
     }catch{/* Invalid layouts already use the safe default. */}
   });
-  const { tiles, dividers, rails } = $derived(geometry(layout, width, height, {minimum,collapseOrder:['details','spots','images','plots'],collapsed}));
+  const visibleLayout = $derived(visibleTree(layout, hidden) ?? 'plots');
+  // When only metadata and the plot remain, reuse the metadata rail so the
+  // plot gets the freed width. Expand still offers the full metadata view.
+  const effectiveCollapsed = $derived(metadataRail && !hidden.includes('details') ? [...new Set<Pane>([...collapsed, 'details'])] : collapsed);
+  const { tiles, dividers, rails } = $derived(geometry(visibleLayout, width, height, {minimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
   const scope=$derived(viewerScope(split?'review-la-split':'review-la-solo'));
   $effect(()=>{void scope;draft=undefined;drag=undefined;sizing=undefined;imagesMenu=false;});
   const empty = { x: 0, y: 0, width: 0, height: 0 };
@@ -86,19 +92,49 @@
     imagesMenu = false;
     draft = undefined;
     collapsed = [];
-    const json = JSON.stringify({version:2,collapsed,tree:presetLayout(name, split)});
+    hidden = [];
+    metadataRail = false;
+    const json = JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:presetLayout(name, split)});
     void viewerSave(split ? 'review-la-split' : 'review-la-solo', json);
   }
 
   function save(next: Layout) {
-    const json = JSON.stringify({version:2,collapsed,tree:next});
+    const json = JSON.stringify({version:3,collapsed,hidden,metadataRail,tree:next});
     void viewerSave(split ? 'review-la-split' : 'review-la-solo', json);
   }
 
   function expandPane(pane:Pane){
+    if (pane === 'details') metadataRail = false;
     const next=collapsed.filter(id=>id!==pane);
-    if(geometry(layout,width,height,{minimum,collapseOrder:['details','spots','images','plots'],collapsed:next}).rails[pane])maximise(pane);
+    if(geometry(visibleLayout,width,height,{minimum,collapseOrder:['details','spots','images','plots'],collapsed:next}).rails[pane])maximise(pane);
     else {collapsed=next;save(layout);}
+  }
+  export function panelChoices() {
+    return panes.map(id => ({id, title: title[id], checked: id !== 'images' || split ? !hidden.includes(id) : false, disabled: id === 'plots'}));
+  }
+  export function showPane(pane: Pane) {
+    metadataRail = false;
+    hidden = hidden.filter(id => id !== pane);
+    collapsed = collapsed.filter(id => id !== pane);
+    maximised = null;
+    save(layout);
+  }
+  export function togglePane(pane: Pane) {
+    if (pane === 'plots') return;
+    if (hidden.includes(pane)) { showPane(pane); return; }
+    imagesMenu = false;
+    maximised = null;
+    hidden = [...hidden, pane];
+    metadataRail = pane !== 'details' && hidden.includes('spots') && (!split || hidden.includes('images'));
+    save(layout);
+    // A closed header cannot retain keyboard focus.
+    if (!document.querySelector('[role="menu"][aria-label="Panels"]:popover-open')) document.querySelector<HTMLButtonElement>('.la-review [data-panels-trigger]')?.focus();
+  }
+  function resized(path: import('../../lib/review-layout').Path, ratio: number) {
+    const projected = resize(visibleLayout, path, ratio, {width, height}, {minimum, collapseOrder:['details','spots','images','plots'], collapsed:effectiveCollapsed});
+    let node = projected;
+    for (const side of path) {if (typeof node === 'string') break; node = node[side];}
+    return resizeVisible(layout, hidden, path, typeof node === 'string' ? ratio : node.ratio);
   }
   function move(pane: Pane, target: Pane, edge: Edge) {
     save(dock(layout, pane, target, edge));
@@ -149,7 +185,7 @@
     if (!sizing || sizing.pointer !== e.pointerId || !surface) return;
     const bounds = surface.getBoundingClientRect();
     const origin = (divider.axis === 'x' ? bounds.left : bounds.top) + divider.area[divider.axis];
-    draft = resize<Pane>(layout, divider.path, (coordinate(e, divider) - origin - sizing.offset) / length(divider), { width, height }, {minimum,collapseOrder:['details','spots','images','plots'],collapsed});
+    draft = resized(divider.path, (coordinate(e, divider) - origin - sizing.offset) / length(divider));
   }
 
   function releaseDivider(e: PointerEvent) {
@@ -166,7 +202,7 @@
     const delta = e.shiftKey ? 40 : 12;
     const ratio = e.key === 'Home' ? 0 : e.key === 'End' ? 1 :
       (divider.position + (e.key === back ? -delta : delta)) / length(divider);
-    save(resize<Pane>(layout, divider.path, ratio, { width, height }, {minimum,collapseOrder:['details','spots','images','plots'],collapsed}));
+    save(resize<Pane>(layout, divider.path, ratio, { width, height }, {minimum,collapseOrder:['details','spots','images','plots'],collapsed:effectiveCollapsed}));
   }
 </script>
 
@@ -194,6 +230,7 @@
     <section data-collapsed={!!rail} data-review-panel={pane} class="tile" class:rail={!!rail} class:rail-x={rail === 'x'} class:drag-source={drag?.moving && drag.pane === pane} hidden={!shown} aria-label={title[pane]}
       style={tileStyle(rect)}>
       {#if rail}
+        <span class="rail-close"><IconButton size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} onclick={() => togglePane(pane)} /></span>
         {#if pane === 'details' && rail === 'y' && detailsRail}
           {@render detailsRail(() => maximise(pane))}
         {:else}
@@ -204,6 +241,7 @@
       <header hidden={!!rail} onpointerdown={e=>grab(e,pane)} onpointermove={slide} onpointerup={release} onpointercancel={release} onlostpointercapture={release} ondblclick={event => headerDoubleClick(event, pane)}>
         <div class="heading"><button class="grip" title="Drag to another panel edge to move" aria-label={`Drag ${title[pane]}`}><span aria-hidden="true">⠿</span></button><div class="tile-title">{#if pane === 'images' && imagesTitle}{@render imagesTitle()}{:else}<span title={title[pane]}>{title[pane]}</span>{/if}</div></div>
         <div class="header-actions">{#if headerActions}{@render headerActions(pane)}{/if}
+        <IconButton size="small" icon="close" label={`Close ${title[pane]}`} disabled={pane === 'plots'} title={pane === 'plots' ? 'At least one plot must stay visible.' : `Close ${title[pane]}`} onclick={() => togglePane(pane)} />
         {#if pane!=='plots'}<IconButton size="small" icon="hide" label={`Collapse ${title[pane]}`} onclick={()=>{maximised=null;collapsed=[...collapsed,pane];save(layout);}} />{/if}<IconButton size="small" icon={maximised === pane ? 'restore' : 'maximize'} label={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}`} aria-pressed={maximised === pane} title={`${maximised === pane ? 'Restore' : 'Maximise'} ${title[pane]}. ${maximised === pane ? 'Restore panel' : 'Maximise panel'}`} onclick={() => maximise(pane)} />
         {#if pane === 'images'}
           <IconButton size="small" icon="more" label="Move SEM images" title="Move panel" aria-expanded={imagesMenu} aria-controls="dock-images" onclick={() => imagesMenu = !imagesMenu} />
@@ -242,7 +280,7 @@
         aria-valuenow={Math.round(100 * divider.position / length(divider))} title="Drag or use arrow keys to resize; double-click to reset"
         onpointerdown={e => grabDivider(e, divider)} onpointermove={e => slideDivider(e, divider)}
         onpointerup={releaseDivider} onpointercancel={releaseDivider} onlostpointercapture={releaseDivider}
-        ondblclick={() => save(resize<Pane>(layout, divider.path, defaultRatio(layout, divider.path, split, settings.reviewDataWidth)))}
+        ondblclick={() => save(resized(divider.path, defaultRatio(visibleLayout, divider.path, split, settings.reviewDataWidth)))}
         onkeydown={e => dividerKey(e, divider)}></div>
     {/each}
   {/if}
@@ -252,6 +290,7 @@
 <style>
   .dock { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
   .tile { container-type: inline-size; position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; contain:layout paint; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--glass-strong); box-shadow: 0 1px 2px var(--glass-edge); }
+  .tile.rail:not(.rail-x) {padding-right:var(--control-compact);}
   .tile.rail { border: 0; box-shadow: inset 0 0 0 1px var(--hairline); }
   .tile[hidden], .tile header[hidden], .body[hidden], .dock[hidden] { display: none; }
   .tile header { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: var(--control-height); padding: 0 6px 0 4px; flex: none; border-bottom: 1px solid var(--hairline); background: color-mix(in srgb, var(--bg) 52%, var(--plot-bg)); cursor: grab; touch-action: none; }
@@ -261,6 +300,8 @@
   .heading { flex: 1; }
   .header-actions { flex: none; color: var(--text-muted); }
   .tile-title { flex: 1; min-width: 0; font-size: var(--font-label); font-weight: 600; color: var(--text); letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-close {position:absolute;top:0;right:0;z-index:1;}
+  .rail-x .rail-button {padding-bottom:var(--control-compact);}
   .rail-button { flex: 1; min-width: 0; padding: 0; border: 0; background: color-mix(in srgb, var(--bg) 65%, var(--plot-bg)); color: var(--text-muted); font-size: var(--font-label); font-weight: 550; cursor: pointer; }
   .rail-button:hover { background: var(--row-hover); color: var(--text); }
   .rail-x .rail-button { writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -273,8 +314,8 @@
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-long) { display: none; }
     .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short) { display: inline; }
   }
-  @container (max-width:300px) {
-    .tile[data-review-panel="images"] .header-actions :global(.atlas-edit .edit-short) { display:none; }
+  @container (max-width:340px) {
+    .header-actions :global(.atlas-edit .edit-short), .header-actions :global(.atlas-edit .edit-long) { display:none; }
   }
   .dock-menu { cursor: pointer; font-weight: 700; font-size: var(--font-label); }
   .grip:hover, .dock-menu:hover { background: var(--row-hover); }

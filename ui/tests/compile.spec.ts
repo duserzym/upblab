@@ -103,6 +103,8 @@ for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640]])for(co
     await expect(node).toHaveText(name);await completeText(node);
     await expect(node.locator('[title]')).toHaveAttribute('title',name);
   }
+  // Finish reading the temporarily maximized source panel before checking its neighbour.
+  await page.keyboard.press('Escape');
   const legend=page.getByRole('region',{name:'Legend & basis',exact:true});
   await expect(legend.getByRole('heading',{name:'Legend & basis',exact:true})).toHaveCount(1);
   expect(await problems(page,'Compile full dataset names')).toEqual([]);

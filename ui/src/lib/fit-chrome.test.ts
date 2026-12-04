@@ -9,7 +9,8 @@ function setup(){
  vi.stubGlobal('ResizeObserver',class{constructor(fn:ResizeObserverCallback){resize.push(fn);}observe(){}disconnect(){}});
  vi.stubGlobal('MutationObserver',class{constructor(fn:MutationCallback){mutations.push(fn);}observe(){}disconnect(){}});
  vi.stubGlobal('document',{fonts:{ready:new Promise(()=>{})}});
- const scope={matches:()=>false,removeAttribute:vi.fn(),setAttribute:vi.fn()},hidePopover=vi.fn();
+ let popover:string|null=null;
+ const scope={getAttribute:()=>popover,hasAttribute:()=>popover!==null,classList:{add:vi.fn(),remove:vi.fn()},matches:()=>false,removeAttribute:vi.fn(()=>{popover=null;}),setAttribute:vi.fn((_name:string,value:string)=>{popover=value;})},hidePopover=vi.fn();
  const node={addEventListener:vi.fn(),removeEventListener:vi.fn(),clientWidth:1280,dataset:{fit:'0',wrapped:'false'},get scrollWidth(){return [1450,1250,1180,900,500,200][Number(this.dataset.fit)];},getBoundingClientRect(){return {right:this.clientWidth};},querySelector:(selector:string)=>selector==='.shell-scope'?scope:right,querySelectorAll:()=>[{hidePopover}]};
  const right={getBoundingClientRect:()=>({right:node.clientWidth-8})};
  const paint=()=>{const work=[...frames.values()];frames.clear();work.forEach(f=>f(0));};
@@ -41,4 +42,15 @@ it('does not accept rounded scrollWidth when the Settings group extends outside 
  s.right.getBoundingClientRect=()=>({right:s.node.dataset.fit==='0'?1512.25:1504});
  const action=fitChrome(s.node as unknown as HTMLElement);
  expect(s.node.dataset.fit).toBe('1');action.destroy();
+});
+
+it('does not tear down the scope popover while an overflowing header remeasures', () => {
+ const s=setup();s.node.clientWidth=720;const action=fitChrome(s.node as unknown as HTMLElement);
+ expect(s.node.dataset.fit).toBe('4');s.scope.removeAttribute.mockClear();s.scope.setAttribute.mockClear();
+ s.node.clientWidth=719;s.resize[0]([],{} as ResizeObserver);s.paint();
+ expect(s.node.dataset.fit).toBe('4');
+ expect(s.scope.removeAttribute).not.toHaveBeenCalled();
+ expect(s.scope.setAttribute).not.toHaveBeenCalled();
+ expect(s.scope.classList.remove).toHaveBeenCalledWith('scope-measuring');
+ action.destroy();
 });

@@ -72,6 +72,12 @@ async function setup(page: Page, desktop: boolean, theme: string, options: { can
 
 /** Follow the measured scope overflow, retaining actual selection/Exit behavior. */
 async function scopeControls(page: Page) {
+  // Font and account changes can move the scope into/out of the measured
+  // overflow. Wait for that paint before choosing the current pointer target.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   const scope=page.locator('#shell-scope');
   if(!await scope.isVisible()) {
     const more=page.locator('header.bar .scope-more');

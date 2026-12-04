@@ -38,8 +38,8 @@ test('Compile hides panels, persists, restores and protects its last plot',async
  await page.setViewportSize({width:1440,height:900});await openWorkbench(page,{compile:true});
  const workspace=page.getByTestId('compile-view');
  await workspace.locator('[data-panel=concordia]').evaluate(node=>{(window as unknown as {__roundCPanel:Element}).__roundCPanel=node;});
- await workspace.getByText('Panels',{exact:true}).click();await workspace.getByRole('checkbox',{name:'Concordia',exact:true}).uncheck();await workspace.getByRole('checkbox',{name:'Ranked dates',exact:true}).uncheck();
- const distribution=workspace.getByRole('checkbox',{name:'Distribution',exact:true});await expect(distribution).toBeDisabled();await expect(workspace.getByText('At least one plot must stay visible.',{exact:true})).toBeVisible();
+ await workspace.getByText('Panels',{exact:true}).click();await workspace.getByRole('menuitemcheckbox',{name:'Concordia',exact:true}).click();await workspace.getByRole('menuitemcheckbox',{name:'Ranked dates',exact:true}).click();
+ const distribution=workspace.getByRole('menuitemcheckbox',{name:'Distribution',exact:true});await expect(distribution).toBeDisabled();await expect(workspace.getByText('At least one plot must stay visible.',{exact:true})).toBeVisible();
  await workspace.getByText('Panels',{exact:true}).click();await workspace.getByRole('button',{name:'Hide Legend & basis',exact:true}).click();await expect(workspace.locator('[data-panel=right]')).toBeHidden();
  expect(await workspace.locator('[data-panel=concordia]').evaluate(node=>node===(window as unknown as {__roundCPanel:Element}).__roundCPanel)).toBe(true);
  const bounds=await workspace.locator('.workspace').boundingBox();await page.getByRole('tab',{name:'Home',exact:true}).click();await page.getByRole('tab',{name:'Compile',exact:true}).click();await expect(workspace.locator('[data-panel=concordia]')).toBeHidden();expect(await workspace.locator('.workspace').boundingBox()).toEqual(bounds);

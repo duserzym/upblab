@@ -101,7 +101,7 @@ test('Review collapse and migration persist per account while useful layouts ret
  const key=viewerKey('http://localhost:8000','invented-account','review-la-split');
  const old={version:1,tree:{axis:'x',ratio:.17,first:'spots',second:{axis:'x',ratio:.42,first:'plots',second:{axis:'y',ratio:.45,first:'images',second:'details'}}}};
  await openReview(page,{persistStore:true,store:{reviewSplit:true,viewerWorkspaces:{[key]:JSON.stringify(old)}}});
- await expect.poll(()=>page.evaluate(k=>JSON.parse((window as unknown as {__fake:{store:{viewerWorkspaces:Record<string,string>}}}).__fake.store.viewerWorkspaces[k]).version,key)).toBe(2);
+ await expect.poll(()=>page.evaluate(k=>JSON.parse((window as unknown as {__fake:{store:{viewerWorkspaces:Record<string,string>}}}).__fake.store.viewerWorkspaces[k]).version,key)).toBe(3);
  await page.getByRole('button',{name:'Collapse SEM images',exact:true}).click();
  await expect.poll(()=>page.evaluate(k=>JSON.parse((window as unknown as {__fake:{store:{viewerWorkspaces:Record<string,string>}}}).__fake.store.viewerWorkspaces[k]).collapsed,key)).toContain('images');
  await page.reload();await expect(page.locator('[data-review-panel=images]')).toHaveAttribute('data-collapsed','true');

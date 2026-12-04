@@ -12,7 +12,7 @@ export function fitChrome(node: HTMLElement) {
     // Content updates (download status, notes, account names) must never
     // dismiss a menu. Popover components reposition their own anchors.
     if(scope?.matches(':popover-open'))return;
-    scope?.removeAttribute('popover');
+    scope?.classList.add('scope-measuring');
     let level = 0;
     for (; level < 5; level++) {
       node.dataset.fit = String(level);
@@ -22,7 +22,10 @@ export function fitChrome(node: HTMLElement) {
       if (node.scrollWidth <= node.clientWidth && (!right || right.getBoundingClientRect().right <= node.getBoundingClientRect().right - .5)) break;
     }
     node.dataset.fit = String(level);
-    if (level >= 3) scope?.setAttribute('popover', 'auto');
+    if (level >= 3) {
+      if (scope?.getAttribute('popover') !== 'auto') scope?.setAttribute('popover', 'auto');
+    } else if (scope?.hasAttribute('popover')) scope.removeAttribute('popover');
+    scope?.classList.remove('scope-measuring');
   };
   const schedule = () => { if (!frame && !stopped) frame = requestAnimationFrame(fit); };
   const size = new ResizeObserver(() => {

@@ -41,3 +41,15 @@ export function clusterBounds(points: Point[]): Bounds | null {
   }
   return { x: axis(0), y: axis(1) };
 }
+
+/** Expand, never crop, the requested bounds to keep a fixed data/pixel aspect. */
+export function aspectBounds(bounds: Bounds, width: number, height: number, aspect: number): Bounds {
+  const x = bounds.x[1] - bounds.x[0], y = bounds.y[1] - bounds.y[0];
+  if (!(x > 0 && y > 0 && width > 0 && height > 0 && aspect > 0 && Number.isFinite(aspect))) return bounds;
+  const ratio = aspect * width / height;
+  const expand = ([lo, hi]: [number, number], span: number): [number, number] => {
+    const middle = lo + (hi - lo) / 2;
+    return [middle - span / 2, middle + span / 2];
+  };
+  return x / y < ratio ? {x: expand(bounds.x, y * ratio), y: bounds.y} : {x: bounds.x, y: expand(bounds.y, x / ratio)};
+}

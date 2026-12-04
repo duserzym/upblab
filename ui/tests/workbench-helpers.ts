@@ -3,8 +3,8 @@ import {openReview} from './review-helpers';
 import {workbenchFixtures,reviewBatch} from './fixtures/review5b';
 import type {FakeOptions} from './fake-tauri';
 export const writes=(page:Page)=>page.evaluate(()=>(window as unknown as {__fake:{writes:{method:string;path:string;body:unknown;idempotencyKey?:string}[]}}).__fake.writes);
-export async function openWorkbench(page:Page,options:{compile?:boolean;peopleAllowed?:boolean;apiReplies?:FakeOptions['apiReplies'];store?:Record<string,unknown>}={}){
-  await openReview(page,{fixtures:workbenchFixtures,apiReplies:options.apiReplies,store:options.store,peopleAllowed:options.peopleAllowed});
+export async function openWorkbench(page:Page,options:{persistStore?:boolean;compile?:boolean;peopleAllowed?:boolean;apiReplies?:FakeOptions['apiReplies'];store?:Record<string,unknown>}={}){
+  await openReview(page,{fixtures:workbenchFixtures,persistStore:options.persistStore,apiReplies:options.apiReplies,store:options.store,peopleAllowed:options.peopleAllowed});
   if(options.compile){await page.getByRole('tab',{name:'Compile',exact:true}).click();await expect(page.getByTestId('compile-view')).toBeVisible();}
   else{
     // Native fake API calls do not produce HTTP response events. Observe the

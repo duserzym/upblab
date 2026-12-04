@@ -1,8 +1,8 @@
 <script lang="ts">
   import { getContext, setContext, type Snippet } from 'svelte';
   import IconButton from '../ui/IconButton.svelte';
-  let { id, title, children, maximize, active = true, collapsed = false, collapse, maximized = false, hide, hideDisabled = false, railAxis, movement, ongrab, onmove, onrelease }: {
-    id: string; title: string; children: Snippet; maximize: () => void; active?: boolean; collapsed?: boolean; collapse?: () => void; maximized?: boolean; hide?: () => void; hideDisabled?: boolean; railAxis?: 'x'|'y'; movement?: Snippet; ongrab?: (e:PointerEvent)=>void; onmove?: (e:PointerEvent)=>void; onrelease?: (e:PointerEvent)=>void;
+  let { id, title, children, maximize, active = true, collapsed = false, collapse, maximized = false, hide, hideDisabled = false, hideLabel = 'Hide', railAxis, movement, ongrab, onmove, onrelease }: {
+    hideLabel?: string; id: string; title: string; children: Snippet; maximize: () => void; active?: boolean; collapsed?: boolean; collapse?: () => void; maximized?: boolean; hide?: () => void; hideDisabled?: boolean; railAxis?: 'x'|'y'; movement?: Snippet; ongrab?: (e:PointerEvent)=>void; onmove?: (e:PointerEvent)=>void; onrelease?: (e:PointerEvent)=>void;
   } = $props();
   let focused = $state(false);
   const parentVisible=getContext<()=>boolean>('upbstudio.review-visible')??(()=>true);
@@ -13,7 +13,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions (Pointer header drag has a keyboard move menu.) -->
   <header class:movable={!!ongrab} onpointerdown={ongrab} onpointermove={onmove} onpointerup={onrelease} onpointercancel={onrelease} onlostpointercapture={onrelease}>{#if ongrab&&!collapsed}<span class="drag-grip" aria-hidden="true">⠿</span>{/if}<h2 title={title}>{title}</h2><span class="actions">
     {#if movement&&!collapsed}{@render movement()}{/if}
-    {#if hide}<IconButton size="small" icon="close" label={`Hide ${title}`} disabled={hideDisabled} title={hideDisabled ? 'At least one plot must stay visible.' : `Hide ${title}`} onclick={hide} />{/if}
+    {#if hide}<IconButton size="small" icon="close" label={`${hideLabel} ${title}`} disabled={hideDisabled} title={hideDisabled ? 'At least one plot must stay visible.' : `${hideLabel} ${title}`} onclick={hide} />{/if}
     {#if collapse}<IconButton size="small" icon={collapsed ? 'show' : 'hide'} label={`${collapsed ? 'Expand' : 'Collapse'} ${title}`} onclick={collapse} />{/if}
     {#if collapsed&&!collapse}<IconButton size="small" icon="show" label={`Expand ${title}`} onclick={maximize} />{/if}
     {#if !collapsed}<IconButton size="small" icon={maximized ? 'restore' : 'maximize'} label={`${maximized ? 'Restore' : 'Maximize'} ${title}`} onclick={maximize} />{/if}

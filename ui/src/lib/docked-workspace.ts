@@ -1,5 +1,5 @@
 /** Plot workspaces use the Review dock's split tree, hit testing and sizing. */
-import { geometry, type Layout, type Axis, type Path, type GeometryOptions } from './review-layout';
+import { geometry, visibleTree, type Layout, type Axis, type Path, type GeometryOptions } from './review-layout';
 import { defaultWorkspace, parseWorkspace, type WorkspaceLayout } from './workspace-layout';
 export const panelIds = ['left','concordia','ranked','density','right','table'] as const;
 export type PanelId = typeof panelIds[number];
@@ -55,11 +55,7 @@ export function treeMinimum(tree:PanelTree,axis:Axis,sizes=workspaceMinimum):num
   const a=treeMinimum(tree.first,axis,sizes),b=treeMinimum(tree.second,axis,sizes);
   return tree.axis===axis?a+8+b:Math.max(a,b);
 }
-export function visibleTree(tree:PanelTree,hidden:string[]):PanelTree|null {
-  if(typeof tree==='string')return hidden.includes(tree)?null:tree;
-  const first=visibleTree(tree.first,hidden),second=visibleTree(tree.second,hidden);
-  return first&&second?{...tree,first,second}:first??second;
-}
+export { visibleTree } from './review-layout';
 /** Clamp ratios in geometry; reflow an impossible custom topology at smaller sizes.
  * This never overwrites the saved large-window arrangement. */
 export function workspaceGeometry(layout:DockedWorkspace,width:number,height:number,tims:boolean,plots:PanelId[]) {

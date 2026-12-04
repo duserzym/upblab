@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { defaultLayout, defaultRatio, dock, equalLayout, gap, geometry, minimum, presetLayout, presets, railSize, readLayout, resize, type Layout, type Pane } from './review-layout';
+import { defaultLayout, defaultRatio, dock, equalLayout, gap, geometry, minimum, presetLayout, presets, railSize, readLayout, readHidden, visibleTree, resizeVisible, resize, type Layout, type Pane } from './review-layout';
 
 it.each([[1280,650],[1512,800],[2560,1250]])('keeps 5b plots dominant and full height at %s × %s', (width,height) => {
   const {tiles,collapsed}=geometry(defaultLayout(true),width,height);
@@ -68,4 +68,27 @@ it('resets splitters to this mode default and custom topologies to one half',()=
   const original=defaultLayout(true);
   expect(equalLayout(original,readLayout(JSON.stringify({tree:original,version:2}),true,42))).toBe(true);
   expect(equalLayout(original,presetLayout('Image focus',true))).toBe(false);
+});
+
+it('closes optional panels without losing their saved position or size, and protects the plot', () => {
+  const tree = resize(defaultLayout(true), ['first'], .71);
+  const before = JSON.stringify(tree);
+  expect(readHidden(JSON.stringify({version:3,hidden:['plots','images','images','unknown','spots']}))).toEqual(['images','spots']);
+  expect(readHidden('{broken')).toEqual([]);
+  expect(visibleTree(tree, ['spots','details','images'])).toBe('plots');
+  expect(geometry(visibleTree(tree, ['spots','details','images'])!,1280,650).tiles.plots).toEqual({x:0,y:0,width:1280,height:650});
+  expect(JSON.stringify(tree)).toBe(before);
+  expect(readLayout(JSON.stringify({version:3,hidden:['spots'],tree}),true,42)).toEqual(tree);
+  expect(visibleTree(tree, [])).toEqual(tree);
+});
+it('resizes the visible split while retaining every hidden split and panel', () => {
+  const tree = defaultLayout(true);
+  const resized = resizeVisible(tree, ['spots'], [], .23);
+  expect(typeof resized !== 'string' && resized.ratio).toBe(.23);
+  expect(typeof resized !== 'string' && resized.first).toEqual(typeof tree !== 'string' && tree.first);
+  const right = resizeVisible(tree, ['spots','details'], [], .68);
+  expect(typeof right !== 'string' && right.ratio).toBe(.15);
+  expect(typeof right !== 'string' && right.second).toMatchObject({ratio:.68});
+  const moved = dock(right, 'images', 'plots', 'bottom');
+  expect(visibleTree(moved, ['plots','images'])).toEqual(typeof tree !== 'string' && tree.first);
 });

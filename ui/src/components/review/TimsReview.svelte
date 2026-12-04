@@ -298,7 +298,7 @@
     {/if}</div>
   {/snippet}
   {#snippet bottom()}{#if scopeMode==='samples'}<TimsSampleFractions fractions={sampleFractions} results={overview} batches={sampleBatches} {selected} onselect={id=>selected=id} />{:else}<ResultsTable {rows} {selected} onselect={select} {capsules} timsRevisions={displayedRevisions} />{/if}{/snippet}
-  <PlotWorkspace {header} viewer="review-tims" leftTitle={scopeMode==='samples'?'Samples & chemistry':'Capsules & chemistry'} bottomTitle={scopeMode==='samples'?'Sample TIMS fractions':'Individual results'} {left} {right} {bottom} plots={[{id:'concordia',title:'Concordia',content:concordia},{id:'ranked',title:'Ranked dates (± 2σ)',content:ranked}]} />
+  <PlotWorkspace {header} visibility viewer="review-tims" leftTitle={scopeMode==='samples'?'Samples & chemistry':'Capsules & chemistry'} bottomTitle={scopeMode==='samples'?'Sample TIMS fractions':'Individual results'} {left} {right} {bottom} plots={[{id:'concordia',title:'Concordia',content:concordia},{id:'ranked',title:'Ranked dates (± 2σ)',content:ranked}]} />
 </div>
 <style>
 .tims-review{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;padding:6px 10px;gap:4px;overflow:hidden}

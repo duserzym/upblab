@@ -1,10 +1,11 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import PanelsMenu from './PanelsMenu.svelte';
   import WorkspacePanel from './WorkspacePanel.svelte';
   import Splitter from './Splitter.svelte';
   import IconButton from '../ui/IconButton.svelte';
   import { containedPopover } from '../../lib/contained-popover';
-  import { dock, edgeAt, resize, type Edge, type Rect } from '../../lib/review-layout';
+  import { dock, edgeAt, resize, resizeVisible, type Edge, type Rect } from '../../lib/review-layout';
   import { defaultDocked, readDocked, workspaceGeometry, orientPlots, workspaceRatio, type PanelId, type DockedWorkspace } from '../../lib/docked-workspace';
   import { panelVisibility, visiblePlots } from '../../lib/workspace-layout';
   import { observeLayoutSize } from '../../lib/layout-size';
@@ -29,9 +30,13 @@
   const shown=(id:string)=>!!geo.tiles[id as PanelId];
   const lastPlot=(id:string)=>visiblePlots(layout,plotIds).length===1&&visiblePlots(layout,plotIds)[0]===id;
   function save(){void viewerSave(viewer,JSON.stringify(layout));}
-  function hide(id:string){layout={...layout,...panelVisibility(layout,id,plotIds)};if(maximized===id)maximized=null;save();}
+  function hide(id:string){
+    const fromHeader = surface?.contains(document.activeElement);
+    layout={...layout,...panelVisibility(layout,id,plotIds)};if(maximized===id)maximized=null;save();
+    if (fromHeader) (surface?.parentElement?.querySelector<HTMLButtonElement>('[data-panels-trigger]'))?.focus();
+  }
   function reset(){layout=defaultDocked(tims,plotIds,width);maximized=null;save();}
-  function move(pane:PanelId,target:PanelId,edge:Edge){layout={...layout,tree:dock(geo.tree,pane,target,edge)};save();}
+  function move(pane:PanelId,target:PanelId,edge:Edge){layout={...layout,tree:dock(layout.tree,pane,target,edge)};save();}
   function tileStyle(r:Rect){return `left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;}
   function measure(node:HTMLDivElement){return {destroy:observeLayoutSize(node,(w,h)=>{width=w;height=h;})};}
   function grab(e:PointerEvent,pane:PanelId){
@@ -49,12 +54,21 @@
   }
   function release(e:PointerEvent){if(!dragging||e.pointerId!==dragging.pointer)return;const d=dragging;dragging=undefined;if(e.type==='pointerup'&&d.target&&d.edge)move(d.pane,d.target,d.edge);}
   type Divider=typeof geo.dividers[number];
-  function change(d:Divider,delta:number){const dim=d.axis==='x'?'width':'height',total=Math.max(1,d.area[dim]-8);const ratio=Math.max(d.minRatio,Math.min(d.maxRatio,(d.position+delta)/total));layout={...layout,tree:resize(geo.tree,d.path,ratio)};}
-  function resetDivider(d:Divider){layout={...layout,tree:resize(geo.tree,d.path,workspaceRatio(geo.tree,d.path,tims,plotIds))};save();}
+  function change(d:Divider,delta:number){const dim=d.axis==='x'?'width':'height',total=Math.max(1,d.area[dim]-8);const ratio=Math.max(d.minRatio,Math.min(d.maxRatio,(d.position+delta)/total));layout={...layout,tree:resized(d,ratio)};}
+  function resized(d: Divider, ratio: number) {
+    if (!geo.reflowed) return resizeVisible(layout.tree, visibility ? layout.hidden : [], d.path, ratio);
+    // A smaller window may use another topology. Keep every closed panel in
+    // the saved tree when accepting a resize of that temporary arrangement.
+    let tree = resize(geo.tree, d.path, ratio);
+    const target = visiblePlots(layout, plotIds)[0] as PanelId;
+    for (const id of layout.hidden) tree = dock(tree, id as PanelId, target, 'right');
+    return tree;
+  }
+  function resetDivider(d:Divider){layout={...layout,tree:resized(d,workspaceRatio(geo.tree,d.path,tims,plotIds))};save();}
 </script>
 <svelte:window onkeydown={e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector(':popover-open')){maximized=null;dragging=undefined;}}} onblur={()=>dragging=undefined} />
 {#snippet layoutActions()}
-  {#if visibility}<details class="panels-menu"><summary class="btn layout-action">Panels</summary><div class="panel-choices">{#each panels as p}<label><input type="checkbox" checked={shown(p.id)} disabled={lastPlot(p.id)} onchange={()=>hide(p.id)} />{p.title}</label>{/each}<small class="muted">At least one plot must stay visible.</small></div></details>{/if}
+  {#if visibility}<PanelsMenu items={panels.map(p => ({id:p.id,title:p.title,checked:shown(p.id),disabled:lastPlot(p.id)}))} onchange={hide} />{/if}
   <button class="btn layout-action" aria-pressed={layout.stacked} onclick={()=>{layout={...layout,stacked:!layout.stacked};layout.tree=orientPlots(layout.tree,plotIds,layout.stacked);save();}}>Stack plots</button>
   <button class="btn layout-action" onclick={reset}>Reset layout</button>
   {#if geo.reflowed}<span class="reflow-indicator"><IconButton size="small" icon="info" label="Panels arranged to fit this window" title="Panels arranged to fit this window. Widen the window to restore your saved arrangement." /></span>{/if}
@@ -74,7 +88,7 @@
             {/each}
           </div>
         {/snippet}
-        <WorkspacePanel id={panel.id} title={panel.title} {active} {movement} ongrab={e=>grab(e,panel.id)} onmove={slide} onrelease={release} railAxis={geo.rails[panel.id]} collapsed={!maximized&&!!geo.rails[panel.id]} collapse={panel.id==='left'||panel.id==='right'?()=>{const key=panel.id==='left'?'leftCollapsed':'rightCollapsed';layout={...layout,[key]:!layout[key]};if(!layout[key]&&workspaceGeometry(layout,width,height,tims,plotIds).rails[panel.id])maximized=panel.id;save();}:undefined} maximize={()=>maximized=maximized===panel.id?null:panel.id} maximized={maximized===panel.id} hide={visibility?()=>hide(panel.id):undefined} hideDisabled={lastPlot(panel.id)}>
+        <WorkspacePanel id={panel.id} title={panel.title} {active} {movement} ongrab={e=>grab(e,panel.id)} onmove={slide} onrelease={release} railAxis={geo.rails[panel.id]} collapsed={!maximized&&!!geo.rails[panel.id]} collapse={panel.id==='left'||panel.id==='right'?()=>{const key=panel.id==='left'?'leftCollapsed':'rightCollapsed';layout={...layout,[key]:!layout[key]};if(!layout[key]&&workspaceGeometry(layout,width,height,tims,plotIds).rails[panel.id])maximized=panel.id;save();}:undefined} maximize={()=>maximized=maximized===panel.id?null:panel.id} maximized={maximized===panel.id} hide={visibility?()=>hide(panel.id):undefined} hideDisabled={lastPlot(panel.id)} hideLabel={tims ? 'Close' : 'Hide'}>
           {@render panel.content()}
         </WorkspacePanel>
         {#if dragging?.moving&&dragging.target===panel.id}<div class="drop-edge {dragging.edge}"><span>Dock {dragging.edge} of {panel.title}</span></div>{/if}
@@ -108,10 +122,6 @@
   .layout-action { padding: 0 10px; font-size: var(--font-label); font-weight: 500; border-radius: var(--radius-sm); white-space: nowrap; }
   .layout-action[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .reflow-indicator { display: inline-flex; align-items: center; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
-  .panels-menu { position: relative; }
-  .panels-menu summary { list-style: none; cursor: pointer; }
-  .panel-choices { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; display: grid; gap: 6px; width: 230px; max-height: 260px; overflow: auto; padding: 10px 12px; background: var(--plot-bg); border: 1px solid var(--hairline); border-radius: var(--radius-sm); box-shadow: var(--glass-shadow); }
-  .panel-choices label { display: flex; gap: 6px; align-items: center; font-size: var(--font-label); }
   .move-menu { background: var(--plot-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--font-label); box-shadow: var(--glass-shadow); }
   .move-menu strong { display: block; font-weight: 600; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--hairline); }
   .destination { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 32px); align-items: center; gap: 4px; margin-top: 6px; }

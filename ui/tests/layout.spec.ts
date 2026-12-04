@@ -61,8 +61,8 @@ for (const [width, height] of [[1512, 982], [1280, 800]]) {
       await restore.click();
       await expect(page.locator('[data-review-panel]:visible')).toHaveCount(4);
       await expect.poll(()=>tile(page,name).boundingBox()).toEqual(original);
-      // Double-click the title’s start, before the images mount button.
-      await tile(page, name).locator(':scope > header .tile-title').dblclick({ position: { x: 5, y: 8 } });
+      // Double-click header background: the SEM title is now the mount opener.
+      await tile(page, name).locator(':scope > header').dblclick({ position: { x: 2, y: 2 } });
       await expect(restore).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('button', { name: `Maximise ${name}`, exact: true })).toBeVisible();
@@ -155,8 +155,12 @@ test('plot controls use the More drawer at tile widths and size changes preserve
   await chooseReviewLayout(page, 'Image focus');
   await expect.poll(async () => (await chart.locator('.uplot canvas').boundingBox())!.width).toBeLessThan(before.width);
   await expect(chart).toHaveAttribute('data-viewport', viewport!);
+  const imageFocusWidth = (await chart.locator('.uplot canvas').boundingBox())!.width;
   await page.setViewportSize({ width: 1512, height: 982 });
-  await expect.poll(async () => (await chart.locator('.uplot canvas').boundingBox())!.width).toBeGreaterThan(before.width - 50);
+  await expect.poll(async () => (await chart.locator('.uplot canvas').boundingBox())!.width).toBeGreaterThan(imageFocusWidth);
+  await inside(chart, plots);
+  const panelWidth = (await plots.boundingBox())!.width;
+  expect((await chart.locator('.uplot canvas').boundingBox())!.width).toBeGreaterThan(panelWidth - 32);
   await expect(chart).toHaveAttribute('data-viewport', viewport!);
 });
 

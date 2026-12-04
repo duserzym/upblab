@@ -100,6 +100,11 @@
     return [...references, {path}, ...labels.map(({age, label, box}) => ({path:[], point:concordia(age, mode), label, labelBox:box}))];
   }
 
+  const aspectViewer = $derived(`${viewer.replace(/-band$/, '')}-aspect`);
+  const lockAspect = $derived.by(() => {
+    try {return JSON.parse(viewerRead(aspectViewer) ?? '{}').locked === true;} catch {return false;}
+  });
+
   function focusTims() {
     const keys = new Set(clusterOnly?.map(r=>r.key));
     const bounds = mainClusterBounds(shown.filter(m=>keys.has(m.spot.key)), mode, decayBand);
@@ -125,6 +130,8 @@
 </script>
 {#snippet extraControls()}
   {@render extra?.()}
+  <label class="aspect-option"><input type="checkbox" aria-label="Lock aspect" checked={lockAspect}
+    onchange={e => void viewerSave(aspectViewer, JSON.stringify({version:1,locked:e.currentTarget.checked}))} />Lock aspect</label>
     {#if mode === 'tw'}
     <button class="btn plot-control" title="Fit the reference curve from 100 to 4540 Ma" onclick={() => viewport = earthView}>Earth-age view</button>
   {/if}
@@ -149,11 +156,11 @@
   <button class="btn plot-control" aria-pressed={showCommonPb} onclick={()=>{showCommonPb=!showCommonPb;viewport=null;}}>Common Pb markers</button>
   {#each commonPb as m}<span class="small" data-testid="common-pb-marker">{m.label}: 207Pb/206Pb {m.value} ± {m.twoSigma ?? 'not recorded'} (2σ), at 238U/206Pb = 0</span>{/each}
 </div>{/if}
-<Plot fitBounds={fitted} compact toolbar={compactToolbar} toolbarMinWidth={colour?620:230} overflow={extraControls} legend={false} backgroundForBounds={background} bandTitle={decayBand ? 'Concordia uncertainty (decay constants)' : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
+<Plot {lockAspect} aspectKey={mode} fitBounds={fitted} compact toolbar={compactToolbar} toolbarMinWidth={colour?620:230} overflow={extraControls} legend={false} backgroundForBounds={background} bandTitle={decayBand ? 'Concordia uncertainty (decay constants)' : ''} {marks} {hidden} {guidesForBounds} emptyBounds={mode === 'tw' ? earthView : wetherillView} {selected} {onselect} bind:viewport onbox={selectBox} ontoggle={spot => onhide([spot.key])}
   xLabel={mode === 'tw' ? '238U/206Pb' : '207Pb/235U'} yLabel={mode === 'tw' ? '207Pb/206Pb' : '206Pb/238U'} />
 <style>
   .common-pb-legend{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;max-height:74px;overflow:auto;flex:none;font-size:var(--font-label);overflow-wrap:anywhere;min-width:0}.common-pb-legend span{min-width:0;max-width:100%;}
-  .band-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
+  .band-option,.aspect-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
   .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }

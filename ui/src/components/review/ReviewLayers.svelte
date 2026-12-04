@@ -213,7 +213,7 @@
         </button>
         {#if spot}
           <button class="spot" use:spotRow={spot.key}
-            data-spot-key={spot.key} aria-keyshortcuts="H" onclick={() => review.select(spot)} ondblclick={() => void review.focus(spot, true)}>
+            title={`${spot.label}: ${dateLabel(spot)}`} data-spot-key={spot.key} aria-keyshortcuts="H" onclick={() => review.select(spot)} ondblclick={() => void review.focus(spot, true)}>
             <span title={spot.label}>{spot.label}</span><small style:color={badgeColor(spot)} title="Preferred date ± 2σ (Ma)">{dateLabel(spot)}</small>
           </button>
         {:else if 'grain' in layer && layer.grain}
@@ -257,7 +257,7 @@
   .root {font-weight:600;margin:2px 0;color:var(--text-muted);}
   .icon,.name,.spot {min-height:var(--control-compact);border:0;color:var(--text);background:transparent;font:inherit;font-size:var(--font-label);cursor:pointer;border-radius:var(--radius-sm);}
   .icon {display:grid;place-items:center;flex:none;padding:2px;width:var(--control-compact);height:var(--control-compact);min-height:var(--control-compact);color:var(--text-muted);}
-  .visibility,.disclosure {width:24px;min-width:24px;min-height:24px;height:24px;padding:0;}
+  .visibility,.disclosure {width:var(--control-compact);min-width:var(--control-compact);min-height:var(--control-compact);height:var(--control-compact);padding:0;}
   .icon:hover,.name:hover {color:var(--accent);}
   .disclosure,.handle {line-height:1;}
   .disclosure {color:var(--text);}
@@ -266,10 +266,14 @@
   .visibility[aria-checked=true] span,.visibility[aria-checked=mixed] span {color:var(--accent);border-color:var(--accent);background:var(--accent-soft);}
   .name {min-width:0;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 1px;}
   .count {color:var(--text-muted);font-size:var(--font-label);}
-  .handle {cursor:grab;opacity:0.45;width:24px;height:24px;min-height:24px;padding:0;}
+  .handle {cursor:grab;opacity:0.45;width:var(--control-compact);height:var(--control-compact);min-height:var(--control-compact);padding:0;}
   .handle:hover,.handle:focus-visible {opacity:1;}
-  @container (max-width: 185px) {
-    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:24px;opacity:0;pointer-events:none;background:var(--plot-bg);}
+  @container (max-width: 240px) {
+    /* The selected date is also in metadata. Keep the row's name and pointer
+       target inside a narrow rail instead of letting a fixed date overflow. */
+    .spot small {display:none;}
+
+    .handle {position:absolute;right:0;top:50%;transform:translateY(-50%);width:var(--control-compact);opacity:0;pointer-events:none;background:var(--plot-bg);}
     .layer-row:hover .handle,.layer-row:focus-within .handle,.handle:focus-visible {opacity:1;pointer-events:auto;}
   }
   .drop-before {box-shadow:inset 0 2px var(--accent);}

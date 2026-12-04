@@ -45,7 +45,8 @@ for (const mode of ['wetherill', 'tw']) {
     await page.getByRole('button', { name: 'Sample Sample A', exact: true }).click();
     await absent(plot, 'Sample A');
     await expect.poll(() => drawn(plot, 'Sample B')).toEqual(originalB);
-    await expect(page.getByRole('checkbox',{name:'Show Sample A in Review',exact:true})).not.toBeChecked();
+    await expect(page.getByRole('treeitem',{name:'Sample A',exact:true})).toHaveCount(0);
+    await expect(chip).toHaveAttribute('aria-pressed','false');
     await expect(page.locator('[data-spot-key="acq-1"]')).toHaveCount(0);
     const restore = page.getByRole('button', { name: 'Sample Sample A', exact: true });
     await expect(restore).toHaveAttribute('aria-pressed', 'false');

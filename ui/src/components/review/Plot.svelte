@@ -25,8 +25,10 @@
   import { niceTicks, tickText } from './plot-ticks';
   import { calendarTicks } from './plot-calendar';
   import { observePlotSize } from './plot-size';
-  import { panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
-  let { followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, readableAxes = false, toolbar, toolbarMinWidth = 230, overflow }: {
+  import { aspectBounds, panBounds, zoomBounds, type Bounds, type DragTool, type ZoomAxis } from './plot-viewport';
+  let { lockAspect = false, aspectKey = '', followGrain = true, marks, guidesForBounds, backgroundForBounds, bandTitle = '', emptyBounds, fitBounds, bands = [], hidden = new Set<string>(), selected, onselect, xLabel, yLabel, logX = false, logY = false, xTicks = [], xValueFormat, xCalendar = false, fitPadding = 0, yAxisInset = 0, plotLabel = 'Concordia', pointActions = true, hoverSummary = false, legend = true, sharedHover = true, keyboardPoints = sharedHover, viewport = $bindable(null), onbox, ontoggle, controls, compact = false, readableAxes = false, toolbar, toolbarMinWidth = 230, overflow }: {
+    lockAspect?: boolean;
+    aspectKey?: string;
     followGrain?: boolean;
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
@@ -231,7 +233,22 @@
     const fitted = fitBounds ?? markBounds(focusedMarks(data.marks,grainColour?.fitKeys?.()), data.bands, logX, logY, emptyBounds, compact);
     return fitPadding ? padBoundsForPixels(fitted, width - 80 - (yAxisInset ? 24 : 18) - yAxisInset - 14, height - 60, fitPadding) : fitted;
   });
-  const bounds = $derived(viewport ?? fullBounds);
+  const requestedBounds = $derived(viewport ?? fullBounds);
+  let aspect = $state<number | null>(null);
+  let aspectInsets = $state({x:112,y:60});
+  $effect(() => {
+    void aspectKey;
+    const locked = lockAspect;
+    untrack(() => {
+      if (!locked) {aspect = null; return;}
+      const dpr = instance ? instance.ctx.canvas.width / instance.width : 1;
+      const w = instance ? instance.bbox.width / dpr : Math.max(1, width - 112);
+      const h = instance ? instance.bbox.height / dpr : Math.max(1, height - 60);
+      aspectInsets = {x:width - w, y:height - h};
+      aspect = (requestedBounds.x[1] - requestedBounds.x[0]) / (requestedBounds.y[1] - requestedBounds.y[0]) * h / w;
+    });
+  });
+  const bounds = $derived(lockAspect && aspect ? aspectBounds(requestedBounds, Math.max(1,width - aspectInsets.x), Math.max(1,height - aspectInsets.y), aspect) : requestedBounds);
   let cancelNavigation = () => {};
   function resetDefault() {
     // Reset is a barrier: an older queued pan/up/wheel must not restore its
@@ -784,6 +801,7 @@
         if (plot.scales.y.min !== y[0] || plot.scales.y.max !== y[1]) plot.setScale('y', { min: y[0], max: y[1] });
       });
       plot.redraw();
+      if (chart) {chart.dataset.displayBounds = JSON.stringify(bounds); chart.dataset.lockAspect = String(lockAspect); chart.dataset.plotPixels = JSON.stringify({width:plot.bbox.width/(plot.ctx.canvas.width/plot.width),height:plot.bbox.height/(plot.ctx.canvas.width/plot.width)});}
       if (chart) chart.dataset.decayBand = String(!!backgroundForBounds?.(bounds).length);
       if (lastTargets.data !== data || lastTargets.bounds !== bounds || lastTargets.w !== w || lastTargets.h !== h) {
         refreshTargets();

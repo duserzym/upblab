@@ -74,6 +74,35 @@ export function readLayout(raw: string, images: boolean, dataWidth: number): Lay
   return defaultLayout(images, dataWidth);
 }
 
+/** Hide leaves without changing the saved tree or its ratios. */
+export function visibleTree<P extends string>(tree: Layout<P>, hidden: readonly string[]): Layout<P> | null {
+  if (typeof tree === 'string') return hidden.includes(tree) ? null : tree;
+  const first = visibleTree(tree.first, hidden), second = visibleTree(tree.second, hidden);
+  return first && second ? {...tree, first, second} : first ?? second;
+}
+
+/** A divider in the pruned tree still belongs to the original saved split.
+ * Skip invisible branches while translating its path, retaining hidden sizes. */
+export function resizeVisible<P extends string>(tree: Layout<P>, hidden: readonly string[], path: Path, ratio: number): Layout<P> {
+  function visit(node: Layout<P>, remaining: Path): Layout<P> {
+    if (typeof node === 'string') return node;
+    const first = visibleTree(node.first, hidden), second = visibleTree(node.second, hidden);
+    if (!first) return {...node, second: visit(node.second, remaining)};
+    if (!second) return {...node, first: visit(node.first, remaining)};
+    const [side, ...rest] = remaining;
+    return side ? {...node, [side]: visit(node[side], rest)} : {...node, ratio: Math.max(.02, Math.min(.98, ratio))};
+  }
+  return visit(tree, path);
+}
+
+/** Only known optional panes may be hidden, even in hand-edited settings. */
+export function readHidden(raw: string | undefined): Pane[] {
+  try {
+    const value = JSON.parse(raw ?? '{}');
+    return Array.isArray(value.hidden) ? [...new Set<Pane>(value.hidden.filter((id: Pane) => panes.includes(id) && id !== 'plots'))] : [];
+  } catch { return []; }
+}
+
 function remove<P extends string>(layout: Layout<P>, pane: P): Layout<P> | null {
   if (typeof layout === 'string') return layout === pane ? null : layout;
   const first = remove(layout.first, pane);

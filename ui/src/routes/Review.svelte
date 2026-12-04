@@ -11,6 +11,7 @@
   import GrainAtlasLocalNotice from '../components/GrainAtlasLocalNotice.svelte';
   import { untrack, setContext, type Snippet } from 'svelte';
   import ScopePicker from '../components/review/ScopePicker.svelte';
+  import PanelsMenu from '../components/workspace/PanelsMenu.svelte';
   import ReviewDock from '../components/workspace/ReviewDock.svelte';
   import type { Bounds } from '../components/review/plot-viewport';
   import type { Mineral, Panel } from '../lib/geochem-board';
@@ -131,6 +132,14 @@
     if (layoutsOpen && layoutChoices?.getClientRects().length && event.key === 'Escape' && !event.defaultPrevented && !document.querySelector(':popover-open')) { layoutsOpen = false; event.preventDefault(); }
   }
   let dock = $state<ReturnType<typeof ReviewDock>>();
+  async function togglePanel(id: string) {
+    const pane = id as import('../lib/review-layout').Pane;
+    if (pane === 'images' && !split) {
+      await settings.update({reviewSplit:true});
+      await tick();
+      dock?.showPane(pane);
+    } else dock?.togglePane(pane);
+  }
   // Release canvases while hidden, retaining each plot's axis and diagram choices.
   setContext('upbstudio.review-visible', () => active && method === 'la' && review.state === 'ready');
   let filter = $state(''), plot = $state('Concordia');
@@ -381,6 +390,7 @@
       {#snippet actions()}
         <button class="btn refresh-database" aria-label={reviewRefresh.state === 'loading' ? 'Refreshing…' : 'Refresh database'} title="Refresh database" disabled={review.state !== 'ready' || !review.scope || reviewRefresh.state === 'loading'}
           aria-busy={reviewRefresh.state === 'loading'} aria-describedby="review-refresh-status" onclick={() => void reviewRefresh.refresh()}><span aria-hidden="true">↻</span></button>
+        <PanelsMenu items={dock?.panelChoices() ?? []} onchange={id => void togglePanel(id)} />
         <div class="layout-presets">{@render layoutButtons()}</div>
         <button class="chip layout-toggle" aria-expanded={layoutsOpen} aria-controls="review-layout-presets" onclick={() => layoutsOpen = !layoutsOpen}>Layout</button>
         <label class="split-toggle"><input type="checkbox" checked={settings.reviewSplit} onchange={e=>void settings.update({reviewSplit:e.currentTarget.checked})} /> SEM images</label>

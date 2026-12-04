@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterBounds, contains, panBounds, zoomBounds } from './plot-viewport';
+import { aspectBounds, clusterBounds, contains, panBounds, zoomBounds } from './plot-viewport';
 import type { Point } from '../../lib/concordia';
 
 describe('Concordia navigation', () => {
@@ -36,4 +36,16 @@ describe('Concordia navigation', () => {
     expect(contains(view, [-11000, -80])).toBe(false);
     expect(clusterBounds(cluster.slice(0, 2))).toBeNull();
   });
+});
+
+it('aspect locking expands wide and tall views without cropping stored marks', () => {
+  const bounds = {x:[1,5] as [number,number], y:[10,12] as [number,number]};
+  for (const [width,height] of [[1200,300],[300,1200],[600,600]]) {
+    const result = aspectBounds(bounds,width,height,2);
+    expect((result.x[1]-result.x[0])/(result.y[1]-result.y[0])*height/width).toBeCloseTo(2,10);
+    expect(result.x[0]).toBeLessThanOrEqual(1);expect(result.x[1]).toBeGreaterThanOrEqual(5);
+    expect(result.y[0]).toBeLessThanOrEqual(10);expect(result.y[1]).toBeGreaterThanOrEqual(12);
+    expect(result.x[0]+result.x[1]).toBe(6);expect(result.y[0]+result.y[1]).toBe(22);
+  }
+  expect(aspectBounds(bounds,0,100,2)).toBe(bounds);
 });
