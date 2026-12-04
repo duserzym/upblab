@@ -1,31 +1,44 @@
 /** Measure the actual single-row content, including staff scope and long names.
  * CSS tightens spacing, then yields brand/scope before tab labels and
- * navigation overflow. Reset and settle synchronously before paint;
- * no saved state or viewport breakpoint can strand a control after a resize.
+ * navigation overflow. Probe an inert, hidden copy and publish only the final
+ * layout: live tabs must never disappear from accessibility during measurement.
  */
 export function fitChrome(node: HTMLElement) {
   let frame = 0, stopped = false, observedWidth = -1;
   const fit = () => {
     frame = 0;
-    if (!node.clientWidth) return;
+    if (!node.clientWidth || !node.parentElement) return;
     const scope = node.querySelector<HTMLElement>('.shell-scope');
     // Content updates (download status, notes, account names) must never
     // dismiss a menu. Popover components reposition their own anchors.
     if(scope?.matches(':popover-open'))return;
-    scope?.classList.add('scope-measuring');
+    const bounds = node.getBoundingClientRect();
+    const probe = node.cloneNode(true) as HTMLElement;
+    probe.inert = true;
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;box-sizing:border-box;left:${bounds.left}px;top:0;width:${bounds.width}px;margin:0;`;
+    // Do not duplicate document IDs or inherit the live scope's closed-popover
+    // state. Only the copy is reset to its inline form for the wider stages.
+    probe.removeAttribute('id');
+    for (const child of probe.querySelectorAll('[id]')) child.removeAttribute('id');
+    probe.querySelector('.shell-scope')?.removeAttribute('popover');
     let level = 0;
-    for (; level < 5; level++) {
-      node.dataset.fit = String(level);
-      // scrollWidth rounds to integer pixels. Check the persistent right-hand
-      // controls too, so a fractional overflow never clips Settings.
-      const right=node.querySelector<HTMLElement>('.bar-right');
-      if (node.scrollWidth <= node.clientWidth && (!right || right.getBoundingClientRect().right <= node.getBoundingClientRect().right - .5)) break;
+    node.parentElement.appendChild(probe);
+    try {
+      for (; level < 5; level++) {
+        probe.dataset.fit = String(level);
+        // scrollWidth rounds to integer pixels. Check the persistent right-hand
+        // controls too, so a fractional overflow never clips Settings.
+        const right = probe.querySelector<HTMLElement>('.bar-right');
+        if (probe.scrollWidth <= probe.clientWidth && (!right || right.getBoundingClientRect().right <= probe.getBoundingClientRect().right - .5)) break;
+      }
+    } finally {
+      probe.remove();
     }
-    node.dataset.fit = String(level);
+    if (node.dataset.fit !== String(level)) node.dataset.fit = String(level);
     if (level >= 3) {
       if (scope?.getAttribute('popover') !== 'auto') scope?.setAttribute('popover', 'auto');
     } else if (scope?.hasAttribute('popover')) scope.removeAttribute('popover');
-    scope?.classList.remove('scope-measuring');
   };
   const schedule = () => { if (!frame && !stopped) frame = requestAnimationFrame(fit); };
   const size = new ResizeObserver(() => {

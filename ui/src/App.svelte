@@ -231,7 +231,7 @@
 <svelte:window ononline={() => { void connectivity.retryNow(); void outbox.flush(); }} onfocus={() => { void appWatch.check(); void outbox.flush(); }} />
 <svelte:document onvisibilitychange={() => { appWatch.visibilityChanged(); }} />
 <div class="shell">
-  <header class="bar glass" use:fitChrome data-fit="5">
+  <header class="bar glass" use:fitChrome data-fit="0">
     <span class="brand"><img class="mark" src="./brand-22.png" srcset="./brand-44.png 2x, ./brand-66.png 3x" alt="" width="22" height="22" /><span class="brand-name">UPb Lab</span></span>
     {#if !firstRun}
     <div class="tabs" role="tablist" aria-label="Modules">
