@@ -12,15 +12,17 @@ export const puckWellLimits = { min: 28, max: 60 } as const;
 const clearance = 2;
 
 /** Display geometry only. All boxes use the puck footprint's top-left as origin. */
-export function puckLayout(perPuck: number, wellSize: number, miniature = false): PuckLayout {
-  const labelWidth = miniature ? 22 : puckLabel.width, labelHeight = miniature ? 17 : puckLabel.height;
+export function puckLayout(perPuck: number, wellSize: number, miniature = false, nameLines = 1): PuckLayout {
+  // Two name lines keep six-character names readable without shrinking type.
+  const labelWidth = puckLabel.width, labelHeight = (miniature ? 0 : 34) + nameLines * 17;
   const centreLabelWidth = labelWidth - 2, captionHeight = 18;
   const s = wellSize;
   const ring = perPuck <= 6;
   const radius = perPuck === 1 ? 0 : perPuck === 6
     ? Math.max(s * 1.6, s / 2 + centreLabelWidth + clearance / 2)
-    : perPuck === 4 ? Math.max(s * 1.05, (labelWidth + clearance) / Math.sqrt(2)) : s * 1.05;
-  const diameter = perPuck === 6 ? Math.max(s * 4.3, 2 * radius + s) : s * 3.65;
+    : perPuck === 4 ? Math.max(s * 1.05, (labelWidth + clearance) / Math.sqrt(2))
+    : Math.max(s * 1.05, (labelWidth + clearance) / (perPuck === 2 ? 2 : Math.sqrt(3)));
+  const diameter = perPuck === 6 ? Math.max(s * 4.3, 2 * radius + s) : Math.max(s * 3.65, 2 * radius + s);
   let disc: Box = { x: -diameter / 2, y: -diameter / 2, width: diameter, height: diameter };
   const slots = Array.from({ length: perPuck }, (_, index) => {
     if (!ring) {
@@ -64,19 +66,22 @@ export function puckLayout(perPuck: number, wellSize: number, miniature = false)
 }
 
 /** Largest fitting well, to 0.01 px. A too-small area keeps 28 px wells and scrolls. */
-export function puckBoardLayout({ pucks, perPuck, width, height, columns = 2 }: {
-  pucks: number; perPuck: number; width: number; height: number; columns?: number;
+export function puckBoardLayout({ pucks, perPuck, width, height, columns = 2, nameLines = 1 }: {
+  pucks: number; perPuck: number; width: number; height: number; columns?: number; nameLines?: number;
 }) {
-  const cols = Math.max(1, Math.min(2, columns, pucks || 1)), rows = Math.ceil(pucks / cols), gap = 2;
+  const gap = 2;
+  const minimum = puckLayout(perPuck, puckWellLimits.min, false, nameLines);
+  const cols = Math.max(1, Math.min(2, columns, pucks || 1, 2 * minimum.width + gap <= width ? 2 : 1));
+  const rows = Math.ceil(pucks / cols);
   const fits = (puck: PuckLayout) => cols * puck.width + (cols - 1) * gap <= width
     && rows * puck.height + Math.max(0, rows - 1) * gap <= height;
   let low: number = puckWellLimits.min, high: number = puckWellLimits.max;
-  if (fits(puckLayout(perPuck, high))) low = high;
+  if (fits(puckLayout(perPuck, high, false, nameLines))) low = high;
   for (let i = 0; low < high && i < 16; i++) {
     const mid = (low + high) / 2;
-    if (fits(puckLayout(perPuck, mid))) low = mid; else high = mid;
+    if (fits(puckLayout(perPuck, mid, false, nameLines))) low = mid; else high = mid;
   }
-  const puck = puckLayout(perPuck, Math.floor(low * 100) / 100);
+  const puck = puckLayout(perPuck, Math.floor(low * 100) / 100, false, nameLines);
   const contentWidth = cols * puck.width + (cols - 1) * gap;
   const contentHeight = rows * puck.height + Math.max(0, rows - 1) * gap;
   const offsets = Array.from({ length: pucks }, (_, index) => {
@@ -89,17 +94,30 @@ export function puckBoardLayout({ pucks, perPuck, width, height, columns = 2 }: 
 
 /** Review thumbnail: the same discs, bores, wells and external labels, with
  * preparation marks omitted. Size follows the rail, rather than the window. */
-export function miniaturePuckBoard({pucks,perPuck,width,height}:{pucks:number;perPuck:number;width:number;height:number}) {
-  const cols=Math.min(2,pucks||1),rows=Math.ceil(pucks/cols),gap=4;
-  const fits=(p:PuckLayout)=>cols*p.width+(cols-1)*gap<=width&&rows*p.height+(rows-1)*gap<=height;
-  let lo=4,hi=22;
-  for(let i=0;i<20;i++){const mid=(lo+hi)/2;if(fits(puckLayout(perPuck,mid,true)))lo=mid;else hi=mid;}
-  const puck=puckLayout(perPuck,lo,true),boardWidth=cols*puck.width+(cols-1)*gap,boardHeight=rows*puck.height+(rows-1)*gap;
-  const offsets=Array.from({length:pucks},(_,i)=>{
-    // Three pucks form a triangle: one centred above two, as on the bench.
-    const row=pucks===3?(i===0?0:1):Math.floor(i/cols),column=pucks===3?Math.max(0,i-1):i%cols;
-    const count=pucks===3?(row===0?1:2):Math.min(cols,pucks-row*cols);
-    return {x:(width-(count*puck.width+(count-1)*gap))/2+column*(puck.width+gap),y:(height-boardHeight)/2+row*(puck.height+gap)};
+export function miniaturePuckBoard({pucks,perPuck,width,height,nameLines=1}:{pucks:number;perPuck:number;width:number;height:number;nameLines?:number}) {
+  const gap = 8;
+  const minimum = puckLayout(perPuck, 14, true, nameLines);
+  // The rail, rather than the window, decides whether the triangle fits.
+  // Narrow rails keep complete names and scroll vertically, one puck per row.
+  const cols = pucks > 1 && 2 * minimum.width + gap <= width ? 2 : 1;
+  const rows = Math.ceil(pucks / cols);
+  const fits = (p: PuckLayout) => cols * p.width + (cols - 1) * gap <= width
+    && rows * p.height + Math.max(0, rows - 1) * gap <= height;
+  let lo = 14, hi = 22;
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(puckLayout(perPuck, mid, true, nameLines))) lo = mid; else hi = mid;
+  }
+  const puck = puckLayout(perPuck, lo, true, nameLines);
+  const boardWidth = cols * puck.width + (cols - 1) * gap;
+  const boardHeight = rows * puck.height + Math.max(0, rows - 1) * gap;
+  const offsets = Array.from({length: pucks}, (_, i) => {
+    const triangle = pucks === 3 && cols === 2;
+    const row = triangle ? (i === 0 ? 0 : 1) : Math.floor(i / cols);
+    const column = triangle ? Math.max(0, i - 1) : i % cols;
+    const count = triangle ? (row === 0 ? 1 : 2) : Math.min(cols, pucks - row * cols);
+    return {x: Math.max(0, (width - (count * puck.width + (count - 1) * gap)) / 2) + column * (puck.width + gap),
+      y: Math.max(0, (height - boardHeight) / 2) + row * (puck.height + gap)};
   });
-  return {puck,offsets,width:Math.max(width,boardWidth),height:Math.max(height,boardHeight),fits:fits(puck)};
+  return {puck, offsets, width: Math.max(width, boardWidth), height: Math.max(height, boardHeight), fits: fits(puck)};
 }

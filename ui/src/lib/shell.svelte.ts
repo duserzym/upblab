@@ -103,6 +103,8 @@ class Shell {
   compileId = $state<string | null>(null);
   timsReduceRequest = $state(0);
   timsReviewRequest = $state(0);
+  timsReviewSamples = $state(false);
+  async openTimsSamples() { this.timsReviewSamples = true; return this.show('review'); }
   timsReviewRun = $state<import('./tims-reduction-api').RunSummary | null>(null);
   capsuleBlankTarget = $state<{lab:string;set:string;position:number;record:import('./tims-api').CapsuleOut;owner:string}|null>(null);
   capsuleBlankRequest = $state(0);

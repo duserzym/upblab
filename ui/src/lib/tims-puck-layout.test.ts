@@ -130,14 +130,34 @@ it('keeps the six-hole minimum footprint inside the narrow board width', () => {
   for (const slot of puck.slots) expect(slot.label.width).toBeGreaterThan(40.42);
 });
 
-it.each([150,162,176,192,220])('fits the Review triangle, external labels and captions in a %i px rail',width=>{
+it.each([150,162,176,192,220,300,366])('keeps complete Review labels in a %i px rail',width=>{
   const board=miniaturePuckBoard({pucks:3,perPuck:5,width,height:225});
-  expect(board.fits).toBe(true);expect(board.width).toBe(width);expect(board.height).toBe(225);
+  expect(board.width).toBe(width);
   expect(board.offsets[0].y).toBeLessThan(board.offsets[1].y);
   expect(board.offsets[0].x+board.puck.width/2).toBeCloseTo(width/2);
+  if (width < 280) {
+    expect(board.offsets[1].x).toBe(board.offsets[2].x);
+    expect(board.offsets[2].y).toBeGreaterThan(board.offsets[1].y);
+    expect(board.height).toBeGreaterThan(225);
+  } else {
+    expect(board.height).toBeGreaterThanOrEqual(225);
+    expect(board.offsets[1].y).toBe(board.offsets[2].y);
+  }
   const boxes=board.offsets.map(o=>({...o,width:board.puck.width,height:board.puck.height}));
-  boxes.forEach((box,i)=>{inside(box,width,225);boxes.slice(i+1).forEach(other=>expect(intersects(box,other)).toBe(false));});
+  boxes.forEach((box,i)=>{inside(box,width,board.height);boxes.slice(i+1).forEach(other=>expect(intersects(box,other)).toBe(false));});
   const p=board.puck;
-  for(const slot of p.slots){inside(slot.well,p.width,p.height);inside(slot.label,p.width,p.height);for(const other of p.slots)expect(intersects(slot.label,other.well)).toBe(false);}
+  for(const slot of p.slots){inside(slot.well,p.width,p.height);inside(slot.label,p.width,p.height);expect(slot.well.x).toBeGreaterThanOrEqual(p.disc.x);expect(slot.well.x+slot.well.width).toBeLessThanOrEqual(p.disc.x+p.disc.width);expect(slot.label.width).toBe(44);for(const other of p.slots)expect(intersects(slot.label,other.well)).toBe(false);}
   p.slots.forEach((slot,i)=>p.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
+});
+
+it.each([true,false])('reserves two full name lines without collisions (miniature %s)', miniature => {
+  for (const perPuck of [1,2,3,4,5,6,12]) {
+    const p = puckLayout(perPuck, miniature ? 14 : 28, miniature, 2);
+    for (const slot of p.slots) {
+      expect(slot.label.height).toBe(miniature ? 34 : 68);
+      inside(slot.label,p.width,p.height);
+      for (const other of p.slots) expect(intersects(slot.label,other.well)).toBe(false);
+    }
+    p.slots.forEach((slot,i)=>p.slots.slice(i+1).forEach(other=>expect(intersects(slot.label,other.label)).toBe(false)));
+  }
 });

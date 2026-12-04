@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GrainTrace from './GrainTrace.svelte';
   import Facts from '../ui/Facts.svelte';
   import { displayDate } from '../../lib/display-date';
   import { sourceNames, sourceSpotNames, type MountGeometry } from '../../lib/tims-geometry';
@@ -23,6 +24,7 @@
 {#if matches.length}
   <section class="stack tims" aria-label="TIMS fractions">
     <h3>TIMS fractions</h3>
+    {#if matches[0]}<GrainTrace source={matches[0].source} spots={review.rows} fractions={review.fractions.map(fraction => ({ fraction }))} />{/if}
     {#if review.fractionNotice}<p class="small muted">{review.fractionNotice}</p>{/if}
     {#each matches as match (match.fraction.id)}
       {@const original = match.fraction}

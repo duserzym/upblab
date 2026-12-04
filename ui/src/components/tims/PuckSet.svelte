@@ -32,9 +32,10 @@
   // These bindings use ResizeObserver. The flex area depends only on the window,
   // never on selection, guidance content or geometry loading state. Keep 1 px
   // clear because clientWidth/clientHeight round fractional CSS measurements.
+  const nameLines = $derived(batch.capsule_set.capsule_labels.some(label => label.length > 3) || batch.capsule_set.code.length > 2 ? 2 : 1);
   let width = $state(284), height = $state(280), viewportWidth = $state(1280);
-  const layout = $derived(miniature ? miniaturePuckBoard({pucks:pucks.length,perPuck:batch.capsule_set.positions_per_puck,width:Math.max(0,width-1),height:Math.max(0,height-1)}) : puckBoardLayout({ pucks: pucks.length, perPuck: batch.capsule_set.positions_per_puck,
-    width: Math.max(0, width - 1), height: Math.max(0, height - 1), columns: viewportWidth < 1280 ? 1 : 2 }));
+  const layout = $derived(miniature ? miniaturePuckBoard({pucks:pucks.length,perPuck:batch.capsule_set.positions_per_puck,width:Math.max(0,width-1),height:Math.max(0,height-1),nameLines}) : puckBoardLayout({ pucks: pucks.length, perPuck: batch.capsule_set.positions_per_puck,
+    width: Math.max(0, width - 1), height: Math.max(0, height - 1), columns: viewportWidth < 1280 ? 1 : 2, nameLines }));
   // Measure the rendered font, including fallback glyphs, rather than guessing
   // by character count. Both copies reserve their space, so text and image
   // arrival cannot move wells or label boxes.
@@ -59,7 +60,7 @@
 
 <svelte:window bind:innerWidth={viewportWidth} />
 <div class="puck-set" class:compact class:miniature bind:clientWidth={width} bind:clientHeight={height}>
-  <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--label-font:var(--font-label);--mark-font:var(--font-label);--loose-font:var(--font-label)`}>
+  <div class="puck-canvas" style={`width:${layout.width}px;height:${layout.height}px;--well-size:${layout.puck.wellSize}px;--name-height:${nameLines * 17}px;--label-font:var(--font-label);--mark-font:var(--font-label);--loose-font:var(--font-label)`}>
   {#each pucks as puck, index (puck[0])}
     <section class="puck" aria-label={`Puck ${index + 1}`} style={boxStyle({ ...layout.offsets[index], width: layout.puck.width, height: layout.puck.height })}>
       <div class="positions" style={boxStyle(layout.puck.disc)} class:ring={batch.capsule_set.positions_per_puck <= 6} class:bsu={batch.capsule_set.positions_per_puck === 5}>
@@ -112,7 +113,8 @@
 </div>
 
 <style>
-  .miniature .capsule-label{grid-template-rows:17px;}
+  .miniature{overflow:auto;}
+  .miniature .capsule-label{grid-template-rows:var(--name-height);}
   .miniature .readiness-mark,.miniature .loose-label,.miniature .caption span{display:none;}
   .miniature h4{font-size:var(--font-label);line-height:14px;}
   .miniature .fraction-mark{font-size:var(--font-label);}
@@ -121,8 +123,8 @@
   .puck, .positions, .caption { position: absolute; }
   .positions { border-radius: var(--radius); background: var(--row-hover); }
   .positions.ring { isolation: isolate; background: none; }
-  .capsule-label { position: absolute; display: grid; grid-template-rows: repeat(3, 17px); justify-items: center; line-height: 17px; }
-  .capsule-label strong { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--label-font); line-height: 17px; }
+  .capsule-label { position: absolute; display: grid; grid-template-rows: var(--name-height) 17px 17px; justify-items: center; line-height: 17px; }
+  .capsule-label strong { display: block; width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: var(--label-font); line-height: 17px; }
   .readiness-mark { display: block; width: 100%; height: 17px; font-size: var(--mark-font); line-height: 17px; white-space: nowrap; }
   .ring::before {
     content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;

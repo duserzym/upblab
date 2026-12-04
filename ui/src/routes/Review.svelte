@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { traceNavigation, traceOwner } from '../lib/grain-trace-navigation.svelte';
+  import { tick } from 'svelte';
   import Facts from '../components/ui/Facts.svelte';
   import TimsReview from '../components/review/TimsReview.svelte';
   import { viewerRead } from '../lib/viewer-settings.svelte';
@@ -43,7 +45,49 @@
     active: boolean; split?: boolean; images: Snippet<[boolean, string]>;
   } = $props();
   let method = $state('la');
-  $effect(()=>{if(active && shell.timsReviewRun)method='tims';});
+  let traceError = $state('');
+  $effect(() => {
+    const owner = traceOwner(), request = traceNavigation.request;
+    if (!request) return;
+    if (request.owner !== owner) { untrack(() => { traceNavigation.clear(); traceError=''; }); return; }
+    untrack(() => {
+      method = request.location.method === 'tims' ? 'tims' : 'la';
+      traceError = '';
+      void (async () => {
+        await shell.show('review');
+        const location = request.location;
+        if (location.method === 'tims') return;
+        const current = () => traceNavigation.request?.sequence === request.sequence && traceOwner() === owner;
+        const spot = location.spot;
+        if (spot && !review.rows.some(row => row.key === spot.key)) {
+          if (spot.sessionId) await review.open({kind:'session',id:spot.sessionId, ...(spot.runId ? {run:spot.runId} : {})});
+          else if (spot.mountId) await review.open({kind:'mount',id:spot.mountId});
+        } else if (!spot && location.method === 'image' && location.source.mount_id) {
+          await review.open({kind:'mount',id:location.source.mount_id});
+        }
+        if (!current()) return;
+        if (spot) review.select(spot, false);
+        if (location.method === 'image') {
+          if (!shell.atlas) throw new Error('The grain image viewer is not installed.');
+          // The normal module route opens the published project even on an older viewer.
+          const query = new URLSearchParams({project:location.project});
+          if (location.source.mount_id) query.set('mount', location.source.mount_id);
+          if (location.source.atlas_spot_id) query.set('spot', location.source.atlas_spot_id);
+          shell.load('images', `?${query}`);
+          await settings.update({reviewSplit:true});
+          await tick();
+          if (!current()) return;
+          // Browser commands queue until frame load; false can mean queued.
+          const focused = location.source.atlas_grain_id
+            ? await sendCommand('images',{type:'focus-grain',project:location.project,grain:location.source.atlas_grain_id, ...(location.source.atlas_spot_id ? {spot:location.source.atlas_spot_id} : {}),flash:true,via:'review',server:shell.serverUrl})
+            : location.source.atlas_spot_id ? await sendCommand('images',{type:'focus-spot',project:location.project,spot:location.source.atlas_spot_id,flash:true,via:'review',server:shell.serverUrl}) : false;
+          void focused;
+        }
+        if (current()) traceNavigation.acknowledge(request.sequence);
+      })().catch(error => { if (traceNavigation.request?.sequence === request.sequence && traceOwner() === owner) traceError = String(error); });
+    });
+  });
+  $effect(()=>{if(active && (shell.timsReviewRun||shell.timsReviewSamples))method='tims';});
   const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth));
   const selectedSpot = $derived(review.selected);
   // Edit opens the selected spot when it is on a published atlas; otherwise the whole mount.
@@ -320,6 +364,10 @@
     onchange={name => { dock?.applyPreset(name as typeof presets[number]); layoutsOpen = false; }} />
 {/snippet}
 <section id="review-data-pane" class="view review" class:hidden={!active} aria-label="Review results" data-testid="review-view">
+  {#if traceNavigation.canBack || traceError}<div class="trace-back row wrap" aria-label="Grain trace navigation">
+    {#if traceNavigation.canBack}<button class="btn" onclick={() => traceNavigation.back()}>Back to grain trace</button>{/if}
+    {#if traceError}<p class="small muted" role="status">{traceError}</p>{/if}
+  </div>{/if}
   {#snippet methods()}<SegmentedControl label="Review method" size="small" options={[{value:'la',label:'LA-ICP-MS'},{value:'tims',label:'TIMS'}]} bind:value={method} />{/snippet}
   {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} />{/if}
   {#if method === 'la'}
@@ -439,6 +487,8 @@
   {/if}
 </section>
 <style>
+  .trace-back {flex:none;gap:8px;padding:5px 12px;min-width:0;border-bottom:1px solid var(--hairline);}.trace-back p {margin:0;overflow-wrap:anywhere;}
+
   .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
   .image-heading {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:var(--font-label);}
