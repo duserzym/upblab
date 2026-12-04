@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-module-theme"
+description = "Enables the module_theme command without any pre-configured scope."
+commands.allow = ["module_theme"]
+
+[[permission]]
+identifier = "deny-module-theme"
+description = "Denies the module_theme command without any pre-configured scope."
+commands.deny = ["module_theme"]

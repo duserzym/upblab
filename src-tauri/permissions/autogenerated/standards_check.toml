@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-standards-check"
+description = "Enables the standards_check command without any pre-configured scope."
+commands.allow = ["standards_check"]
+
+[[permission]]
+identifier = "deny-standards-check"
+description = "Denies the standards_check command without any pre-configured scope."
+commands.deny = ["standards_check"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-theme"
+description = "Enables the bridge_theme command without any pre-configured scope."
+commands.allow = ["bridge_theme"]
+
+[[permission]]
+identifier = "deny-bridge-theme"
+description = "Denies the bridge_theme command without any pre-configured scope."
+commands.deny = ["bridge_theme"]
