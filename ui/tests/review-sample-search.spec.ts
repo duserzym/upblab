@@ -26,6 +26,54 @@ for (const q of ['cEd','archive-alias']) test(`partial case-insensitive name or 
   expect(await plotBoxes(page)).toEqual(before);
 });
 
+for (const q of ['Inv','cEd','ar','e']) test(`highlight keeps the sample name contiguous (${q})`,async({page})=>{
+  await openReview(page,{fixtures:searchFixtures});
+  await focusSearch(page);await search(page).fill(q);
+  const name=page.getByTestId('sample-search-hit').locator('.hit-name-text');
+  await expect(name).toHaveText(searchHit.name);
+  expect(await name.textContent()).toBe(searchHit.name);
+  await expect(name.locator('mark.search-match')).toHaveCount(q==='e'?3:1);
+  const gaps=await name.evaluate(el=>{
+    const gaps:number[]=[];
+    for(const mark of el.querySelectorAll('mark.search-match')) {
+      const marked=document.createRange();marked.selectNodeContents(mark);
+      const rect=marked.getBoundingClientRect();
+      for(const side of ['previousSibling','nextSibling'] as const) {
+        let sibling=mark[side];
+        while(sibling && (sibling.nodeType!==Node.TEXT_NODE || !sibling.textContent?.length)) sibling=sibling[side];
+        if(!sibling) continue;
+        const adjacent=document.createRange(),length=sibling.textContent!.length;
+        adjacent.setStart(sibling,side==='nextSibling'?0:length-1);
+        adjacent.setEnd(sibling,side==='nextSibling'?1:length);
+        const adjacentRect=adjacent.getBoundingClientRect();
+        gaps.push(Math.abs(side==='nextSibling'?adjacentRect.left-rect.right:rect.left-adjacentRect.right));
+      }
+    }
+    return gaps;
+  });
+  expect(gaps.length).toBeGreaterThan(0);
+  for(const gap of gaps) expect(gap).toBeLessThan(1);
+});
+
+test('preview and material lines join populated fields without stray separators',async({page})=>{
+  await openReview(page,{fixtures:searchFixtures});
+  await focusSearch(page);await search(page).fill('previews');
+  const hits=page.getByTestId('sample-search-hit');await expect(hits).toHaveCount(3);
+  const previews=hits.locator('.session-preview');await expect(previews).toHaveCount(4);
+  for(const text of await previews.allTextContents()) {
+    expect(text.trim()).not.toMatch(/^·|·$|·\s*·/);
+  }
+  await expect(previews.nth(0)).toHaveText('2025-01-01 · Invented older session · 1 spot');
+  await expect(previews.nth(1)).toHaveText('2025-01-01 · Invented older session');
+  await expect(previews.nth(2)).toHaveText('Undated · 0 spots');
+  await expect(previews.nth(3)).toHaveText('Undated');
+  await expect(hits.nth(0).locator('.hit-taxonomy')).toHaveText('rock · zircon, apatite');
+  await expect(hits.nth(1).locator('.hit-taxonomy')).toHaveText('zircon, apatite');
+  await expect(hits.nth(2).locator('.hit-taxonomy')).toHaveText('rock');
+  expect(await previews.first().evaluate(el=>getComputedStyle(el.querySelector('.s-name')!).fontFamily))
+    .toBe(await hits.first().locator('.hit-name').evaluate(el=>getComputedStyle(el).fontFamily));
+});
+
 test('arrows move aria highlight, Escape clears, Command/Ctrl F and slash focus only in the intended context',async({page})=>{
   await openReview(page,{fixtures:searchFixtures});await focusSearch(page);await search(page).fill('ced');
   const hits=page.getByTestId('sample-search-hit');await expect(hits).toHaveCount(2);
@@ -76,6 +124,26 @@ test('300-sample paged overview fits the window and closing preserves the plot l
   await page.getByTestId('sample-overview-button').first().click();await page.getByTestId('sample-overview-filter').fill('sample 006');await page.getByTestId('sample-overview-item').click({modifiers:['Meta']});
   await expect(page.getByRole('button',{name:'Sample Sample 005',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('button',{name:'Sample Sample 006',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+
+for(const [width,height] of [[1512,982],[2560,1440]]) test(`all overview sample names are readable at ${width}x${height}`,async({page})=>{
+  await page.setViewportSize({width,height});
+  await openReview(page,{fixtures:{...searchFixtures,
+    [`/v1/sessions/${session.id}/results?run=preferred`]:{...table,rows:overviewRows},
+    [`/v1/sessions/${session.id}/samples?limit=300`]:overviewSamples,
+  }});
+  await page.getByTestId('sample-overview-button').first().click();
+  const dialog=page.getByTestId('sample-overview');
+  await expect(page.getByTestId('sample-overview-item')).toHaveCount(300);
+  for(const [group,count] of [['Unknowns',290],['Standards',10]] as const) {
+    const names=dialog.getByRole('region',{name:group,exact:true}).locator('.ov-name');
+    await expect(names).toHaveCount(count);
+    const clipped=await names.evaluateAll(nodes=>nodes.filter(el=>el.scrollWidth>el.clientWidth || el.scrollHeight>el.clientHeight || getComputedStyle(el).textOverflow==='ellipsis').map(el=>el.textContent));
+    expect(clipped).toEqual([]);
+  }
+  await expect(dialog.getByRole('region',{name:'Standards',exact:true}).locator('.ov-name').first()).toHaveText('Sample 291 · Invented reference');
+  expect(await dialog.locator('.sample-groups').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+  await expect(page.getByTestId('sample-overview-item').last()).toBeInViewport();
 });
 
 for (const signedIn of [false,true]) test(`${signedIn?'offline':'signed-out'} sample search shows an error without crashing`,async({page})=>{

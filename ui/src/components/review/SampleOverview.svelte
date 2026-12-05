@@ -93,7 +93,7 @@
                   {#if sample.is_standard}
                     <span class="ov-std-flag">Standard</span>
                     <span class="ov-name">
-                      {sample.name}{#if sample.reference_material_names.length && sample.reference_material_names.join(', ') !== sample.name}<span class="ov-ref"> · {sample.reference_material_names.join(', ')}</span>{/if}
+                      {sample.name}{#if sample.reference_material_names.length && sample.reference_material_names.join(', ') !== sample.name}<span class="ov-ref">{' · '}{sample.reference_material_names.join(', ')}</span>{/if}
                     </span>
                     <span class="ov-mat">{sample.material}</span>
                     <span class="ov-spots">{sample.spot_count}</span>
@@ -388,7 +388,7 @@
     background: var(--hairline);
   }
 
-  /* Dense grid (> 120 samples): 14 cols unknowns / 7 cols standards at 1512x982.
+  /* Dense grid (> 120 samples): 14 cols unknowns / 6 cols standards at 1512x982.
      Keep 28px targets; use the width and remove row gaps to fit both groups. */
   .sample-grid {
     display: grid;
@@ -396,12 +396,12 @@
     gap: 0 4px;
   }
   .sample-grid.standards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
     gap: 3px 5px;
   }
 
   .overview-item {
-    height: var(--control-compact);
+    height: auto;
     min-height: var(--control-compact);
     font-size: var(--font-label);
     min-width: 0;
@@ -444,9 +444,9 @@
     font-size: var(--font-label);
     font-weight: 560;
     color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
   }
   .ov-ref {
     font-weight: 450;
@@ -469,9 +469,12 @@
   }
 
   .overview-item.is-standard {
-    height: var(--control-compact);
+    height: auto;
     min-height: var(--control-compact);
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(var(--font-label), auto) 11px;
+    gap: 0 5px;
+    align-content: center;
     border-color: color-mix(in srgb, var(--hairline) 85%, transparent);
     background: var(--plot-bg);
   }
@@ -481,13 +484,27 @@
   }
   .overview-item.is-standard .ov-mat {
     max-width: 64px;
+    grid-column: 2;
+    grid-row: 2;
+    line-height: 1;
+  }
+  .overview-item.is-standard .ov-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .overview-item.is-standard .ov-spots {
+    grid-column: 3;
+    grid-row: 2;
+    line-height: 1;
   }
 
   .ov-std-flag {
+    grid-column: 1;
+    grid-row: 2;
     font-size: 11px;
     font-weight: 650;
     line-height: 1;
-    padding: 2px 5px;
+    padding: 0 3px;
     border-radius: 4px;
     color: var(--kind-primary_standard);
     background: color-mix(in srgb, var(--kind-primary_standard) 12%, transparent);
@@ -499,7 +516,7 @@
   @container (max-width: 1879px) {
     .sample-overview[data-density='dense'] .overview-item:not(.is-standard) {
       grid-template-columns: 6px minmax(0, 1fr) auto;
-      grid-template-rows: var(--font-label) 11px;
+      grid-template-rows: minmax(var(--font-label), auto) 11px;
       gap: 0 5px;
       align-content: center;
     }
@@ -508,7 +525,7 @@
     }
     .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-name {
       grid-column: 2 / 4;
-      line-height: 1;
+      line-height: 1.15;
     }
     .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-mat {
       grid-column: 2;
@@ -529,15 +546,15 @@
     gap: 4px;
   }
   .sample-overview[data-density='compact'] .sample-grid.standards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
     gap: 4px 6px;
   }
   .sample-overview[data-density='compact'] .overview-item {
-    height: var(--control-compact);
+    height: auto;
     min-height: var(--control-compact);
   }
   .sample-overview[data-density='compact'] .overview-item.is-standard {
-    height: 28px;
+    height: auto;
     min-height: 28px;
   }
   .sample-overview[data-density='compact'] .ov-mat {
@@ -554,12 +571,12 @@
     gap: 6px;
   }
   .sample-overview[data-density='comfortable'] .overview-item {
-    height: 34px;
+    height: auto;
     min-height: 34px;
     padding: 0 9px;
   }
   .sample-overview[data-density='comfortable'] .overview-item.is-standard {
-    height: 34px;
+    height: auto;
     min-height: 34px;
   }
   .sample-overview[data-density='comfortable'] .ov-name {
@@ -587,15 +604,15 @@
       gap: 4px 6px;
     }
     .sample-overview[data-density='dense'] .sample-grid.standards-grid {
-      grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
       gap: 4px 6px;
     }
     .sample-overview[data-density='dense'] .overview-item {
-      height: var(--control-compact);
+      height: auto;
       min-height: var(--control-compact);
     }
     .sample-overview[data-density='dense'] .overview-item.is-standard {
-      height: 28px;
+      height: auto;
       min-height: 28px;
     }
   }

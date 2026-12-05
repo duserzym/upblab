@@ -36,6 +36,20 @@ export function matchParts(name: string, query: string): { text: string; match: 
   if (from < name.length) parts.push({ text: name.slice(from), match: false });
   return parts;
 }
+/** Join populated display fields without leaving punctuation around missing values. */
+export function joinSearchParts(parts: readonly (string | null | undefined)[], separator = ' · '): string {
+  return parts.map(part => part?.trim() ?? '').filter(Boolean).join(separator);
+}
+/** Session preview split so the spot count stays visible when a long name is cut. */
+export function sessionPreviewParts(session: Partial<SampleSession>): { head: string; spots?: string } {
+  const head = joinSearchParts([session.date?.trim().slice(0, 10) || 'Undated', session.name]);
+  const n = session.spot_count;
+  return n == null ? { head } : { head, spots: `${n} ${n === 1 ? 'spot' : 'spots'}` };
+}
+export function sessionPreview(session: Partial<SampleSession>): string {
+  const { head, spots } = sessionPreviewParts(session);
+  return joinSearchParts([head, spots]);
+}
 export class SampleSearchState {
   value = empty();
   private timer?: ReturnType<typeof setTimeout>;

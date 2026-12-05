@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { matchParts, sampleIsStandard, SampleSearchState, sampleDestination, searchShortcut } from './sample-search';
+import { joinSearchParts, matchParts, sampleIsStandard, SampleSearchState, sampleDestination, searchShortcut, sessionPreview } from './sample-search';
 import type { SampleSearchHit, SamplePage } from './sample-discovery-api';
 export const hit = (id = 'old'): SampleSearchHit => ({ id, name: 'Invented Cedar', material: 'rock', minerals: ['zircon'], sessions: [{id:'older-session',name:'Older',date:'2025-01-01',acquisition_count:3,spot_count:2,material:'zircon',preferred_run_id:null}], session_count:1, sessions_remaining:0, mounts:[{id:'mount',label:'Invented mount'}], mount_count:1, mounts_remaining:0, tims_fraction_count:0 });
 const page = (id = 'old'): SamplePage<SampleSearchHit> => ({items:[hit(id)],next:null,notice:''});
@@ -52,6 +52,43 @@ it.each([['f',true,false,true],['F',false,true,true],['/',false,false,true],['x'
 it('highlights literal case-insensitive matches and leaves aliases without invented highlights', () => {
   expect(matchParts('Cedar CEDAR','ced')).toEqual([{text:'Ced',match:true},{text:'ar ',match:false},{text:'CED',match:true},{text:'AR',match:false}]);
   expect(matchParts('Cedar','alias')).toEqual([{text:'Cedar',match:false}]);
+});
+it.each([
+  ['Cedar', 'cEd', [{text:'Ced',match:true},{text:'ar',match:false}]],
+  ['Invented Cedar', 'cEd', [{text:'Invented ',match:false},{text:'Ced',match:true},{text:'ar',match:false}]],
+  ['Cedar', 'AR', [{text:'Ced',match:false},{text:'ar',match:true}]],
+  ['Cedar', ' cedar ', [{text:'Cedar',match:true}]],
+  ['CedCed', 'ced', [{text:'Ced',match:true},{text:'Ced',match:true}]],
+  ['Cedar', '', [{text:'Cedar',match:false}]],
+  ['Cedar', ' ', [{text:'Cedar',match:false}]],
+  ['C.d C.d', 'c.d', [{text:'C.d',match:true},{text:' ',match:false},{text:'C.d',match:true}]],
+])('preserves every character while matching %s with %s', (name, query, parts) => {
+  expect(matchParts(name, query)).toEqual(parts);
+  expect(matchParts(name, query).map(part => part.text).join('')).toBe(name);
+});
+it.each([
+  [[], ''],
+  [[undefined, null, '', '  '], ''],
+  [[undefined, 'Cedar', null], 'Cedar'],
+  [['  rock  ', '', undefined, ' zircon ', null, ''], 'rock · zircon'],
+  [['2025-01-01', '', 'Older', null, '0 spots'], '2025-01-01 · Older · 0 spots'],
+])('joins only populated search fields: %j', (parts, expected) => {
+  expect(joinSearchParts(parts)).toBe(expected);
+});
+it('joins mineral labels with normal comma spacing and no empty chips', () => {
+  expect(joinSearchParts(['zircon', '', null, ' apatite ', undefined], ', ')).toBe('zircon, apatite');
+});
+it.each([
+  [{date:'2025-01-01T10:00:00Z',name:'Older',spot_count:3}, '2025-01-01 · Older · 3 spots'],
+  [{date:'2025-01-01T10:00:00Z',name:'Older',spot_count:1}, '2025-01-01 · Older · 1 spot'],
+  [{date:'2025-01-01T10:00:00Z',name:'Older'}, '2025-01-01 · Older'],
+  [{date:'2025-01-01',name:'  ',spot_count:0}, '2025-01-01 · 0 spots'],
+  [{date:null,name:'Older'}, 'Undated · Older'],
+  [{name:'',spot_count:0}, 'Undated · 0 spots'],
+  [{date:'  ',name:' '}, 'Undated'],
+  [{}, 'Undated'],
+])('formats a session preview with missing fields: %j', (session, expected) => {
+  expect(sessionPreview(session)).toBe(expected);
 });
 it.each([true, false])('uses server standard classification (%s) without consulting loaded rows', standard => {
   const loadedRows = vi.fn(() => !standard);

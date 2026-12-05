@@ -25,6 +25,17 @@ export const searchFixtures:Record<string,unknown> = {
   '/v1/samples/search?q=archive-alias&limit=100':[searchHit],
   '/v1/samples/search?q=standard&limit=100':[standardSearchHit],
   '/v1/samples/search?q=ced&limit=100':[searchHit,{...searchHit,id:'second',name:'Invented Cedar Two'}],
+  ...Object.fromEntries(['Inv','ar','e'].map(q=>[`/v1/samples/search?q=${q}&limit=100`,[searchHit]])),
+  // Older/partial replies may omit a preview field. Zero is a stored value.
+  '/v1/samples/search?q=previews&limit=100':[
+    {...searchHit,sessions:[
+      ...searchHit.sessions,
+      {id:'missing-count',date:'2025-01-01',name:'Invented older session'},
+      {id:'missing-name',date:null,name:'',spot_count:0},
+    ]},
+    {...searchHit,id:'minerals-only',material:'',minerals:['', 'zircon', ' ', 'apatite'],sessions:[{id:'missing-fields',name:''}]},
+    {...searchHit,id:'material-only',minerals:[''],sessions:[]},
+  ],
   [`/v1/sessions/${olderSession.id}/reductions`]:[{...runs[0],id:'run-old',session_id:olderSession.id}],
   [`/v1/sessions/${olderSession.id}/results?run=preferred`]:{...table,session_id:olderSession.id,session_key:olderSession.session_key,rows:[olderSample],run:{...table.run,run_id:'run-old'}},
 };

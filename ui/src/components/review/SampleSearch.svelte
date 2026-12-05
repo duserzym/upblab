@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack, onDestroy } from 'svelte';
   import { discoveryOwner, searchSamples, type SampleSearchHit } from '../../lib/sample-discovery-api';
-  import { editable, matchParts, sampleIsStandard, SampleSearchState, searchShortcut, type SampleDestination } from '../../lib/sample-search';
+  import { editable, joinSearchParts, matchParts, sampleIsStandard, SampleSearchState, searchShortcut, sessionPreview, sessionPreviewParts, type SampleDestination } from '../../lib/sample-search';
   let { active, onopen, isStandard = () => false }: {
     active: boolean;
     onopen: (hit: SampleSearchHit, destination: SampleDestination) => Promise<void>;
@@ -82,6 +82,7 @@
         {/if}
         <div class="results-list" id={listId} role="listbox" aria-label="Sample search results" aria-busy={view.loading} data-testid="sample-search-results">
           {#each view.items as hit, index (hit.id)}
+            {@const minerals = joinSearchParts(hit.minerals, ', ')}
             <div id={`${listId}-${index}`} role="option" aria-selected={view.index === index} tabindex="-1"
               class="search-hit" data-testid="sample-search-hit" data-sample-id={hit.id}
               onkeydown={event => { if (event.key === 'Enter') void model.choose(hit); }} onclick={() => void model.choose(hit)}>
@@ -90,21 +91,20 @@
                   <span class="hit-name-text">{#each matchParts(hit.name, view.query) as part}{#if part.match}<mark class="search-match">{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
                   {#if sampleIsStandard(hit, isStandard)}<small class="std-badge">Standard{#if hit.reference_materials?.length}{' · '}{hit.reference_materials.join(', ')}{/if}</small>{/if}
                 </button>
-                {#if hit.material || hit.minerals.length}
+                {#if hit.material.trim() || minerals}
                   <span class="hit-taxonomy">
-                    {#if hit.material}<span class="hit-material">{hit.material}</span>{/if}
-                    {#if hit.minerals.length}<span>·</span>{/if}
-                    {#each hit.minerals as mineral, mineralIndex}<span class="mineral-tag">{mineral}</span>{#if mineralIndex < hit.minerals.length - 1}{', '}{/if}{/each}
+                    {#if hit.material.trim()}<span class="hit-material">{hit.material}</span>{/if}
+                    {#if hit.material.trim() && minerals}<span>{' · '}</span>{/if}
+                    {#if minerals}<span class="mineral-tag">{minerals}</span>{/if}
                   </span>
                 {/if}
               </div>
               {#if hit.sessions.length}
                 <div class="hit-sessions">
                   {#each hit.sessions.slice(0, 3) as session (session.id)}
-                    <button class="session-preview" disabled={view.opening} onclick={event => { event.stopPropagation(); void model.choose(hit, session); }}>
-                      <span class="s-date">{session.date?.slice(0, 10) ?? 'Undated'} ·</span>
-                      <span class="s-name">{session.name} ·</span>
-                      <span class="s-spots">{session.spot_count} spots</span>
+                    {@const preview = sessionPreviewParts(session)}
+                    <button class="session-preview" title={sessionPreview(session)} disabled={view.opening} onclick={event => { event.stopPropagation(); void model.choose(hit, session); }}>
+                      <span class="s-name">{preview.head}</span>{#if preview.spots}<span class="s-spots">{' · '}{preview.spots}</span>{/if}
                     </button>
                   {/each}
                 </div>
@@ -344,7 +344,8 @@
     color: var(--text);
     font-weight: 700;
     border-radius: 3px;
-    padding: 0 2px;
+    padding: 0;
+    margin: 0;
   }
   .search-hit[aria-selected='true'] mark.search-match {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -402,10 +403,8 @@
     gap: 1px;
   }
   .session-preview {
-    display: grid;
-    grid-template-columns: 78px minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
-    gap: 8px;
     width: calc(100% + 12px);
     min-height: var(--control-compact);
     border: 0;
@@ -415,6 +414,7 @@
     border-radius: 5px;
     text-align: left;
     color: inherit;
+    font-family: var(--font-sans);
     font-size: var(--font-label);
     cursor: pointer;
     transition: background 90ms ease;
@@ -422,15 +422,17 @@
   .session-preview:hover {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
-  .session-preview .s-date {
+  .session-preview .s-spots {
+    flex: none;
+    white-space: pre;
     color: var(--text-faint);
     font-variant-numeric: tabular-nums;
-    font-size: 11.5px;
-    white-space: nowrap;
   }
   .session-preview .s-name {
+    display: block;
+    min-width: 0;
     color: var(--text-muted);
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: var(--font-label);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -438,12 +440,6 @@
   }
   .session-preview:hover .s-name {
     color: var(--accent);
-  }
-  .session-preview .s-spots {
-    color: var(--text-faint);
-    font-size: 11.5px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   .hit-foot {
