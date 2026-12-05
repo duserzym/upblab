@@ -481,7 +481,6 @@
         <div class="selection-actions">
           <button class="chip" aria-pressed={sampleOrder.every(key=>samplesShown.includes(key))} onclick={showAll}>All</button>
           <button class="chip" aria-pressed={samplesShown.length===0} onclick={showNone}>None</button>
-          <button class="chip" data-testid="sample-overview-button" onclick={() => sampleOverview = overviewParent()}>Samples</button>
         </div>
         {#each [false, true] as reference}
           {@const entries = samples.filter(sample => sample.reference === reference)}
@@ -504,6 +503,7 @@
             </div>
           {/if}
         {/each}
+        <button class="chip" data-testid="sample-overview-button" onclick={() => sampleOverview = overviewParent()}>Samples</button>
       </div>
     {/if}
   </div>

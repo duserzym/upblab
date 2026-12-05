@@ -230,13 +230,13 @@
   }
   .overview-filter {
     width: 100%;
-    height: var(--control-compact);
-    min-height: var(--control-compact);
+    height: var(--control-height);
+    min-height: var(--control-height);
     padding: 0 8px 0 26px;
     border-radius: 7px;
     border: 1px solid var(--hairline);
     background: var(--plot-bg);
-    font-size: 12.5px;
+    font-size: var(--font-label);
     color: var(--text);
     transition: border-color var(--motion), box-shadow var(--motion);
   }
@@ -268,7 +268,7 @@
     border: 1px solid var(--hairline);
     background: var(--plot-bg);
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: var(--font-label);
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -343,7 +343,7 @@
     border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
     background: var(--plot-bg);
     color: var(--danger);
-    font-size: 12px;
+    font-size: var(--font-label);
     font-weight: 550;
     cursor: pointer;
     white-space: nowrap;
@@ -400,9 +400,9 @@
   }
 
   .overview-item {
-    /* Match the dense height and minimum: the global button minimum is 28px. */
-    height: 19px;
-    min-height: 19px;
+    height: var(--control-compact);
+    min-height: var(--control-compact);
+    font-size: var(--font-label);
     min-width: 0;
     padding: 0 6px;
     border-radius: 5px;
@@ -440,7 +440,7 @@
     background: var(--kind-sample);
   }
   .ov-name {
-    font-size: 11.5px;
+    font-size: var(--font-label);
     font-weight: 560;
     color: var(--text);
     overflow: hidden;
@@ -468,8 +468,8 @@
   }
 
   .overview-item.is-standard {
-    height: 24px;
-    min-height: 24px;
+    height: var(--control-compact);
+    min-height: var(--control-compact);
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     border-color: color-mix(in srgb, var(--hairline) 85%, transparent);
     background: var(--plot-bg);
@@ -503,8 +503,8 @@
     gap: 4px 6px;
   }
   .sample-overview[data-density='compact'] .overview-item {
-    height: 26px;
-    min-height: 26px;
+    height: var(--control-compact);
+    min-height: var(--control-compact);
   }
   .sample-overview[data-density='compact'] .overview-item.is-standard {
     height: 28px;
@@ -533,7 +533,7 @@
     min-height: 34px;
   }
   .sample-overview[data-density='comfortable'] .ov-name {
-    font-size: 12.5px;
+    font-size: var(--font-label);
   }
   .sample-overview[data-density='comfortable'] .ov-mat {
     max-width: none;
@@ -561,8 +561,8 @@
       gap: 4px 6px;
     }
     .sample-overview[data-density='dense'] .overview-item {
-      height: 26px;
-      min-height: 26px;
+      height: var(--control-compact);
+      min-height: var(--control-compact);
     }
     .sample-overview[data-density='dense'] .overview-item.is-standard {
       height: 28px;

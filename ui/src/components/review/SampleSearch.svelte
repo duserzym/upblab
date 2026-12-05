@@ -162,6 +162,7 @@
     background: var(--glass-strong);
     color: var(--text-muted);
     place-items: center;
+    font-size: var(--font-label);
     cursor: pointer;
     transition: border-color var(--motion), background var(--motion), color var(--motion);
   }
@@ -186,18 +187,21 @@
     align-items: center;
     height: var(--control-height);
     border-radius: var(--radius-sm);
-    border: 1px solid var(--hairline);
+    border: 0;
     background: var(--glass-strong);
     transition: border-color var(--motion), box-shadow var(--motion), background var(--motion);
   }
-  .search-box:hover {
+  .search-box:hover input {
     border-color: color-mix(in srgb, var(--text) 20%, transparent);
   }
   .search-box:focus-within,
   .expanded .search-box {
     background: var(--plot-bg);
-    border-color: var(--accent);
     box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .search-box:focus-within input,
+  .expanded .search-box input {
+    border-color: var(--accent);
   }
 
   .search-ico {
@@ -216,15 +220,16 @@
   .search-box input {
     width: 100%;
     height: 100%;
-    min-height: 0;
+    min-height: var(--control-height);
     min-width: 0;
-    border: 0;
-    border-radius: 0;
+    border: 1px solid var(--hairline);
+    border-radius: inherit;
     background: transparent;
     padding: 0 8px 0 29px;
     font-size: var(--font-label);
     color: var(--text);
     outline: none;
+    transition: border-color var(--motion);
   }
   .search-box input:focus-visible {
     outline: none;
@@ -320,7 +325,7 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    min-height: 0;
+    min-height: var(--control-compact);
     padding: 0;
     border: 0;
     background: transparent;
@@ -402,7 +407,7 @@
     align-items: center;
     gap: 8px;
     width: calc(100% + 12px);
-    min-height: 22px;
+    min-height: var(--control-compact);
     border: 0;
     background: transparent;
     padding: 2px 6px;
@@ -410,7 +415,7 @@
     border-radius: 5px;
     text-align: left;
     color: inherit;
-    font-size: 12px;
+    font-size: var(--font-label);
     cursor: pointer;
     transition: background 90ms ease;
   }
@@ -426,7 +431,7 @@
   .session-preview .s-name {
     color: var(--text-muted);
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--font-label);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -548,11 +553,11 @@
   }
   .load-more {
     width: 100%;
-    height: var(--control-compact);
-    min-height: var(--control-compact);
+    height: var(--control-height);
+    min-height: var(--control-height);
     justify-content: center;
     border-radius: var(--radius-sm);
-    font-size: 12px;
+    font-size: var(--font-label);
     font-weight: 550;
   }
 
