@@ -9,6 +9,7 @@
   import ColourControl from '../components/review/ColourControl.svelte';
   import { GRAIN_COLOUR, readColour } from '../lib/grain-colour';
   import Facts from '../components/ui/Facts.svelte';
+  import Icon from '../components/ui/Icon.svelte';
   import TimsReview from '../components/review/TimsReview.svelte';
   import { viewerRead } from '../lib/viewer-settings.svelte';
   import SegmentedControl from '../components/ui/SegmentedControl.svelte';
@@ -523,7 +524,7 @@
     {/snippet}
     {#snippet headerActions(pane)}
       {#if pane === 'images'}
-        <button class="btn" data-testid="sample-overview-button" disabled={!imageHeading.mount} onclick={() => { if (imageHeading.mount) sampleOverview = {kind:'mount',id:imageHeading.mount,name:imageHeading.label ?? imageHeading.mount}; }}>Samples</button>
+        <button class="btn mount-samples" data-testid="sample-overview-button" aria-label="Samples" title="Samples in this mount" disabled={!imageHeading.mount} onclick={() => { if (imageHeading.mount) sampleOverview = {kind:'mount',id:imageHeading.mount,name:imageHeading.label ?? imageHeading.mount}; }}><Icon kind="rows" /><span>Samples</span></button>
         <button class="btn atlas-edit edit-action" aria-label="Edit in grainatlas" disabled={!!oversight.viewAs || !imageTarget.project} title={oversight.viewAs ? READ_ONLY_REASON : editTitle}
           onclick={() => void editInAtlas(imageTarget, 'review')}><span aria-hidden="true">✎</span> <span class="edit-long">Edit in grainatlas</span><span class="edit-short">Edit</span></button>
       {:else if pane === 'plots'}
@@ -584,7 +585,8 @@
 <style>
   .trace-back {flex:none;gap:8px;padding:5px 12px;min-width:0;border-bottom:1px solid var(--hairline);}.trace-back p {margin:0;overflow-wrap:anywhere;}
 
-  .sample-workspace {position:relative;display:flex;flex:1;min-height:0;min-width:0;overflow:hidden;}
+  /* Keep the workspace's paint containment below header search results. */
+  .sample-workspace {position:relative;z-index:0;display:flex;flex:1;min-height:0;min-width:0;overflow:hidden;}
   .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
   .image-heading {display:flex;align-items:center;gap:3px;overflow:hidden;white-space:nowrap;min-width:0;font-size:var(--font-label);}
@@ -596,6 +598,11 @@
   .mount-title:hover {text-decoration:underline;}
   .mount-title:focus-visible {outline:2px solid var(--focus);outline-offset:1px;}
   .atlas-edit {font-size:var(--font-label);padding:2px 8px;gap:4px;white-space:nowrap;border-radius:var(--radius-sm);}
+  .mount-samples {flex:none;font-size:var(--font-label);padding:2px 6px;gap:4px;border-radius:var(--radius-sm);}
+  @container (max-width:480px) {
+    .mount-samples {width:28px;padding:0;justify-content:center;}
+    .mount-samples span {display:none;}
+  }
   .edit-short {display:none;}
   .details-summary {display:flex;align-items:center;gap:5px;min-width:0;height:100%;padding:0 4px;background:var(--accent-soft);font-size:var(--font-label);white-space:nowrap;}
   .summary-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
@@ -616,7 +623,7 @@
   .layout-presets {display:none;align-items:center;gap:4px;flex-wrap:wrap;}
   .layout-toggle {display:inline-flex;} .layout-drawer {display:flex;gap:6px;align-items:center;}
   .layout-presets .chip {font-size:var(--font-label);padding:3px 7px;}
-  .toolbar {display:flex;flex-direction:column;gap:8px;padding:8px 12px 7px;border-radius:0;flex:none;min-width:0;border:0;border-bottom:1px solid var(--hairline);box-shadow:none;}
+  .toolbar {position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;padding:8px 12px 7px;border-radius:0;flex:none;min-width:0;border:0;border-bottom:1px solid var(--hairline);box-shadow:none;}
   label {display:flex;align-items:center;gap:4px;font-size:var(--font-label);min-width:0;}
   .selection-bar {display:flex;align-items:flex-start;gap:5px 12px;flex-wrap:wrap;max-height:86px;overflow:auto;min-width:0;padding:4px;}
   .sample-bar,.selection-actions {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;}

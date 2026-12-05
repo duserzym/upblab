@@ -16,7 +16,9 @@ for (const q of ['cEd','archive-alias']) test(`partial case-insensitive name or 
   const before=await plotBoxes(page);
   await focusSearch(page);await search(page).fill(q);
   const hit=page.getByTestId('sample-search-hit');await expect(hit).toHaveCount(1);
-  await expect(hit).toHaveAttribute('data-sample-id','search-cedar');await expect(hit).toContainText('rock · zircon, apatite');
+  // Svelte may trim whitespace at an {#if} boundary; the contract requires
+  // separate material/minerals, without prescribing spaces around the dot.
+  await expect(hit).toHaveAttribute('data-sample-id','search-cedar');await expect(hit).toContainText(/rock\s*·\s*zircon, apatite/);
   await search(page).press('Enter');
   await expect(page.getByRole('button',{name:'Choose review scope',exact:true})).toContainText(olderSession.session_key);
   await expect(page.getByRole('button',{name:'Sample Invented Cedar',exact:true})).toHaveAttribute('aria-pressed','true');
