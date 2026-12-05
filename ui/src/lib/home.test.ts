@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atlasFileUrl, atlasStatus, capInventory, kindColor, kindSegments, mountsShown, notReduced, newestMounts, runStatus, sessionsByMineral, sessionsShown, thumbnailPaths } from './home';
+import { atlasFileUrl, atlasStatus, capInventory, kindColor, kindLabel, kindSegments, mountsShown, notReduced, newestMounts, runStatus, sessionsByMineral, sessionsShown, thumbnailPaths } from './home';
 import type { MountRow, RunOut, SessionRow } from './overview.svelte';
 
 const run: RunOut = { id: 'r', session_id: 's', pipeline_name: 'UPbRPy', pipeline_version: '0.1', status: 'completed', started_at: '2026-11-05', completed_at: '2026-11-05', upbrpy_version: '0.1', is_preferred_for_session: true, run_by: null, result_count: 2 };
@@ -97,19 +97,63 @@ describe('Home run status', () => {
   });
 });
 describe('Home spot bars', () => {
-  it('scales the bar to the largest visible session and stacks by kind', () => {
-    expect(kindSegments(20, 40, { sample: 15, primary_standard: 5 })).toEqual([
-      { kind: 'sample', count: 15, x: 0, width: 37.5 }, { kind: 'primary_standard', count: 5, x: 37.5, width: 12.5 },
+  it('fills the whole bar with only this session’s spots, with standards before samples', () => {
+    expect(kindSegments(20, { sample: 15, primary_standard: 5 })).toEqual([
+      { kind: 'primary_standard', count: 5, x: 0, width: 25 }, { kind: 'sample', count: 15, x: 25, width: 75 },
     ]);
-    expect(kindSegments(0, 0)).toEqual([]);
-    expect(kindSegments(10, 10, { sample: -1, blank: 0 })[0].width).toBe(100);
+    expect(kindSegments(10, { sample: -1, blank: 0 })).toEqual([
+      { kind: 'unclassified', count: 10, x: 0, width: 100 },
+    ]);
     expect(kindColor('other')).toBe('var(--text-faint)');
   });
   it('shows unknown counts without labeling them as samples or inflating known categories', () => {
-    expect(kindSegments(10, 40)).toEqual([{ kind: 'unclassified', count: 10, x: 0, width: 25 }]);
-    expect(kindSegments(20, 40, { sample: 15 })).toEqual([
-      { kind: 'sample', count: 15, x: 0, width: 37.5 }, { kind: 'unclassified', count: 5, x: 37.5, width: 12.5 },
+    expect(kindSegments(10)).toEqual([{ kind: 'unclassified', count: 10, x: 0, width: 100 }]);
+    expect(kindSegments(20, { sample: 15 })).toEqual([
+      { kind: 'sample', count: 15, x: 0, width: 75 }, { kind: 'unclassified', count: 5, x: 75, width: 25 },
     ]);
+  });
+  it('orders roles consistently regardless of API key order, with reference kinds before unclassified', () => {
+    const counts = { other_reference: 1, sample: 10, glass: 2, secondary_standard: 3, primary_standard: 2 };
+    const segments = kindSegments(20, counts);
+    expect(segments).toEqual([
+      { kind: 'primary_standard', count: 2, x: 0, width: 10 },
+      { kind: 'secondary_standard', count: 3, x: 10, width: 15 },
+      { kind: 'sample', count: 10, x: 25, width: 50 },
+      { kind: 'glass', count: 2, x: 75, width: 10 },
+      { kind: 'other_reference', count: 1, x: 85, width: 5 },
+      { kind: 'unclassified', count: 2, x: 90, width: 10 },
+    ]);
+    expect(kindSegments(20, Object.fromEntries(Object.entries(counts).reverse()))).toEqual(segments);
+    expect(counts).toEqual({ other_reference: 1, sample: 10, glass: 2, secondary_standard: 3, primary_standard: 2 });
+  });
+  it('leaves no tail and omits unclassified when all spots have roles', () => {
+    for (const count of [1, 3, 20, 292, 10000]) {
+      const segments = kindSegments(count, { sample: count });
+      expect(segments).toEqual([{ kind: 'sample', count, x: 0, width: 100 }]);
+    }
+    const segments = kindSegments(7, { glass: 1, sample: 3, primary_standard: 2, secondary_standard: 1 });
+    expect(segments.some(s => s.kind === 'unclassified')).toBe(false);
+    expect(segments.reduce((sum, s) => sum + s.width, 0)).toBeCloseTo(100);
+    expect(segments.at(-1)!.x + segments.at(-1)!.width).toBeCloseTo(100);
+  });
+  it('shows no segments for zero spots, even with stale role counts', () => {
+    expect(kindSegments(0)).toEqual([]);
+    expect(kindSegments(0, { sample: 2 })).toEqual([]);
+  });
+  it('ignores invalid role counts and computes unclassified once from the remaining spots', () => {
+    expect(kindSegments(10, { sample: 5, glass: NaN, blank: 0, tune: -1, other: Infinity, unclassified: 2 })).toEqual([
+      { kind: 'sample', count: 5, x: 0, width: 50 }, { kind: 'unclassified', count: 5, x: 50, width: 50 },
+    ]);
+    expect(kindSegments(10, { sample: 12 })).toEqual([{ kind: 'sample', count: 12, x: 0, width: 100 }]);
+  });
+  it('uses capitalised labels for known and additional kinds without changing role colours', () => {
+    for (const [kind, label] of [
+      ['primary_standard', 'Primary standard'], ['secondary_standard', 'Secondary standard'], ['sample', 'Sample'],
+      ['glass', 'Glass'], ['other_reference', 'Other reference'], ['unclassified', 'Unclassified'],
+    ]) expect(kindLabel(kind)).toBe(label);
+    expect(kindColor('primary_standard')).toBe('var(--kind-primary_standard)');
+    expect(kindColor('sample')).toBe('var(--kind-sample)');
+    expect(kindColor('unclassified')).toBe('var(--text-faint)');
   });
 });
 describe('Home atlas thumbnails', () => {

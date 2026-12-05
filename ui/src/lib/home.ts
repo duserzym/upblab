@@ -94,26 +94,29 @@ export function runStatus(row: SessionRow): { tone: 'ok' | 'warning' | 'text-fai
   return { tone: 'ok', text: `Preferred run. Pipeline: ${r.pipeline_name} ${r.pipeline_version}${r.completed_at ? `. Completed: ${day(r.completed_at)}` : `. Status: ${r.status}`}` };
 }
 
-export function kindSegments(count: number, maximum: number, counts?: Record<string, number> | null) {
-  const width = maximum > 0 ? Math.min(100, Math.max(0, count) / maximum * 100) : 0;
-  const entries = Object.entries(counts ?? {}).filter(([, n]) => Number.isFinite(n) && n > 0);
+/** Full-width composition of this session, independent of other sessions. */
+export function kindSegments(count: number, counts?: Record<string, number> | null) {
+  if (!Number.isFinite(count) || count <= 0) return [];
+  const entries = Object.entries(counts ?? {}).filter(([kind, n]) => kind !== 'unclassified' && Number.isFinite(n) && n > 0);
   const classified = entries.reduce((sum, [, n]) => sum + n, 0);
   if (classified < count) entries.push(['unclassified', count - classified]);
   const total = Math.max(count, classified);
   if (!total) return [];
+  const rank = (kind: string) => kind === 'primary_standard' ? 0 : kind === 'secondary_standard' ? 1 : kind === 'sample' ? 2 : kind === 'unclassified' ? 4 : 3;
+  entries.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
   let x = 0;
   return entries.map(([kind, n]) => {
-    const segment = { kind, count: n, x, width: width * n / total };
+    const segment = { kind, count: n, x, width: 100 * n / total };
     x += segment.width;
     return segment;
   });
 }
 export const spotKinds = [
-  ['sample', 'Sample'], ['primary_standard', 'Primary standard'],
-  ['secondary_standard', 'Secondary standard'], ['blank', 'Blank'], ['tune', 'Tune'],
+  ['primary_standard', 'Primary standard'], ['secondary_standard', 'Secondary standard'],
+  ['sample', 'Sample'], ['blank', 'Blank'], ['tune', 'Tune'],
   ['unclassified', 'Unclassified'],
 ] as const;
-export const kindLabel = (kind: string) => spotKinds.find(([key]) => key === kind)?.[1] ?? kind.replaceAll('_', ' ');
+export const kindLabel = (kind: string) => spotKinds.find(([key]) => key === kind)?.[1] ?? kind.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 export const kindColor = (kind: string) =>
   spotKinds.some(([key]) => key === kind && key !== 'unclassified') ? `var(--kind-${kind})` : 'var(--text-faint)';
 

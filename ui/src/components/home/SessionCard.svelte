@@ -15,10 +15,11 @@
   import { day, kindColor, kindLabel, kindSegments, runStatus } from '../../lib/home';
   import { shell } from '../../lib/shell.svelte';
   import { review } from '../../lib/review.svelte';
-  let { row, maximum, local, dense = false, pinned = false, togglePin }: { row: SessionRow; maximum: number; local?: LocalSession; dense?: boolean; pinned?: boolean; togglePin?: () => void } = $props();
+  let { row, local, dense = false, pinned = false, togglePin }: { row: SessionRow; local?: LocalSession; dense?: boolean; pinned?: boolean; togglePin?: () => void } = $props();
+  const hatchId = $props.id();
   const s = $derived(row.session);
   const status = $derived(runStatus(row));
-  const segments = $derived(kindSegments(s.acquisition_count, maximum, row.kindCounts));
+  const segments = $derived(kindSegments(s.acquisition_count, row.kindCounts));
   const counts = $derived(segments.map(({ kind, count }) => `${kindLabel(kind)}: ${count}`).join(', ') || 'No spots');
   const date = $derived(day(s.started_at));
   const people = $derived([dense && ownerName(s) ? `Owner: ${ownerName(s)}` : null, s.analyst ? `Analyst: ${s.analyst}` : null, s.instrument?.name ? `Instrument: ${s.instrument.name}` : null].filter(Boolean).join(', '));
@@ -41,11 +42,16 @@
     {#if row.access}<span class="access" title={row.access.owner ? `Session owner: ${row.access.owner}` : 'Your session access'}><MetaChip text={row.access.role} /></span>{/if}
   </div>
   <details class="spot-details">
-    <summary class="spot-line" title={counts} aria-label={`Spot breakdown for ${s.session_key}, ${plural(s.acquisition_count, 'spot')}`}>
+    <summary class="spot-line" title={counts} aria-label={`Spot breakdown for ${s.session_key}, ${plural(s.acquisition_count, 'spot')}, ${counts}`}>
       <svg viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true">
-        <rect width="100" height="5" rx="2" fill="var(--hairline)"/>
+        <defs>
+          <pattern id={hatchId} width="4" height="4" patternUnits="userSpaceOnUse">
+            <rect width="4" height="4" fill="var(--hairline)" />
+            <path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="var(--text-faint)" stroke-width="1" />
+          </pattern>
+        </defs>
         {#each segments as segment (segment.kind)}
-          <rect x={segment.x} width={segment.width} height="5" fill={kindColor(segment.kind)}>
+          <rect x={segment.x} width={segment.width} height="5" fill={segment.kind === 'unclassified' ? `url(#${hatchId})` : kindColor(segment.kind)}>
             <title>{kindLabel(segment.kind)}: {segment.count}</title>
           </rect>
         {/each}
@@ -55,7 +61,7 @@
     </summary>
     <ul class="breakdown small">
       {#each segments as { kind, count } (kind)}
-        <li><i style:background={kindColor(kind)} aria-hidden="true"></i>{kindLabel(kind)} <strong>{count}</strong></li>
+        <li><i class:unclassified={kind === 'unclassified'} style:background-color={kind === 'unclassified' ? 'var(--bg)' : kindColor(kind)} aria-hidden="true"></i>{kindLabel(kind)} <strong>{count}</strong></li>
       {:else}
         <li>No spots</li>
       {/each}
@@ -89,13 +95,14 @@
   .spot-line { display: flex; align-items: center; gap: var(--space-1); color: var(--text-muted); cursor: pointer; list-style: none; }
   .spot-line::-webkit-details-marker { display: none; }
   .spot-line:hover { color: var(--accent); }
-  .spot-line svg { height: 5px; width: 100%; min-width: 0; flex: 1; }
+  .spot-line svg { height: 5px; width: 100%; min-width: 0; flex: 1; border-radius: 2px; overflow: hidden; }
   .spot-line span { white-space: nowrap; font-size:var(--font-label); }
   .chevron { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); margin-right: 2px; }
   details[open] .chevron { transform: translateY(1px) rotate(225deg); }
   .breakdown { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding: var(--space-1) 0 0; margin: 0; }
   .breakdown li { display: inline-flex; align-items: center; gap: var(--space-1); }
   .breakdown i { width: 0.6rem; height: 0.45rem; border-radius: 2px; }
+  .breakdown i.unclassified { background: repeating-linear-gradient(135deg, var(--text-faint) 0 1px, var(--hairline) 1px 3px); }
   .footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
   .run { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 1 1 0; font-size:var(--font-label); }
   .dot { width: 0.45rem; height: 0.45rem; }

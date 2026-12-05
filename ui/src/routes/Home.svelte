@@ -105,7 +105,6 @@
   const atlasFilter = $derived(settings.homeSections.mounts?.atlasFilter ?? 'all');
   const mounts = $derived(mountsShown(overview.mounts, mountQuery, mountSort, atlasFilter));
   const withAtlasCount = $derived(overview.mounts.filter(r => r.atlas && r.atlas !== 'error').length);
-  const maximum = $derived(Math.max(0, ...sessions.map(r => r.session.acquisition_count)));
   const sessionProgress = $derived(overview.sessionProgress.completed < overview.sessionProgress.total
     ? `loading ${overview.sessionProgress.completed} of ${overview.sessionProgress.total}` : undefined);
   const mountProgress = $derived(overview.mountProgress.completed < overview.mountProgress.total
@@ -326,8 +325,8 @@
           <details class="spot-key small muted">
             <summary aria-label="Spot bar legend">Spot mix ⓘ</summary>
             <div class="stack">
-              {#each spotKinds as [kind, label] (kind)}<span><i style:background={kindColor(kind)} aria-hidden="true"></i>{label}</span>{/each}
-              <span>Bar length relative to the largest shown session</span>
+              {#each spotKinds as [kind, label] (kind)}<span><i class:unclassified={kind === 'unclassified'} style:background-color={kind === 'unclassified' ? 'var(--bg)' : kindColor(kind)} aria-hidden="true"></i>{label}</span>{/each}
+              <span>Each bar shows the roles of this session's spots</span>
             </div>
           </details>
         {/snippet}
@@ -361,13 +360,13 @@
                   <section class="stack mineral-group" aria-label={mineral}>
                     <h3 class="row"><MineralIcon {mineral} /><span>{mineral}</span><span class="muted small">{rows.length}</span></h3>
                     <div class="dense-list">
-                      {#each rows as row (row.session.id)}<SessionCard {row} {maximum} dense local={localById.get(row.session.id)} pinned={hasHomePin(pins, 'session', row.session.id)} togglePin={pinAccount ? () => togglePin({ kind: 'session', id: row.session.id, label: row.session.session_key }) : undefined} />{/each}
+                      {#each rows as row (row.session.id)}<SessionCard {row} dense local={localById.get(row.session.id)} pinned={hasHomePin(pins, 'session', row.session.id)} togglePin={pinAccount ? () => togglePin({ kind: 'session', id: row.session.id, label: row.session.session_key }) : undefined} />{/each}
                     </div>
                   </section>
                 {/each}
               {:else}
                 <div class="dense-list">
-                  {#each sessions as row (row.session.id)}<SessionCard {row} {maximum} dense local={localById.get(row.session.id)} pinned={hasHomePin(pins, 'session', row.session.id)} togglePin={pinAccount ? () => togglePin({ kind: 'session', id: row.session.id, label: row.session.session_key }) : undefined} />{/each}
+                  {#each sessions as row (row.session.id)}<SessionCard {row} dense local={localById.get(row.session.id)} pinned={hasHomePin(pins, 'session', row.session.id)} togglePin={pinAccount ? () => togglePin({ kind: 'session', id: row.session.id, label: row.session.session_key }) : undefined} />{/each}
                 </div>
               {/if}
             </div>
@@ -565,6 +564,7 @@
   .spot-key > div { position: absolute; z-index: 2; right: 0; top: 100%; width: 15rem; padding: var(--space-3); gap: var(--space-1); background: var(--glass-strong); }
   .spot-key:not([open]) > div { display: none; }
   .spot-key span { display: flex; align-items: center; gap: var(--space-1); }
+  .spot-key i.unclassified { background: repeating-linear-gradient(135deg, var(--text-faint) 0 1px, var(--hairline) 1px 3px); }
   .spot-key i { width: 0.6rem; height: 0.45rem; flex: none; border-radius: 2px; }
   .upload-panels, .upload-panels > .upload-expansion, .spot-key > div {
     background: var(--plot-bg);

@@ -107,6 +107,59 @@ async function home(page: Page, desktop: boolean, inventory = fixtures, brokenTh
 }
 
 for (const desktop of [true, false]) {
+  for (const theme of ['light', 'dark']) {
+    test(`${desktop ? 'desktop' : 'web'} session spot bars fill their width and keep role order in ${theme}`, async ({ page }) => {
+      await page.setViewportSize(theme === 'light' ? { width: 1440, height: 900 } : { width: 1280, height: 800 });
+      const inventory = { ...fixtures,
+        '/v1/sessions': sessions.map((s, i) => i === 2 ? { ...s, acquisition_count: 0 } : s),
+        [`/v1/sessions/${sessions[0].id}`]: { ...sessions[0], kind_counts: {
+          other_reference: 1, sample: 4, glass: 1, secondary_standard: 2, primary_standard: 2,
+        } },
+        [`/v1/sessions/${sessions[2].id}`]: { ...sessions[2], acquisition_count: 0, kind_counts: {} },
+      };
+      await home(page, desktop, inventory);
+      await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
+      const card = page.getByTestId('session-card').filter({ has: page.getByRole('button', { name: 'Open session Demo session J', exact: true }) });
+      const labels = ['Primary standard: 2', 'Secondary standard: 2', 'Sample: 4', 'Glass: 1', 'Other reference: 1', 'Unclassified: 2'];
+      const summary = card.locator('summary.spot-line');
+      await expect(summary).toHaveAttribute('title', labels.join(', '));
+      await expect(summary).toHaveAttribute('aria-label', `Spot breakdown for Demo session J, 12 spots, ${labels.join(', ')}`);
+      await expect(card.locator('.main')).toHaveAttribute('title', new RegExp(`Spots: ${labels.join(', ')}\\.`));
+      const bar = summary.locator('svg');
+      const segments = bar.locator(':scope > rect');
+      await expect(segments).toHaveCount(labels.length);
+      await expect(segments.locator('title')).toHaveText(labels);
+      const widths = await segments.evaluateAll(rects => rects.map(rect => rect.getBoundingClientRect().width));
+      const bounds = (await bar.boundingBox())!;
+      expect(bounds.width).toBeGreaterThan(0);
+      expect(widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(bounds.width, 1);
+      expect(widths[0] / bounds.width).toBeCloseTo(2 / 12, 3);
+      const first = (await segments.first().boundingBox())!, last = (await segments.last().boundingBox())!;
+      expect(first.x).toBeCloseTo(bounds.x, 1);
+      expect(last.x + last.width).toBeCloseTo(bounds.x + bounds.width, 1);
+      const hatchId = await bar.locator('pattern').getAttribute('id');
+      await expect(segments.last()).toHaveAttribute('fill', `url(#${hatchId})`);
+      await summary.click();
+      await expect(card.locator('.breakdown li')).toHaveText(labels.map(label => label.replace(':', '')));
+      expect(await card.locator('.breakdown i').last().evaluate(el => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
+
+      // A second, fully classified session also fills its bar and has no extra track rectangle.
+      const complete = page.getByTestId('session-card').filter({ has: page.getByRole('button', { name: 'Open session Demo session I', exact: true }) });
+      const completeBar = complete.locator('.spot-line svg');
+      const completeSegments = completeBar.locator(':scope > rect');
+      await expect(completeSegments).toHaveCount(3);
+      expect(await completeSegments.evaluateAll(rects => rects.reduce((sum, rect) => sum + rect.getBoundingClientRect().width, 0)))
+        .toBeCloseTo((await completeBar.boundingBox())!.width, 1);
+      await complete.locator('summary.spot-line').click();
+      await expect(complete.locator('.breakdown li')).toHaveText(['Primary standard 2', 'Secondary standard 2', 'Sample 9']);
+
+      const empty = page.getByTestId('session-card').filter({ has: page.getByRole('button', { name: 'Open session Demo session H', exact: true }) });
+      await expect(empty.locator('.spot-line svg > rect')).toHaveCount(0);
+      await expect(empty.locator('summary.spot-line')).toHaveAttribute('title', 'No spots');
+      await empty.locator('summary.spot-line').click();
+      await expect(empty.locator('.breakdown li')).toHaveText(['No spots']);
+    });
+  }
   for (const [width, height] of [[1440, 900], [1280, 800], [1024, 640]]) {
     test(`${desktop ? 'desktop' : 'web'} board fits ${width} x ${height} with dense working columns`, async ({ page }) => {
       await page.setViewportSize({ width, height });
