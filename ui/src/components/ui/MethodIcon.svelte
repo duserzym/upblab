@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Approved V2 geometry from visual-language-2026-12-02/round2.html.
+  // Set C Scientific Diagram for methods; V2 geometry for log, compile and run.
   let { kind, size = 24, variant = 'tile', label }: {
     kind: 'la' | 'tims' | 'images' | 'log' | 'compile' | 'run';
     size?: 16 | 18 | 24 | 40;
@@ -18,23 +18,26 @@
   role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
     {#if kind === 'la'}
-      {#if compact}
-        <path class="body" d="m2.75 16.75 4-4.5h10.5l4 4.5-4 4.5H6.75Z"/><path class="beam" d="M14 5.25h5L16.5 15.3Z"/><rect class="key" x="13.5" y="2.5" width="6" height="2.25" rx=".6"/><circle class="pit" cx="8" cy="16.75" r="1.85"/><circle class="pit" cx="16.5" cy="16.75" r="1.85"/>
-      {:else}
-        <path class="body" d="m2.75 16.75 4-4.5h10.5l4 4.5-4 4.5H6.75Z"/><path class="beam" d="M14 5.25h5L16.5 15.3Z"/><rect class="key" x="13.5" y="2.5" width="6" height="2.25" rx=".6"/><circle class="pit" cx="7" cy="16.75" r="1.55"/><circle class="pit" cx="11.75" cy="16.75" r="1.55"/><circle class="pit" cx="16.5" cy="16.75" r="1.55"/>
-      {/if}
+      <path class="diagram" d="M2.5 15h6.25c.45 2.4 1.55 3.6 3.25 3.6s2.8-1.2 3.25-3.6h6.25v5.5h-19Z" fill="var(--mi)" fill-opacity="0.15" stroke="none"/>
+      <path class="diagram" d="M2.5 15h6.25c.45 2.4 1.55 3.6 3.25 3.6s2.8-1.2 3.25-3.6h6.25" stroke="var(--mi)" stroke-width="1.5"/>
+      <path class="diagram" d="M2.5 20.5h19" stroke="var(--mi)" stroke-width="1.3" stroke-opacity="0.55"/>
+      <path class="diagram" d="M3.75 3h4.5L11.75 15.2Z" fill="var(--mi)" fill-opacity="0.26" stroke="none"/>
+      <path class="diagram" d="M3.5 3h5M6 3l5.75 12.2" stroke="var(--mi)" stroke-width="1.5"/>
+      <path class="diagram" d="M13.5 12.5c1.5-2.8 3.2-5 6.25-7.5M16.5 4.75h3.5v3.5" stroke="var(--mi)" stroke-width="1.5"/>
+      <circle class="diagram" cx="15" cy="8.5" r="1.05" fill="var(--mi)" stroke="none"/>
+      <circle class="diagram" cx="18.25" cy="11.25" r="1.05" fill="var(--mi)" stroke="none"/>
     {:else if kind === 'tims'}
-      {#if compact}
-        <rect class="body filament-base" x="4.5" y="16.25" width="15" height="2" rx=".8"/><path class="posts" d="M6 8.75V17.25M18 8.75V17.25"/><path class="ribbon" d="m6 8.05 6 2 6-2v1.4l-6 2-6-2Z"/><circle class="load" cx="12" cy="10.75" r="1.6"/>
-      {:else}
-        <rect class="body filament-base" x="4.5" y="16.25" width="15" height="2" rx=".8"/><path class="posts" d="M6 8.75V17.25M18 8.75V17.25"/><path class="ribbon" d="m6 8.05 6 2 6-2v1.4l-6 2-6-2Z"/><circle class="weld" cx="6" cy="8.75" r=".6"/><circle class="weld" cx="18" cy="8.75" r=".6"/><circle class="load-halo" cx="12" cy="10.75" r="3.1"/><circle class="load" cx="12" cy="10.75" r="1.45"/>
-      {/if}
+      <path class="diagram" d="M10.25 14.5 11 3.5h2l.75 11Z" fill="var(--mi)" fill-opacity="0.24" stroke="none"/>
+      <path class="diagram" d="M12 13V3M9.5 5.5 12 3l2.5 2.5" stroke="var(--mi)" stroke-width="1.5"/>
+      <path class="diagram" d="M3 8.25h5.5M15.5 8.25H21" stroke="var(--mi)" stroke-width="1.6"/>
+      <path class="diagram" d="M5 13.5v7.25M19 13.5v7.25M3.5 20.75h17" stroke="var(--mi)" stroke-width="1.5"/>
+      <path class="diagram" d="M5 14.75Q12 19.25 19 14.75" stroke="var(--mi)" stroke-width="1.5"/>
+      <circle class="diagram" cx="12" cy="15.25" r="2.1" fill="var(--mi)" stroke="none"/>
     {:else if kind === 'images'}
-      {#if compact}
-        <rect class="body" x="3" y="3" width="18" height="18" rx="2"/><path class="cut" d="m12 6 5 3.5v6L12 19l-5-3.5v-6Z"/>
-      {:else}
-        <rect class="body" x="3" y="3" width="18" height="18" rx="2"/><path class="cut" d="m12 5 6 4v7l-6 4-6-4V9Z"/><path class="detail" d="m12 7 4 3v5l-4 3-4-3v-5Z"/><path class="key" d="m12 10 2 1.5v2L12 15l-2-1.5v-2Z"/>
-      {/if}
+      <path class="diagram" d="M12 2.75 17.25 7v7.5L12 18.75 6.75 14.5V7Z" fill="var(--mi)" fill-opacity="0.14" stroke="var(--mi)" stroke-width="1.5"/>
+      <path class="diagram" d="M12 6.25 14.6 8.4v4.7L12 15.25 9.4 13.1V8.4Z" stroke="var(--mi)" stroke-width="1.25"/>
+      <circle class="diagram" cx="12" cy="10.75" r="1.25" fill="var(--mi)" stroke="none"/>
+      <path class="diagram" d="M3 6.25V3h3.25M17.75 3H21v3.25M3 17.75V21h3.25M15 21h6M15 19.25V21M21 19.25V21" stroke="var(--mi)" stroke-width="1.4"/>
     {:else if kind === 'log'}
       {#if compact}
         <path class="body" d="M5 3h10l4 4v14H5Z"/><path class="cut" d="M15 3v5h4M8 12h8m-8 4h8"/>
@@ -67,19 +70,9 @@
   .detail { stroke:var(--mi); fill:none; stroke-width:var(--line); }
   .key { fill:var(--mi); stroke:var(--mi); stroke-width:.67; }
   .cut { stroke:var(--ms); stroke-width:var(--cut); fill:none; }
-  .beam { fill:var(--mi); fill-opacity:.17; stroke:var(--mi); stroke-width:var(--edge); }
-  .pit { fill:var(--ms); stroke:var(--ms); stroke-width:var(--edge); }
-  .filament-base { stroke-width:var(--fine); }
-  .posts { fill:none; stroke:var(--mi); stroke-width:var(--fine); }
-  .ribbon,.weld { fill:var(--mi); stroke:none; }
-  .load-halo { fill:var(--mi); fill-opacity:.18; stroke:none; filter:blur(.65px); }
-  .load { fill:var(--mt); stroke:var(--mi); stroke-width:var(--fine); }
-  :global([data-theme='dark']) .load { fill:var(--text); }
-  @media (prefers-color-scheme:dark) { :global(:root:not([data-theme='light'])) .load { fill:var(--text); } }
   .merge-badge { fill:var(--mi); stroke:var(--ms); stroke-width:var(--cut); }
   /* Reuse the silhouettes without any coloured tile or filled artwork. The
      compile mask keeps the deck contours out of the unfilled merge badge. */
   .method-icon.line { color:inherit; background:none; box-shadow:none; border-radius:0; }
-  .method-icon.line svg :is(.body,.detail,.key,.cut,.beam,.pit,.posts,.ribbon,.weld,.load-halo,.load,.merge-badge) { fill:none; stroke:currentColor; stroke-width:1.6; fill-opacity:1; filter:none; }
-  .line .weld,.line .load-halo { display:none; }
+  .method-icon.line svg :is(.body,.detail,.key,.cut,.diagram,.merge-badge) { fill:none; stroke:currentColor; stroke-width:1.6; fill-opacity:1; filter:none; }
 </style>

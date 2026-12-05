@@ -1,13 +1,25 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openWorkbench } from './workbench-helpers';
 import { problems } from './problems';
-import { session } from './fixtures/review';
+import { mount, session } from './fixtures/review';
 
 async function iconSize(icon: Locator, size: number) {
   await expect(icon).toBeVisible();
   await expect(icon).toHaveAttribute('data-variant', 'tile');
   await expect.poll(() => icon.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
-  await expect.poll(() => icon.locator('.body').evaluate(el => getComputedStyle(el).fill)).not.toBe('none');
+  const filled = icon.locator('.body, .diagram[fill="var(--mi)"]').first();
+  await expect.poll(() => filled.evaluate(el => getComputedStyle(el).fill)).not.toBe('none');
+  // Set C retains the app's method ink and fits the same 24-unit drawing box.
+  expect(await icon.locator('.diagram').evaluateAll(shapes => shapes.flatMap(shape => {
+    const css = getComputedStyle(shape), ink = getComputedStyle(shape.closest('.method-icon')!).color;
+    const failures: string[] = [];
+    if (css.stroke !== 'none' && css.stroke !== ink) failures.push('stroke token');
+    if (css.fill !== 'none' && css.fill !== ink) failures.push('fill token');
+    const box = (shape as SVGGraphicsElement).getBBox();
+    const edge = css.stroke === 'none' ? 0 : parseFloat(css.strokeWidth) / 2;
+    if (box.x - edge < 0 || box.y - edge < 0 || box.x + box.width + edge > 24 || box.y + box.height + edge > 24) failures.push('artwork overflow');
+    return failures;
+  }))).toEqual([]);
   await expect(icon).toHaveAttribute('aria-hidden', 'true');
   for (const target of [icon, icon.locator('svg')]) {
     await expect.poll(() => target.evaluate(el => {
@@ -84,6 +96,12 @@ for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640
       await expect(runField.locator('.value')).toBeVisible();
       await expect(runField.locator('.value')).toContainText('·');
       await expect.poll(() => problems(page, 'Review LA-ICP-MS')).toEqual([]);
+      await scopeField.click();
+      await page.getByRole('listbox', { name: 'Mounts', exact: true }).getByRole('option', { name: new RegExp(mount.label) }).click();
+      await expect(scopeField.locator('.value')).toHaveText(mount.label);
+      const imageScope = scopeField.locator('[data-method-icon="images"]');
+      if (width === 1024) await expect(imageScope).toBeHidden();
+      else await iconSize(imageScope, 16);
       await page.getByRole('radio', { name: 'TIMS', exact: true }).click();
       await iconSize(page.locator('[data-design-header="review-tims"] [data-method-icon="tims"]'), 24);
       await expect.poll(() => problems(page, 'Review')).toEqual([]);
@@ -115,6 +133,13 @@ for (const [width, height] of [[1512, 945], [1440, 900], [1280, 800], [1024, 640
         await iconSize(card.locator(`.upload-buttons [data-method-icon="${kind}"]`), 16);
       }
       await iconSize(page.locator('.upload-buttons [data-method-icon="log"]'), 16);
+      const sessionIcon = page.getByTestId('session-card').first().locator('[data-method-icon="la"]');
+      await sessionIcon.scrollIntoViewIfNeeded();
+      await iconSize(sessionIcon, 16);
+      const sessionText = page.getByTestId('session-card').first().locator('.main');
+      const mark = (await sessionIcon.boundingBox())!, text = (await sessionText.boundingBox())!;
+      expect(Math.abs(mark.y + mark.height / 2 - text.y - text.height / 2)).toBeLessThanOrEqual(1);
+      expect(mark.x + mark.width).toBeLessThanOrEqual(text.x);
       await expect.poll(() => problems(page, 'Home')).toEqual([]);
 
       await page.getByRole('tab', { name: 'Reduce', exact: true }).click();
