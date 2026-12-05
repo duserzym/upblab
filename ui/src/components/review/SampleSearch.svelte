@@ -88,7 +88,7 @@
               <div class="hit-top">
                 <button class="hit-name" tabindex="-1" disabled={view.opening} onclick={event => { event.stopPropagation(); void model.choose(hit); }}>
                   <span class="hit-name-text">{#each matchParts(hit.name, view.query) as part}{#if part.match}<mark class="search-match">{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
-                  {#if sampleIsStandard(hit, isStandard)}<small class="std-badge">Standard{#if hit.reference_materials?.length} · {hit.reference_materials.join(', ')}{/if}</small>{/if}
+                  {#if sampleIsStandard(hit, isStandard)}<small class="std-badge">Standard{#if hit.reference_materials?.length}{' · '}{hit.reference_materials.join(', ')}{/if}</small>{/if}
                 </button>
                 {#if hit.material || hit.minerals.length}
                   <span class="hit-taxonomy">
