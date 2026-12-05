@@ -48,7 +48,7 @@
   import { basisValue } from '../../lib/compilation';
   import { stepCode } from '../../lib/tims-schedule';
   import { PLOT_VISIBILITY } from './plot-visibility';
-  let {active,methods}:{active:boolean;methods:Snippet}=$props();
+  let {active,methods,sampleSearch}:{active:boolean;methods:Snippet;sampleSearch?:Snippet}=$props();
   setContext(GRAIN_COLOUR, {mode:()=>readColour(viewerRead('plot-colour'))});
   setContext('upbstudio.review-visible',()=>active);
   setContext(PLOT_VISIBILITY,{hidden:()=>new Set(),samples:()=>undefined});
@@ -250,6 +250,7 @@
       <button class="btn" disabled={busy} onclick={()=>loadRuns()}>Refresh runs</button>
       <button class="btn run-more" class:unavailable={!cursor} aria-hidden={!cursor} tabindex={cursor?0:-1} disabled={busy||!cursor} onclick={()=>loadRuns(true)}>Load more runs</button>
     {:else}<label class="run-label"><span class="run-caption">Sample</span><select aria-label="TIMS sample" bind:value={sample}>{#each samples as row}<option value={row.id}>{row.name}</option>{/each}</select></label><button class="btn" disabled={busy} onclick={()=>loadFractions()}>Refresh sample</button>{/if}
+    {@render sampleSearch?.()}
     <div class="layout-actions">{@render layoutActions()}</div>
   </div>
   <!-- Keep view scope and status in the reserved track so run controls fit one header row. -->

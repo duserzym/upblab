@@ -1,0 +1,24 @@
+// Generated invented registry and stored-result rows only; no lab data.
+import { rows, runs, session, table } from './review';
+import type { ParentSample, SampleSearchHit } from '../../src/lib/sample-discovery-api';
+export const olderSession = { ...session, id:'search-older-session',session_key:'Invented older session',started_at:'2025-01-01T10:00:00Z',acquisition_count:1 };
+export const olderSample = { ...rows[0], acquisition_id:'older-acquisition',sample_id:'search-cedar',sample_name:'Invented Cedar',label:'Invented_Cedar_1',session_id:olderSession.id };
+export const searchHit: SampleSearchHit = {
+  id:'search-cedar',name:'Invented Cedar',material:'rock',minerals:['zircon','apatite'],
+  sessions:[{id:olderSession.id,name:olderSession.session_key,date:olderSession.started_at,spot_count:1,acquisition_count:1,material:'zircon',preferred_run_id:'run-old'}],
+  session_count:1,sessions_remaining:0,mounts:[{id:'mount-demo',label:'Invented mount'}],mount_count:1,mounts_remaining:0,tims_fraction_count:0,
+};
+export const overviewSamples: ParentSample[] = Array.from({length:300},(_,i)=>({
+  id:`overview-${i}`,name:`Sample ${String(i+1).padStart(3,'0')}`,material:'rock',spot_count:1,acquisition_count:1,
+  standard_count:i>=290?1:0,unknown_count:i<290?1:0,is_standard:i>=290,reference_material_names:i>=290?['Invented reference']:[],
+}));
+export const overviewRows = overviewSamples.map((sample,i)=>({...rows[0], acquisition_id:`overview-acq-${i}`,spot_id:`overview-spot-${i}`,atlas_spot_id:`overview-atlas-${i}`,sample_id:sample.id,sample_name:sample.name,label:`${sample.name}_1`,kind:sample.is_standard?'primary_standard':'sample',reference_material_name:sample.is_standard?sample.name:''}));
+export const searchFixtures:Record<string,unknown> = {
+  // The older occurrence is deliberately outside the loaded picker page.
+  '/v1/sessions': [session],
+  '/v1/samples/search?q=cEd&limit=100':[searchHit],
+  '/v1/samples/search?q=archive-alias&limit=100':[searchHit],
+  '/v1/samples/search?q=ced&limit=100':[searchHit,{...searchHit,id:'second',name:'Invented Cedar Two'}],
+  [`/v1/sessions/${olderSession.id}/reductions`]:[{...runs[0],id:'run-old',session_id:olderSession.id}],
+  [`/v1/sessions/${olderSession.id}/results?run=preferred`]:{...table,session_id:olderSession.id,session_key:olderSession.session_key,rows:[olderSample],run:{...table.run,run_id:'run-old'}},
+};

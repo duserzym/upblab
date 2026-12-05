@@ -264,3 +264,26 @@ it('shares run provenance for 60 seconds, revalidates its ETag and clears it on 
  await identity.logout();token='invented-run-account';identity.state={signedIn:true,account:{id:'invented-run-account',username:'invented-run-account'},offline:false};
  await commonPbRun('invented-web-run');expect(new Headers(fetch.mock.calls.at(-1)![1].headers).has('If-None-Match')).toBe(false);
 });
+
+it('revalidates sample search by private ETag, keeps cursor on 304, scopes view-as and aborts without reporting an outage', async () => {
+  const { oversight } = await import('./oversight.svelte'); oversight.reset();
+  vi.stubGlobal('sessionStorage', { getItem: () => 'invented-discovery-token' });
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('[]', { status:200, headers:{ETag:'"samples-v1"','X-Next-Cursor':'opaque'} }));
+  vi.stubGlobal('fetch', fetch);
+  identity.target={server:'https://discovery.invalid',key:'discovery'};
+  identity.state={signedIn:true,account:{username:'viewer',can_view_as:true},offline:false};
+  const path='/v1/samples/search?q=cedar&limit=100';
+  expect((await identity.get(path)).nextCursor).toBe('opaque');
+  fetch.mockResolvedValueOnce(new Response(null,{status:304}));
+  expect((await identity.get(path)).nextCursor).toBe('opaque');
+  expect(fetch.mock.calls[1][1]).toMatchObject({headers:{'If-None-Match':'"samples-v1"',Authorization:'Bearer invented-discovery-token'}});
+  oversight.select({username:'cedar',name:'Cedar'});
+  await identity.get(path);
+  expect(String(fetch.mock.calls[2][0])).toContain('as=cedar');
+  expect(fetch.mock.calls[2][1]?.headers).not.toHaveProperty('If-None-Match');
+  oversight.reset(); connectivity.reset();
+  const controller=new AbortController();
+  fetch.mockImplementationOnce((_url,init)=>new Promise<Response>((_resolve,reject)=>{init.signal?.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')));}));
+  const pending=identity.get(path,{signal:controller.signal});controller.abort();
+  await expect(pending).rejects.toThrow();expect(connectivity.state).toBe('unknown');
+});

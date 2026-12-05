@@ -1,6 +1,11 @@
 <script lang="ts">
   import { traceNavigation, traceOwner } from '../lib/grain-trace-navigation.svelte';
   import { tick } from 'svelte';
+  import SampleSearch from '../components/review/SampleSearch.svelte';
+  import SampleOverview from '../components/review/SampleOverview.svelte';
+  import { discoveryOwner, type SampleParent, type ParentSample, type SampleSearchHit } from '../lib/sample-discovery-api';
+  import { sampleChipKeys, addSampleKeys } from '../lib/sample-overview';
+  import type { SampleDestination } from '../lib/sample-search';
   import ColourControl from '../components/review/ColourControl.svelte';
   import { GRAIN_COLOUR, readColour } from '../lib/grain-colour';
   import Facts from '../components/ui/Facts.svelte';
@@ -93,6 +98,59 @@
     });
   });
   $effect(()=>{if(active && (shell.timsReviewRun||shell.timsReviewSamples))method='tims';});
+  let sampleOverview = $state<SampleParent | null>(null);
+  let sampleOpenGeneration = 0;
+  $effect(() => { void discoveryOwner(); untrack(() => { sampleOverview = null; sampleOpenGeneration++; }); });
+  $effect(() => { if (!active) sampleOverview = null; });
+  function overviewParent(): SampleParent | null {
+    const scope = review.scope;
+    if (!scope) return null;
+    return { kind: scope.kind, id: scope.id, name: scope.kind === 'session'
+      ? review.sessions.find(s => s.id === scope.id)?.session_key ?? review.rows.find(row => row.sessionId === scope.id)?.sessionKey ?? scope.id
+      : review.mounts.find(m => m.id === scope.id)?.label ?? scope.id };
+  }
+  async function selectSample(sample: Pick<ParentSample, 'id' | 'name'> & { reference_material_names?: string[] }, additive = false) {
+    const keys = sampleChipKeys(sample, scopeRows);
+    filter = '';
+    if (!keys.length) {
+      // Registry-only mount samples have no plotted rows, but remain an explicit filter.
+      setShown(addSampleKeys(samplesShown, [`false:${sample.name}`], additive));
+      review.selectedKey = null; review.groupView = true; return;
+    }
+    if (!additive) solo(keys[0]);
+    setShown(addSampleKeys(samplesShown, keys, additive));
+    if (additive) {
+      const row = scopeRows.find(row => keys.includes(spotGroupKey(row)));
+      if (row) review.select(row, true);
+    }
+    review.groupView = true;
+  }
+  async function openSample(hit: SampleSearchHit, destination: SampleDestination) {
+    const owner = discoveryOwner(), gen = ++sampleOpenGeneration;
+    method = 'la';
+    await tick();
+    await review.open(destination);
+    await tick(); // Let scope/filter reconciliation finish before applying chip selection.
+    if (owner !== discoveryOwner() || gen !== sampleOpenGeneration) return;
+    if (review.state !== 'ready') throw new Error(review.error || 'Could not open this sample.');
+    if (review.scope?.kind !== destination.kind || review.scope.id !== destination.id) return;
+    await selectSample(hit);
+    if (destination.kind === 'mount') {
+      if (!settings.reviewSplit) await settings.update({reviewSplit:true});
+      await tick(); dock?.showPane('images');
+    }
+  }
+  async function overviewSelect(sample: ParentSample, additive: boolean) {
+    const parent = sampleOverview, owner = discoveryOwner();
+    if (!parent) return;
+    if (review.scope?.kind !== parent.kind || review.scope.id !== parent.id) {
+      await review.open({kind:parent.kind,id:parent.id}); await tick();
+    }
+    if (owner !== discoveryOwner()) return;
+    if (review.state !== 'ready') throw new Error(review.error || 'Could not open samples.');
+    await selectSample(sample, additive);
+  }
+  function knownStandard(hit: SampleSearchHit) { return scopeRows.some(row => row.values.sample_id === hit.id && row.isReference); }
   let dockWidth = $state(1280);
   const dockLayout = $derived(readLayout(viewerRead(split ? 'review-la-split' : 'review-la-solo') ?? (Object.keys(settings.viewerWorkspaces).some(k=>k.includes('review-la-')) ? '' : split ? settings.reviewDockSplit : settings.reviewDockSolo), split, settings.reviewDataWidth, dockWidth));
   const selectedSpot = $derived(review.selected);
@@ -397,12 +455,14 @@
     {#if traceError}<p class="small muted" role="status">{traceError}</p>{/if}
   </div>{/if}
   {#snippet methods()}<SegmentedControl label="Review method" size="small" options={[{value:'la',label:'LA-ICP-MS'},{value:'tims',label:'TIMS'}]} bind:value={method} />{/snippet}
-  {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} />{/if}
+  {#snippet sampleSearch()}<SampleSearch {active} onopen={openSample} isStandard={knownStandard} />{/snippet}
+  {#if method === 'tims'}<TimsReview active={active && method === 'tims'} {methods} {sampleSearch} />{/if}
   {#if method === 'la'}
   <div class="la-review">
   <div class="toolbar glass">
     <ScopePicker {active} {methods}>
       {#snippet actions()}
+        {@render sampleSearch()}
         <button class="btn refresh-database" aria-label={reviewRefresh.state === 'loading' ? 'Refreshing…' : 'Refresh database'} title="Refresh database" disabled={review.state !== 'ready' || !review.scope || reviewRefresh.state === 'loading'}
           aria-busy={reviewRefresh.state === 'loading'} aria-describedby="review-refresh-status" onclick={() => void reviewRefresh.refresh()}><span aria-hidden="true">↻</span></button>
         <PanelsMenu items={dock?.panelChoices() ?? []} onchange={id => void togglePanel(id)} />
@@ -420,6 +480,7 @@
         <div class="selection-actions">
           <button class="chip" aria-pressed={sampleOrder.every(key=>samplesShown.includes(key))} onclick={showAll}>All</button>
           <button class="chip" aria-pressed={samplesShown.length===0} onclick={showNone}>None</button>
+          <button class="chip" data-testid="sample-overview-button" onclick={() => sampleOverview = overviewParent()}>Samples</button>
         </div>
         {#each [false, true] as reference}
           {@const entries = samples.filter(sample => sample.reference === reference)}
@@ -454,12 +515,15 @@
     {#if review.error}<p class="error small notice" role="status">{review.error}</p>{/if}
   {/if}
   <GrainAtlasLocalNotice {active} view="review" />
+  <div class="sample-workspace">
+  {#if sampleOverview}<SampleOverview parent={sampleOverview} onclose={() => sampleOverview = null} onselect={overviewSelect} />{/if}
   <ReviewDock bind:width={dockWidth} bind:maximised={dockMaximised} active={active && method === 'la'} {split} ready={review.state==='ready'} {images} {plotMinHeight} bind:this={dock}>
     {#snippet imagesTitle()}
       <span class="image-heading" title={imageHeading.full}><span class="image-label">SEM images</span>{#if imageHeading.label}{' '}<span class="mount-prefix">Mount:</span>{' '}<button class="mount-title" aria-label={`Summarise mount ${imageHeading.label}`} onclick={summariseMount}>{imageHeading.label}</button>{#if imageHeading.samples}<span class="image-samples">Samples: {imageHeading.samples}</span>{/if}{/if}</span>
     {/snippet}
     {#snippet headerActions(pane)}
       {#if pane === 'images'}
+        <button class="btn" data-testid="sample-overview-button" disabled={!imageHeading.mount} onclick={() => { if (imageHeading.mount) sampleOverview = {kind:'mount',id:imageHeading.mount,name:imageHeading.label ?? imageHeading.mount}; }}>Samples</button>
         <button class="btn atlas-edit edit-action" aria-label="Edit in grainatlas" disabled={!!oversight.viewAs || !imageTarget.project} title={oversight.viewAs ? READ_ONLY_REASON : editTitle}
           onclick={() => void editInAtlas(imageTarget, 'review')}><span aria-hidden="true">✎</span> <span class="edit-long">Edit in grainatlas</span><span class="edit-short">Edit</span></button>
       {:else if pane === 'plots'}
@@ -514,11 +578,13 @@
     {/snippet}
   </ReviewDock>
   </div>
+  </div>
   {/if}
 </section>
 <style>
   .trace-back {flex:none;gap:8px;padding:5px 12px;min-width:0;border-bottom:1px solid var(--hairline);}.trace-back p {margin:0;overflow-wrap:anywhere;}
 
+  .sample-workspace {position:relative;display:flex;flex:1;min-height:0;min-width:0;overflow:hidden;}
   .la-review{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:hidden}
   .review {overflow:hidden;}
   .image-heading {display:flex;align-items:center;gap:3px;overflow:hidden;white-space:nowrap;min-width:0;font-size:var(--font-label);}

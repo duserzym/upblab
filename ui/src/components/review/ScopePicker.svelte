@@ -20,7 +20,9 @@
   let cursor = $state({ column: 0, index: 0 });
   const session = $derived(review.sessions.find(s => review.scope?.kind === 'session' && s.id === review.scope.id));
   const mount = $derived(review.mounts.find(m => review.scope?.kind === 'mount' && m.id === review.scope.id));
-  const name = $derived(session?.session_key ?? mount?.label ?? 'Choose a session or mount');
+  const name = $derived(session?.session_key ?? mount?.label
+    ?? (review.scope?.kind === 'session' ? review.rows.find(row => row.sessionId === review.scope?.id)?.sessionKey : null)
+    ?? 'Choose a session or mount');
   const matching = $derived(scopeRows(review.sessions, review.mounts, query));
   const columns = $derived([
     matching.sessions.map(s => ({ id: s.id, kind: 'session' as const, name: s.session_key, facts: {Owner: ownerName(s), Material: s.material, Spots: s.acquisition_count, Reduction: sessionStatus(s)} })),

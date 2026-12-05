@@ -16,6 +16,7 @@
 // Module tabs reload when the account changes (`revision`), so they pick up
 // the new token, or their own sign-in screen after a sign-out.
 
+import { abortable } from './abortable';
 import { clearLaserSupport } from './laser-support';
 import { clearCommonPbRunCache } from './common-pb-api';
 import { grainImages } from './tims-grain-image-cache';
@@ -72,7 +73,7 @@ interface Backend {
   handoff(t: AuthTarget, onBehalf?: boolean): Promise<string>;
   write<T>(t: AuthTarget, path: string, method: string, body: unknown, onBehalf: boolean, idempotencyKey?: string): Promise<ApiReply<T>>;
   readPost<T>(t: AuthTarget, path: string, body: unknown): Promise<ApiReply<T>>;
-  get<T>(t: AuthTarget, path: string): Promise<ApiReply<T>>;
+  get<T>(t: AuthTarget, path: string, signal?: AbortSignal): Promise<ApiReply<T>>;
   /** Web only: the token for module iframes. */
   token(t: AuthTarget): string | null;
 }
@@ -113,6 +114,9 @@ async function json(res: Response): Promise<unknown> {
 /** Browser reads use a connect timeout, then a timeout only while no bytes arrive. */
 async function apiRequest(t: AuthTarget, path: string, init: RequestInit): Promise<{ response: Response; body: unknown; error?: string }> {
   const controller = new AbortController();
+  const cancel = () => controller.abort(init.signal?.reason);
+  init.signal?.addEventListener('abort', cancel, { once: true });
+  if (init.signal?.aborted) cancel();
   let timer = setTimeout(() => controller.abort(), 4000);
   const stalled = () => { clearTimeout(timer); timer = setTimeout(() => controller.abort(), 30_000); };
   try {
@@ -138,7 +142,7 @@ async function apiRequest(t: AuthTarget, path: string, init: RequestInit): Promi
         : text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, 200);
       return { response, body: null, error: `Server returned ${response.status}: ${excerpt || 'Empty reply; expected JSON.'}` };
     }
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); init.signal?.removeEventListener('abort', cancel); }
 }
 
 function detail(body: unknown, status: number): string {
@@ -194,12 +198,12 @@ const webBackend: Backend = {
     if (!res.ok || !body?.code) throw new WriteError(res.status, body, `Server returned ${res.status}: ${detail(body, res.status)}`);
     return body.code;
   },
-  async get<T>(t: AuthTarget, path: string) {
+  async get<T>(t: AuthTarget, path: string, signal?: AbortSignal) {
     const token = readToken(t);
     const key = JSON.stringify([t, token, path]), saved = webReads.get(key);
     try {
       const { response: res, body, error } = await apiRequest(t, path, {
-        headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(saved ? { 'If-None-Match': saved.etag } : {}) },
+        signal, headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(saved ? { 'If-None-Match': saved.etag } : {}) },
       });
       if (res.status === 304 && saved) return saved.reply as ApiReply<T>;
       if (res.status >= 500 && saved && token === readToken(t)) return { ...saved.reply, cached: { asOf: saved.asOf, reason: 'server_error', detail: error ?? statusSentence(res.status) } } as ApiReply<T>;
@@ -211,6 +215,7 @@ const webBackend: Backend = {
       }
       return reply;
     } catch (error) {
+      if (signal?.aborted) throw error;
       if (saved && token === readToken(t)) return { ...saved.reply, cached: { asOf: saved.asOf, reason: 'unreachable', detail: String(error) } } as ApiReply<T>;
       throw error;
     }
@@ -467,12 +472,16 @@ class Identity {
   }
 
   /** GET a UPbDB read endpoint as the signed-in account. */
-  async get<T>(path: string, options?: { optional?: boolean }): Promise<ApiReply<T>> {
+  async get<T>(path: string, options?: { optional?: boolean; signal?: AbortSignal }): Promise<ApiReply<T>> {
     if (!this.target) throw new Error('No UPbDB server is configured yet.');
     const target = this.target, revision = this.revision;
     let reply: ApiReply<T>;
-    try { reply = await this.backend.get<T>(target, oversight.readPath(path)); }
+    options?.signal?.throwIfAborted();
+    try { reply = await abortable(options?.signal
+      ? this.backend.get<T>(target, oversight.readPath(path), options.signal)
+      : this.backend.get<T>(target, oversight.readPath(path)), options?.signal); }
     catch (err) {
+      if (options?.signal?.aborted) throw err;
       if (this.target?.server === target.server && this.target?.key === target.key && revision === this.revision)
         connectivity.unavailable(message(err));
       throw err;
