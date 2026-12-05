@@ -6,6 +6,9 @@ export interface SearchSnapshot {
 }
 const empty = (): SearchSnapshot => ({ query: '', open: false, items: [], index: 0, loading: false, opening: false, error: '', notice: '', next: null });
 export type SampleDestination = { kind: 'session' | 'mount'; id: string };
+export function sampleIsStandard(hit: SampleSearchHit, loadedRows: (hit: SampleSearchHit) => boolean = () => false): boolean {
+  return hit.is_standard ?? loadedRows(hit);
+}
 export function sampleDestination(hit: SampleSearchHit, session?: SampleSession): SampleDestination {
   // Server sorts visible occurrences newest first, including sessions outside the picker page.
   const chosen = session ?? hit.sessions[0];

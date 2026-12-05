@@ -5,8 +5,13 @@ export const olderSession = { ...session, id:'search-older-session',session_key:
 export const olderSample = { ...rows[0], acquisition_id:'older-acquisition',sample_id:'search-cedar',sample_name:'Invented Cedar',label:'Invented_Cedar_1',session_id:olderSession.id };
 export const searchHit: SampleSearchHit = {
   id:'search-cedar',name:'Invented Cedar',material:'rock',minerals:['zircon','apatite'],
+  is_standard:false,reference_materials:[],
   sessions:[{id:olderSession.id,name:olderSession.session_key,date:olderSession.started_at,spot_count:1,acquisition_count:1,material:'zircon',preferred_run_id:'run-old'}],
   session_count:1,sessions_remaining:0,mounts:[{id:'mount-demo',label:'Invented mount'}],mount_count:1,mounts_remaining:0,tims_fraction_count:0,
+};
+// This standard is outside the loaded result rows: classification must come from search.
+export const standardSearchHit: SampleSearchHit = {
+  ...searchHit,id:'search-standard',name:'Invented standard',is_standard:true,reference_materials:['Invented reference'],
 };
 export const overviewSamples: ParentSample[] = Array.from({length:300},(_,i)=>({
   id:`overview-${i}`,name:`Sample ${String(i+1).padStart(3,'0')}`,material:'rock',spot_count:1,acquisition_count:1,
@@ -18,6 +23,7 @@ export const searchFixtures:Record<string,unknown> = {
   '/v1/sessions': [session],
   '/v1/samples/search?q=cEd&limit=100':[searchHit],
   '/v1/samples/search?q=archive-alias&limit=100':[searchHit],
+  '/v1/samples/search?q=standard&limit=100':[standardSearchHit],
   '/v1/samples/search?q=ced&limit=100':[searchHit,{...searchHit,id:'second',name:'Invented Cedar Two'}],
   [`/v1/sessions/${olderSession.id}/reductions`]:[{...runs[0],id:'run-old',session_id:olderSession.id}],
   [`/v1/sessions/${olderSession.id}/results?run=preferred`]:{...table,session_id:olderSession.id,session_key:olderSession.session_key,rows:[olderSample],run:{...table.run,run_id:'run-old'}},

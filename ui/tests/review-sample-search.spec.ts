@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openReview } from './review-helpers';
 import { session, table } from './fixtures/review';
-import { olderSession, overviewRows, overviewSamples, searchFixtures, searchHit } from './fixtures/review-sample-search';
+import { olderSession, overviewRows, overviewSamples, searchFixtures, searchHit, standardSearchHit } from './fixtures/review-sample-search';
 
 const search = (page:Page) => page.getByTestId('sample-search-input');
 async function focusSearch(page:Page) {
@@ -40,6 +40,17 @@ test('arrows move aria highlight, Escape clears, Command/Ctrl F and slash focus 
   await page.getByRole('button',{name:'Choose review scope',exact:true}).click();
   const other=page.getByRole('searchbox',{name:'Search scopes',exact:true});await other.fill('');await other.press('/');
   await expect(other).toBeFocused();await expect(other).toHaveValue('/');
+});
+
+test('search marks a standard outside loaded rows using server reference materials',async({page})=>{
+  await openReview(page,{fixtures:searchFixtures});
+  await expect(page.getByRole('button',{name:`Sample ${standardSearchHit.name}`,exact:true})).toHaveCount(0);
+  await focusSearch(page);await search(page).fill('standard');
+  const hit=page.getByTestId('sample-search-hit');await expect(hit).toHaveCount(1);
+  await expect(hit).toHaveAttribute('data-sample-id',standardSearchHit.id);
+  await expect(hit.locator('.std-badge')).toHaveText('Standard · Invented reference');
+  await search(page).fill('cEd');await expect(hit).toHaveAttribute('data-sample-id',searchHit.id);
+  await expect(hit.locator('.std-badge')).toHaveCount(0);
 });
 
 test('300-sample paged overview fits the window and closing preserves the plot layout',async({page})=>{

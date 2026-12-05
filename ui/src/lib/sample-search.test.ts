@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { matchParts, SampleSearchState, sampleDestination, searchShortcut } from './sample-search';
+import { matchParts, sampleIsStandard, SampleSearchState, sampleDestination, searchShortcut } from './sample-search';
 import type { SampleSearchHit, SamplePage } from './sample-discovery-api';
 export const hit = (id = 'old'): SampleSearchHit => ({ id, name: 'Invented Cedar', material: 'rock', minerals: ['zircon'], sessions: [{id:'older-session',name:'Older',date:'2025-01-01',acquisition_count:3,spot_count:2,material:'zircon',preferred_run_id:null}], session_count:1, sessions_remaining:0, mounts:[{id:'mount',label:'Invented mount'}], mount_count:1, mounts_remaining:0, tims_fraction_count:0 });
 const page = (id = 'old'): SamplePage<SampleSearchHit> => ({items:[hit(id)],next:null,notice:''});
@@ -52,4 +52,29 @@ it.each([['f',true,false,true],['F',false,true,true],['/',false,false,true],['x'
 it('highlights literal case-insensitive matches and leaves aliases without invented highlights', () => {
   expect(matchParts('Cedar CEDAR','ced')).toEqual([{text:'Ced',match:true},{text:'ar ',match:false},{text:'CED',match:true},{text:'AR',match:false}]);
   expect(matchParts('Cedar','alias')).toEqual([{text:'Cedar',match:false}]);
+});
+it.each([true, false])('uses server standard classification (%s) without consulting loaded rows', standard => {
+  const loadedRows = vi.fn(() => !standard);
+  expect(sampleIsStandard({...hit(),is_standard:standard,reference_materials:standard?['Invented reference']:[]}, loadedRows)).toBe(standard);
+  expect(loadedRows).not.toHaveBeenCalled();
+});
+it('infers standards from loaded rows only on older servers, with no inference by default', () => {
+  const loadedRows = vi.fn(() => true);
+  expect(sampleIsStandard(hit(), loadedRows)).toBe(true);
+  expect(loadedRows).toHaveBeenCalledExactlyOnceWith(hit());
+  expect(sampleIsStandard(hit(), () => false)).toBe(false);
+  expect(sampleIsStandard(hit())).toBe(false);
+});
+it('preserves server reference metadata and replaces it when a later search page updates a hit', async () => {
+  const standard = {...hit(),is_standard:true,reference_materials:['Invented A','Invented B']};
+  const unknown = {...hit(),is_standard:false,reference_materials:[]};
+  const read = vi.fn().mockResolvedValueOnce({...page(),items:[standard],next:'next'})
+    .mockResolvedValueOnce({...page(),items:[unknown,hit('older-server')]});
+  const state = new SampleSearchState(read, vi.fn(), vi.fn());
+  state.query('ced'); await vi.advanceTimersByTimeAsync(150);
+  expect(state.value.items).toEqual([standard]);
+  await state.loadMore();
+  expect(state.value.items).toEqual([unknown,hit('older-server')]);
+  expect(sampleIsStandard(state.value.items[0], () => true)).toBe(false);
+  expect(read).toHaveBeenCalledTimes(2);
 });

@@ -46,6 +46,7 @@
       <div class="overview-counts">
         <span class="pill-count"><strong>{view.items.length}</strong> total</span>
         <span class="pill-count"><strong>{unknowns}</strong> Unknowns</span>
+        <span aria-hidden="true">·</span>
         <span class="pill-count"><strong>{standards}</strong> Standards</span>
       </div>
       <div class="overview-filter-wrap">
@@ -391,7 +392,7 @@
   .sample-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
-    gap: 2px 4px;
+    gap: 1px 4px;
   }
   .sample-grid.standards-grid {
     grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
@@ -399,8 +400,9 @@
   }
 
   .overview-item {
-    height: 22px;
-    min-height: 22px;
+    /* Match the dense height and minimum: the global button minimum is 28px. */
+    height: 19px;
+    min-height: 19px;
     min-width: 0;
     padding: 0 6px;
     border-radius: 5px;

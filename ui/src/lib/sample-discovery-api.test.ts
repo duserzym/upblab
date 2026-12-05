@@ -46,3 +46,26 @@ it('explains an uncached connection failure as offline/unavailable', async () =>
   vi.mocked(identity.get).mockRejectedValue(new TypeError('Failed to fetch'));
   await expect(searchSamples('cedar')).rejects.toThrow('database is offline or unavailable');
 });
+
+it('reads 3,000 search hits with server standard metadata in bounded pages without extra requests', async () => {
+  vi.mocked(identity.get).mockImplementation(async path => {
+    const params = new URL(String(path),'https://invented.invalid').searchParams;
+    expect(params.get('limit')).toBe('100');
+    const offset = Number(params.get('cursor') ?? 0);
+    return {status:200,body:Array.from({length:100},(_,i) => ({
+      id:String(offset+i),name:`Invented ${offset+i}`,material:'rock',minerals:['zircon'],
+      is_standard:i===0,reference_materials:i===0?['Invented A','Invented B']:[],
+      sessions:[],session_count:0,sessions_remaining:0,mounts:[],mount_count:0,mounts_remaining:0,tims_fraction_count:0,
+    })),nextCursor:offset<2900?String(offset+100):undefined};
+  });
+  let next:string|undefined, rows=0;
+  const before={requests:requestMetrics.count,milliseconds:requestMetrics.milliseconds};
+  do {
+    const p=await searchSamples('invented',next);
+    expect(p.items[0]).toMatchObject({is_standard:true,reference_materials:['Invented A','Invented B']});
+    expect(p.items[1]).toMatchObject({is_standard:false,reference_materials:[]});
+    rows+=p.items.length;next=p.next??undefined;
+  } while(next);
+  expect(rows).toBe(3000);expect(requestMetrics.count).toBe(30);
+  console.info('sample-search mocked-request-benchmark',JSON.stringify({rows,before,after:{requests:requestMetrics.count,milliseconds:requestMetrics.milliseconds},network:'none; immediate invented replies'}));
+});

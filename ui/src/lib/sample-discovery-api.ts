@@ -9,6 +9,8 @@ export interface SampleSession {
 }
 export interface SampleSearchHit {
   id: string; name: string; material: string; minerals: string[];
+  // Absent on older servers; an explicit false still overrides loaded-row inference.
+  is_standard?: boolean; reference_materials?: string[];
   sessions: SampleSession[]; session_count: number; sessions_remaining: number;
   mounts: { id: string; label: string }[]; mount_count: number; mounts_remaining: number;
   tims_fraction_count: number;

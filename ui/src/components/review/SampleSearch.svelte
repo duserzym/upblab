@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack, onDestroy } from 'svelte';
   import { discoveryOwner, searchSamples, type SampleSearchHit } from '../../lib/sample-discovery-api';
-  import { editable, matchParts, SampleSearchState, searchShortcut, type SampleDestination } from '../../lib/sample-search';
+  import { editable, matchParts, sampleIsStandard, SampleSearchState, searchShortcut, type SampleDestination } from '../../lib/sample-search';
   let { active, onopen, isStandard = () => false }: {
     active: boolean;
     onopen: (hit: SampleSearchHit, destination: SampleDestination) => Promise<void>;
@@ -88,12 +88,13 @@
               <div class="hit-top">
                 <button class="hit-name" tabindex="-1" disabled={view.opening} onclick={event => { event.stopPropagation(); void model.choose(hit); }}>
                   <span class="hit-name-text">{#each matchParts(hit.name, view.query) as part}{#if part.match}<mark class="search-match">{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
-                  {#if isStandard(hit)}<small class="std-badge">Standard</small>{/if}
+                  {#if sampleIsStandard(hit, isStandard)}<small class="std-badge">Standard{#if hit.reference_materials?.length} · {hit.reference_materials.join(', ')}{/if}</small>{/if}
                 </button>
                 {#if hit.material || hit.minerals.length}
                   <span class="hit-taxonomy">
                     {#if hit.material}<span class="hit-material">{hit.material}</span>{/if}
-                    {#each hit.minerals as mineral}<span class="mineral-tag">{mineral}</span>{/each}
+                    {#if hit.minerals.length}<span>·</span>{/if}
+                    {#each hit.minerals as mineral, mineralIndex}<span class="mineral-tag">{mineral}</span>{#if mineralIndex < hit.minerals.length - 1}{', '}{/if}{/each}
                   </span>
                 {/if}
               </div>
@@ -101,8 +102,8 @@
                 <div class="hit-sessions">
                   {#each hit.sessions.slice(0, 3) as session (session.id)}
                     <button class="session-preview" disabled={view.opening} onclick={event => { event.stopPropagation(); void model.choose(hit, session); }}>
-                      <span class="s-date">{session.date?.slice(0, 10) ?? 'Undated'}</span>
-                      <span class="s-name">{session.name}</span>
+                      <span class="s-date">{session.date?.slice(0, 10) ?? 'Undated'} ·</span>
+                      <span class="s-name">{session.name} ·</span>
                       <span class="s-spots">{session.spot_count} spots</span>
                     </button>
                   {/each}
@@ -351,7 +352,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0 6px;
-    height: 18px;
+    min-height: 18px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 600;
@@ -359,7 +360,7 @@
     color: var(--kind-primary_standard);
     background: color-mix(in srgb, var(--kind-primary_standard) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--kind-primary_standard) 30%, transparent);
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .hit-taxonomy {
