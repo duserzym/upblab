@@ -388,11 +388,12 @@
     background: var(--hairline);
   }
 
-  /* Dense grid (> 120 samples): 10 cols unknowns / 7 cols standards at 1512x982 */
+  /* Dense grid (> 120 samples): 14 cols unknowns / 7 cols standards at 1512x982.
+     Keep 28px targets; use the width and remove row gaps to fit both groups. */
   .sample-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
-    gap: 1px 4px;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 0 4px;
   }
   .sample-grid.standards-grid {
     grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
@@ -491,6 +492,35 @@
     color: var(--kind-primary_standard);
     background: color-mix(in srgb, var(--kind-primary_standard) 12%, transparent);
     white-space: nowrap;
+  }
+
+  /* Give dense names the full row width, with material and count below.
+     This keeps the readable type scale without squeezing names between metadata. */
+  @container (max-width: 1879px) {
+    .sample-overview[data-density='dense'] .overview-item:not(.is-standard) {
+      grid-template-columns: 6px minmax(0, 1fr) auto;
+      grid-template-rows: var(--font-label) 11px;
+      gap: 0 5px;
+      align-content: center;
+    }
+    .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-dot {
+      grid-row: 1 / 3;
+    }
+    .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-name {
+      grid-column: 2 / 4;
+      line-height: 1;
+    }
+    .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-mat {
+      grid-column: 2;
+      grid-row: 2;
+      max-width: none;
+      line-height: 1;
+    }
+    .sample-overview[data-density='dense'] .overview-item:not(.is-standard) .ov-spots {
+      grid-column: 3;
+      grid-row: 2;
+      line-height: 1;
+    }
   }
 
   /* Compact density (41–120 samples) */
