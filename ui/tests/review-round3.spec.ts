@@ -82,6 +82,8 @@ for(const width of [600,700,900])test(`Review ${width}px toolbar, Grain legend a
    const diagram=await toolbar(root);await diagram.getByRole('radio',{name,exact:true}).click();
    await expect(diagram.getByRole('radio',{name,exact:true})).toHaveAttribute('aria-checked','true');
    const band=root.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)',exact:true});
+   if(!await band.isVisible())await root.getByRole('button',{name:'More plot controls',exact:true}).click();
+   await expect(band).toBeVisible();
    await expect(band.locator('..')).toHaveAttribute('title',/Jaffey.*λ238.*λ235.*137.818.*Hiess/);
    await page.keyboard.press('Escape');await assertVisibleFit(root);
   }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { usageRead, usageSave } from '../../lib/usage-settings.svelte';
   import Facts from '../ui/Facts.svelte';
-  import { referenceBand } from '../../lib/chart-colors';
+  import { concordiaColour } from '../../lib/concordia-colour.svelte';
+  import ConcordiaColour from './ConcordiaColour.svelte';
   import { commonPbMarker, type CommonPbMarker } from '../../lib/common-pb';
   import { frameCommonPb } from './common-pb-framing';
   import { GRAIN_COLOUR, type GrainColourContext } from '../../lib/grain-colour';
@@ -50,7 +51,11 @@
   const bandOwner = $derived(viewerScope(viewer));
   const storedBand = $derived(viewerRead(viewer));
   $effect(() => { void bandOwner; const value = storedBand; untrack(() => decayBand = value === 'true'); });
-  const background = $derived(decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color:referenceBand}] : []; } : undefined);
+  const bandColour = $derived(concordiaColour());
+  const background = $derived.by(() => {
+    const color = bandColour;
+    return decayBand ? (bounds: Bounds) => { const b = envelopeForX(mode, bounds.x); return b ? [{upper:b.upper,lower:b.lower,color}] : []; } : undefined;
+  });
   let boxed = $state.raw(new Set<string>());
   // Keep each diagram's reactive dependencies stable across mode switches.
   // A stale hidden diagram is recomputed only when it is shown again.
@@ -128,7 +133,8 @@
     boxed = new Set();
   }
 </script>
-{#snippet extraControls()}
+{#snippet extraControls(width: number)}
+  {#if width < (colour ? 780 : 520)}{@render uncertaintyControls()}{/if}
   {@render extra?.()}
   <label class="aspect-option"><input type="checkbox" aria-label="Lock aspect" checked={lockAspect}
     onchange={e => void viewerSave(aspectViewer, JSON.stringify({version:1,locked:e.currentTarget.checked}))} />Lock aspect</label>
@@ -147,10 +153,16 @@
 
   {#if compact && clusterOnly}<button class="btn plot-control" disabled={!clusterOnly.length} onclick={focusTims}>TIMS cluster</button>{/if}
 {/snippet}
-{#snippet compactToolbar()}
+{#snippet compactToolbar(width: number)}
   {@render colour?.()}
   <SegmentedControl label="Concordia diagram" size="small" options={[{value:'wetherill',label:'W',ariaLabel:'Wetherill',title:'Wetherill'},{value:'tw',label:'T-W',ariaLabel:'Tera-Wasserburg',title:'Tera-Wasserburg'}]} value={mode} onchange={value => setMode(value as ConcordiaMode)} />
-  <label class="band-option" title="Jaffey et al. 1971 λ238, λ235; 238U/235U 137.818, Hiess et al. 2012"><input type="checkbox" aria-label="Concordia uncertainty (decay constants)" checked={decayBand} onchange={e => { decayBand=e.currentTarget.checked; void viewerSave(viewer,String(decayBand)); }} />Band</label>
+  {#if width >= (colour ? 780 : 520)}{@render uncertaintyControls()}{/if}
+{/snippet}
+{#snippet uncertaintyControls()}
+  <div class="uncertainty-controls">
+    <label class="band-option" title="Jaffey et al. 1971 λ238, λ235; 238U/235U 137.818, Hiess et al. 2012"><input type="checkbox" aria-label="Concordia uncertainty (decay constants)" checked={decayBand} onchange={e => { decayBand=e.currentTarget.checked; void viewerSave(viewer,String(decayBand)); }} />Concordia uncertainty</label>
+    <ConcordiaColour disabled={!decayBand} />
+  </div>
 {/snippet}
 {#if mode === 'tw' && commonPb.length}<div class="common-pb-legend" aria-label="Common Pb plot legend">
   <button class="btn plot-control" aria-pressed={showCommonPb} onclick={()=>{showCommonPb=!showCommonPb;viewport=null;}}>Common Pb markers</button>
@@ -161,6 +173,8 @@
 <style>
   .common-pb-legend{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;max-height:74px;overflow:auto;flex:none;font-size:var(--font-label);overflow-wrap:anywhere;min-width:0}.common-pb-legend span{min-width:0;max-width:100%;}
   .band-option,.aspect-option{font-size:var(--font-label);display:flex;align-items:center;gap:4px;flex:none;min-height:22px;}
+  .uncertainty-controls{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;}
+  .uncertainty-controls .band-option{flex:1 1 auto;min-width:0;}
   .plot-control { border-radius: var(--radius-sm); font-size:var(--font-label); padding: 3px 7px; transition: none; }
   .plot-control:active:not(:disabled) { transform: none; background-image: linear-gradient(var(--press), var(--press)); }
   .plot-control[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }

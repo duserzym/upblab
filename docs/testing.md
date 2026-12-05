@@ -238,7 +238,7 @@ DOCS_SCREENSHOTS=1 pnpm --filter upbstudio-ui exec playwright test docs-review5b
 `/private/tmp/claude-501/review5b-ref/shots/`. The files are `review-tims.png`,
 `review-tims-band.png` (cluster zoom), `review-tims-maximized.png`,
 `compile.png` (all sources checked) and `compile-band.png` (TIMS cluster with
-the decay band enabled). These specs are skipped in normal runs.
+Concordia uncertainty enabled). These specs are skipped in normal runs.
 Use `UPBLAB_E2E_PORT` as usual when the default test port is occupied.
 
 The workspace and Compile specs also observe canvas text draws, checking at

@@ -341,7 +341,7 @@ same GET history read only. Missing basis/operator fields
 say **not recorded**. A reduction 404/405 disables the picker and says **This
 server does not have TIMS results yet**, while LA Review stays available.
 
-The decay-band option is shared with Compile. See [Compile](compile.md) for its
+The Concordia uncertainty option is shared with Compile. See [Compile](compile.md) for its
 fixed-x first-order 2σ definition, constants provenance, uncertainty-level rules
 and saved-reference behavior. Existing Review Playwright assertions were not
 changed. New synthetic specs cover TIMS, common plot/workspace interactions,

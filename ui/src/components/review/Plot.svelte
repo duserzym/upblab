@@ -33,9 +33,9 @@
     controls?: Snippet<[Snippet]>;
     compact?: boolean;
     readableAxes?: boolean;
-    toolbar?: Snippet;
+    toolbar?: Snippet<[number]>;
     toolbarMinWidth?: number;
-    overflow?: Snippet;
+    overflow?: Snippet<[number]>;
     marks: Mark[];
     guidesForBounds?: (bounds: Bounds, toScreen: (p: Point) => Point, layout: GuideLayout) => Guide[];
     backgroundForBounds?: (bounds: Bounds) => Band[];
@@ -830,18 +830,18 @@
 {/snippet}
 {#if compact}
   <div class="plot-toolbar">
-    {#if width >= toolbarMinWidth}<div class="primary-plot-toolbar">{@render toolbar?.()}</div>{/if}
+    {#if width >= toolbarMinWidth}<div class="primary-plot-toolbar">{@render toolbar?.(width)}</div>{/if}
     <div class="compact-navigation" role="group" aria-label={`${plotLabel} navigation`}>
       {#if width >= (toolbar ? 300 : 180)}<div class="quick-navigation">{@render quickNavigation()}</div>{/if}
       <IconButton size="small" icon="more" label="More plot controls" popovertarget={navigationId} bind:element={navigationAnchor} />
     </div>
   </div>
   <div id={navigationId} popover="auto" class="panel stack plot-overflow" use:containedPopover={{anchor:()=>navigationAnchor,w:270,h:310}}>
-    {#if width < toolbarMinWidth}<div class="overflow-toolbar">{@render toolbar?.()}</div>{/if}
+    {#if width < toolbarMinWidth}<div class="overflow-toolbar">{@render toolbar?.(width)}</div>{/if}
     {#if width < (toolbar ? 300 : 180)}<div class="overflow-navigation">{@render quickNavigation()}</div>{/if}
     <SegmentedControl label="Plot tool" size="small" wrap options={tools.map(t => ({value:t.id,label:t.label,title:t.title}))} value={tool} onchange={value => tool = value as DragTool} />
     {@render secondaryNavigation()}
-    {@render overflow?.()}
+    {@render overflow?.(width)}
   </div>
 {:else}
   {@render controls?.(secondaryNavigation)}

@@ -30,7 +30,7 @@ async function assertCaption(_page:Page,root:Locator,_collapsed:boolean){
   await expect(root.getByTestId('decay-basis')).toHaveCount(0);
   await expect(root.getByRole('button',{name:'Decay constants and band method',exact:true})).toHaveCount(0);
   await expect(root.locator('label.band-option')).toHaveAttribute('title',/Jaffey.*λ238.*λ235.*137.818.*Hiess/);
-  await expect(root).not.toContainText('Band: first-order propagation at fixed x');
+  await expect(root).not.toContainText('Concordia uncertainty: first-order propagation at fixed x');
 }
 
 for(const [width,height] of [[1440,900],[1280,800]]){

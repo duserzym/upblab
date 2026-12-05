@@ -18,7 +18,7 @@ The centre contains concordia, ranked 206Pb/238U dates and a descriptive KDE or
 histogram. Each plot has one compact toolbar above the canvas: zoom in/out,
 Fit all, Box zoom and More plot controls. Dragging pans by default; choose Pan
 or Box select in More plot controls. Concordia adds Wetherill/Tera–Wasserburg
-and the decay-band checkbox. Distribution’s Histogram and bandwidth/bin-width
+and the Concordia uncertainty checkbox. Distribution’s Histogram and bandwidth/bin-width
 controls are in its overflow, with widths in Ma. No pooled mean, regression,
 intercept, automatic rejection or reduction is calculated. **More… > Open in Studio** opens the saved server version in Studio through
 `upbr://compilation/<id>?server=…&via=upblab`, using the existing native launcher
@@ -32,7 +32,7 @@ access. Review's existing single-session handoff is unchanged.
 
 The panels resize with pointer or keyboard separators; Home/double-click resets
 a separator. Collapse the rails, stack the plots or maximize a panel; Escape
-restores. Layout and concordia-band preferences belong to the viewer and server
+restores. Layout and Concordia uncertainty preferences belong to the viewer and server
 in shell settings. At 1024 px the rails initially collapse. Reset layout changes
 arrangement, retaining dataset choices and zoom. Content scrolls within its owner.
 
@@ -42,7 +42,7 @@ references. LA ellipses have a thin, light outline and faint fill; TIMS is drawn
 above them with heavier strokes. Fit all includes every visible full 2σ ellipse.
 **Fit cluster** and **TIMS cluster** in the concordia overflow include every
 unflagged TIMS fraction and its full 2σ ellipse (all fractions without explicit
-outlier flags). TIMS cluster also dims laser marks. With the decay band on,
+outlier flags). TIMS cluster also dims laser marks. With Concordia uncertainty on,
 cluster framing widens to show both envelope edges as a diagonal stripe and
 uses age-label intervals of at least 0.5 Ma.
 **Fade LA around TIMS** in the concordia overflow can also toggle the dimming independently. Legend toggles affect plots, while exports and the results
@@ -68,13 +68,17 @@ difference/note counts and basis chips. **Inspect** opens Basis comparison,
 which contains the full notes, including changed-since-saved messages.
 
 **Concordia uncertainty (decay constants)** is a separate display preference,
-default off in both diagrams. The clipped band sits below the curve and analyses
+default off in both diagrams. The clipped Concordia uncertainty envelope sits below the curve and analyses
 and resamples the visible x interval at every zoom/pan/resize. Its reserved basis
 line derives from the same constants as the geometry, with full text in the
-title and band hover. It is first-order ±2σ at fixed x, with independent Jaffey
-lambda errors and the Hiess U238/U235 ratio held fixed. UPbRPy's notebook band
+title and Concordia uncertainty hover. It is first-order ±2σ at fixed x, with independent Jaffey
+lambda errors and the Hiess U238/U235 ratio held fixed. UPbRPy's notebook envelope
 uses Monte Carlo 95% percentiles instead. This option changes neither stored
-analytical covariance nor fit/reduction settings.
+analytical covariance nor fit/reduction settings. The swatch beside the checkbox
+opens preset and custom colours, with Reset to default restoring the theme-aware
+green. This colour is saved per account and server and shared by Review, Compile
+and TIMS review; each viewer retains its own on/off preference. In narrow panels,
+these controls are available in More plot controls.
 
 ## Saved references
 

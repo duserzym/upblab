@@ -116,7 +116,7 @@ export function decayCaption() {
   };
   return {decays:[decay('238',DECAY_CONSTANTS.lambda238),decay('235',DECAY_CONSTANTS.lambda235)],
     uranium:String(DECAY_CONSTANTS.u238u235.value),uraniumCitation:DECAY_CONSTANTS.u238u235.source.split(';')[0].replace(/[()]/g,''),
-    method:'Band: first-order propagation at fixed x'};
+    method:'Concordia uncertainty: first-order propagation at fixed x'};
 }
 /** Plain text remains available to canvas hover and accessible descriptions. */
 export function readableBasis() {

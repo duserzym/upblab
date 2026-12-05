@@ -35,7 +35,7 @@
 <div class="decay-caption" data-testid="decay-basis" data-band-active={active}>
   <!-- svelte-ignore a11y_no_static_element_interactions (The button supplies keyboard access.) -->
   <div class="caption-trigger" onpointerenter={show} onpointerleave={leave} onfocusin={show} onfocusout={e=>{if(!pinned&&!popup?.contains(e.relatedTarget as Node))close();}}>
-    <IconButton size="small" icon="info" label="Decay constants and band method" bind:element={anchor} aria-expanded={open} aria-controls={`${id}-basis`} aria-describedby={open?`${id}-basis`:undefined} onclick={()=>{if(pinned)close();else {pinned=true;show();}}} />
+    <IconButton size="small" icon="info" label="Decay constants and band method" title="Decay constants and Concordia uncertainty method" bind:element={anchor} aria-expanded={open} aria-controls={`${id}-basis`} aria-describedby={open?`${id}-basis`:undefined} onclick={()=>{if(pinned)close();else {pinned=true;show();}}} />
   </div>
   <div id={`${id}-basis`} class="caption-popover" data-testid="decay-caption-popover" role="tooltip" aria-label="Decay constants and band method" popover="manual" bind:this={popup} ontoggle={e=>{open=(e as ToggleEvent).newState==='open';if(!open)pinned=false;}}>
     {@render content()}

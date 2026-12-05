@@ -23,8 +23,10 @@ test('TIMS default, cluster band and maximized concordia',async({page})=>{
   await expect(page.getByTestId('tims-capsule')).toHaveCount(15);
   await capture(page,'review-tims.png');
   const concordia=page.locator('[data-panel=concordia]');
-  await concordia.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).check();
-  await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
+  const band=concordia.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'});
+  if(!await band.isVisible())await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
+  await band.check();
+  if(!await concordia.getByRole('button',{name:'Fit cluster',exact:true}).isVisible())await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
   await page.getByRole('button',{name:'Fit cluster',exact:true}).click();
   await page.keyboard.press('Escape');
   await expect(concordia.getByTestId('review-plot')).toHaveAttribute('data-decay-band','true');
@@ -41,8 +43,10 @@ test('Compile with all invented SF datasets included',async({page})=>{
   await expect(page.getByRole('table',{name:'Individual results'}).locator('tbody tr')).toHaveCount(100);
   await capture(page,'compile.png');
   const concordia=page.locator('[data-panel=concordia]');
-  await concordia.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'}).check();
-  await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
+  const band=concordia.getByRole('checkbox',{name:'Concordia uncertainty (decay constants)'});
+  if(!await band.isVisible())await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
+  await band.check();
+  if(!await concordia.getByRole('button',{name:'TIMS cluster',exact:true}).isVisible())await concordia.getByRole('button',{name:'More plot controls',exact:true}).click();
   await page.getByRole('button',{name:'TIMS cluster',exact:true}).click();
   await page.keyboard.press('Escape');
   await expect(concordia.getByTestId('review-plot')).toHaveAttribute('data-decay-band','true');

@@ -137,7 +137,7 @@ the header Move panel menu. TIMS starts with Fraction details below the plots
 and Individual results at the lower right; LA keeps its existing default.
 Reset layout restores sizes and positions. Layouts too large for the window
 reflow without overwriting the saved arrangement. Each panel owns its
-scrolling, controls, tooltips and paint. Selection and band/basis changes do not
+scrolling, controls, tooltips and paint. Selection and Concordia uncertainty/basis changes do not
 change tracks; warnings and basis lines reserve space. Splitters accept pointer
 and keyboard arrows (Shift for 40 px), Home/double-click reset and ARIA range
 values. Maximize fills the workspace; Escape restores. Fresh compact layouts
@@ -152,7 +152,7 @@ precision sufficient to distinguish narrow TIMS ranges. The curve uncertainty
 basis uses four wrapping caption lines, with real isotope and exponent markup.
 Small panels show an info button; hover or keyboard/button activation opens the
 full caption in a viewport-contained popover. Data picking has priority over
-band hover.
+Concordia uncertainty hover.
 
 Round C: Home groups its upload targets by Images, LA-ICP-MS and TIMS while
 retaining the neutral sibling upload buttons. Compile opts into shared
