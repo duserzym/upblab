@@ -575,7 +575,9 @@
     let labelledDates: ReturnType<typeof calendarTicks> = [];
     let calendarCache: {lo:number;hi:number;pixels:number;ticks:typeof labelledDates} | undefined;
     const calendarAxis = (u:uPlot, lo:number, hi:number) => {
-      const pixels = u.bbox.width / (u.ctx.canvas.width / u.width);
+      // Axis layout runs before uPlot resizes its canvas, on mount and resize.
+      // Its coordinate transform already has the current CSS plot width.
+      const pixels = Math.abs(u.valToPos(hi, 'x') - u.valToPos(lo, 'x'));
       if (calendarCache?.lo === lo && calendarCache.hi === hi && calendarCache.pixels === pixels) return calendarCache.ticks;
       const ticks = calendarTicks(lo, hi, pixels, text => {
         u.ctx.save(); u.ctx.font = axisFont; const measured = u.ctx.measureText(text).width; u.ctx.restore(); return measured;

@@ -162,6 +162,33 @@ test('viewer has no manual entry action and browsing never writes',async({page})
   await panel(page).getByLabel('Show excluded',{exact:true}).check();await expect(panel(page).getByRole('table',{name:'Excluded and unrecorded capsule uses'})).toContainText('mineral not recorded');expect(await writes(page)).toEqual([]);
 });
 
+test('zero loaded rows show a compact empty state without an epoch axis at every level',async({page})=>{
+  await page.setViewportSize({width:1512,height:982});
+  const apiReplies=Object.fromEntries([historyPath(),seriesPath('set'),seriesPath('all')].map(path=>[path,{status:200,body:{items:[]}}]));
+  await start(page,{apiReplies});
+  for(const name of ['By capsule','Set average','All sets']){
+    await panel(page).getByRole('radio',{name,exact:true}).click();
+    await expect(panel(page).getByText('0 loaded rows',{exact:true})).toBeVisible();
+    await expect(panel(page).getByTestId('blank-empty-state')).toBeVisible();
+    await expect(plot(page)).toHaveCount(0);await expect(panel(page).locator('.uplot')).toHaveCount(0);
+    await expect(panel(page)).not.toContainText('1970');
+    expect((await panel(page).getByTestId('blank-plot-frame').boundingBox())!.height).toBeLessThan(150);
+  }
+  expect(await writes(page)).toEqual([]);
+});
+
+test('hiding the only overlay leaves its control available to restore the plot',async({page})=>{
+  const overlay=blankStat({...blankStatistics[0],set_key:batch.capsule_set_id});
+  await start(page,{apiReplies:{[seriesPath('all')]:{status:200,body:{items:[]}},[seriesPath('all','batch','both',true)]:{status:200,body:{items:[overlay]}}}});
+  await panel(page).getByRole('radio',{name:'All sets',exact:true}).click();
+  await panel(page).getByLabel('Per-set overlay',{exact:true}).check();
+  const toggle=panel(page).getByLabel('Capsule set legend',{exact:true}).getByRole('button');
+  await expect(toggle).toHaveCount(1);await expect(plot(page)).toHaveCount(1);
+  await toggle.click();await expect(plot(page)).toHaveCount(0);
+  await expect(toggle).toBeVisible();await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await toggle.click();await expect(plot(page)).toHaveCount(1);expect(await writes(page)).toEqual([]);
+});
+
 for(const status of [404,405])test(`older server ${status} explains optional history on all three levels`,async({page})=>{
   const replies=Object.fromEntries([historyPath(),seriesPath('set'),seriesPath('all')].map(p=>[p,{status,body:{detail:'Invented old server'}}]));
   // Start waits for loaded rows only on supported responses.

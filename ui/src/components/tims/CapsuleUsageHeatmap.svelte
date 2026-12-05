@@ -3,17 +3,22 @@
   import { tick } from 'svelte';
   import { shell } from '../../lib/shell.svelte';
   import { addDays } from '../../lib/tims-batch-list';
-  import { usageDayIndex, usageLevel, type UsageDay } from '../../lib/tims-capsule-usage';
-  let { name, start, end, weeks, days, loaded, partial, pinned, onpick }: {
+  import { containRect } from '../../lib/contain';
+  import { usageLevel, type UsageDay } from '../../lib/tims-capsule-usage';
+  let { name, start, end, weeks, days, loaded, partial, pinned, onpick, density = 'compact', showHeader = true }: {
     pinned: string; onpick: (date: string) => void; name: string; start: string; end: string; weeks: number; days?: Map<string, UsageDay>; loaded: boolean; partial: boolean;
+    density?: 'compact' | 'comfortable'; showHeader?: boolean;
   } = $props();
   const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const monthFormat = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
   const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' });
   const displayDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00Z`));
   let hovered = $state(''), focused = $state(''), roving = $state(''), detailLimit = $state(20);
-  let grid: HTMLDivElement;
+  let grid = $state<HTMLDivElement>();
+  let heatmapEl = $state<HTMLDivElement>();
   let detail = $state<HTMLElement>();
+  let hint = $state<HTMLDivElement>();
+  let hintStyle = $state('');
   const dates = $derived(Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i)));
   const labels = $derived(dates.flatMap((date, i) => (i === 0 && Number(date.slice(8)) <= 24 || date.endsWith('-01')) && date <= end
     ? [{ column: Math.floor(i / 7) + 1, month: monthFormat.format(new Date(`${date}T00:00:00Z`)) }] : []));
@@ -30,6 +35,24 @@
     return [steps.length ? `${day.recorded} capsule-step records. ${steps.length} step ${steps.length === 1 ? 'entry' : 'entries'}` : '',
       starts ? `${starts} batch ${starts === 1 ? 'start' : 'starts'} only` : ''].filter(Boolean).join('. ');
   }
+  $effect(() => {
+    const date = preview;
+    if (!date || !grid || !hint || typeof window === 'undefined') { hintStyle = ''; return; }
+    const cell = grid.querySelector<HTMLElement>(`[data-day="${date}"]`) ?? heatmapEl;
+    if (!cell) { hintStyle = ''; return; }
+    const place = () => {
+      if (!hint) return;
+      const bounds = { left: 8, top: 8, width: Math.max(0, window.innerWidth - 16), height: Math.max(0, window.innerHeight - 16) };
+      const size = hint.getBoundingClientRect();
+      const rect = containRect({ w: size.width, h: size.height }, cell.getBoundingClientRect(), bounds);
+      hintStyle = `left:${Math.round(rect.left)}px;top:${Math.round(rect.top)}px`;
+    };
+    place();
+    const onScroll = () => { hovered = ''; focused = ''; };
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', place);
+    return () => { document.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', place); };
+  });
   async function focusDate(date: string) {
     roving = date;
     await tick();
@@ -58,12 +81,14 @@
 }} />
 
 <div class="usage">
-  <div class="heatmap" class:pending={!loaded} style:--weeks={weeks} aria-label={`${name} usage heatmap`} role="group">
-    <div class="months columns" aria-hidden="true">
-      {#each labels as label}<span style:grid-column={label.column}>{label.month}</span>{/each}
-    </div>
+  <div class="heatmap" class:pending={!loaded} class:comfortable={density === 'comfortable'} class:compact-row={!showHeader} bind:this={heatmapEl} style:--weeks={weeks} aria-label={`${name} usage heatmap`} role="group">
+    {#if showHeader}
+      <div class="months columns" aria-hidden="true">
+        {#each labels as label}<span style:grid-column={label.column}>{label.month}</span>{/each}
+      </div>
+    {/if}
     <div class="weekdays" aria-hidden="true">
-      {#each weekdays as day, i}<span>{i % 2 ? day : ''}</span>{/each}
+      {#each weekdays as day, i}<span>{showHeader && i % 2 ? day : ''}</span>{/each}
     </div>
     <div class="days columns" bind:this={grid}>
       {#each dates as date (date)}
@@ -79,7 +104,7 @@
       {/each}
     </div>
     {#if preview}
-      <div class="hint" aria-hidden="true" style:--anchor={`${(Math.floor(usageDayIndex(start, preview) / 7) + 0.5) / weeks * 100}%`}>
+      <div class="hint" bind:this={hint} aria-hidden="true" style={hintStyle}>
         <strong>{displayDate(preview)}</strong>
         <span>{summary(preview)}</span>
         {#if days?.get(preview)}
@@ -113,7 +138,9 @@
   .usage { display: contents; }
   /* Weeks share the available timeline width. Keep rows compact even for
      short periods; narrow calendars still shrink their cells together. */
-  .heatmap { grid-column: 2; width: 100%; min-width: 0; display: grid; position: relative; grid-template-columns: 32px minmax(0, 1fr); column-gap: 6px; row-gap: 3px; }
+  .heatmap { grid-column: 2; width: 100%; min-width: 0; display: grid; position: relative; grid-template-columns: 32px minmax(0, 1fr); column-gap: 6px; row-gap: 2px; }
+  .heatmap.comfortable { row-gap: 4px; }
+  .heatmap.compact-row { row-gap: 0; }
   .columns { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 2px; }
   .months { grid-column: 2; height: 17px; font-size:var(--font-label); color: var(--text-muted); white-space: nowrap; }
   .months span:nth-last-child(1) { justify-self: end; }
@@ -121,6 +148,7 @@
   .weekdays span { font-size:var(--font-label); line-height: 1; white-space: nowrap; align-self: center; }
   .days { grid-auto-flow: column; grid-template-rows: repeat(7, auto); align-self: start; }
   .day, .spacer { width: 100%; aspect-ratio: 1; max-height: 11px; min-width: 0; }
+  .heatmap.comfortable .day, .heatmap.comfortable .spacer { max-height: 14px; }
   .day { display: block; padding: 0; border: 1px solid transparent; border-radius: 2px; background: var(--plot-grid); cursor: pointer; }
   .day[data-level="1"] { background: var(--set-1); }
   .day[data-level="2"] { background: var(--set-2); }
@@ -130,7 +158,7 @@
   .pending .day { opacity: .55; }
   .day.current { border-color: var(--hairline); }
   .day:hover, .day:focus-visible, .day[aria-pressed="true"] { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 1; }
-  .hint { position: absolute; z-index: 4; pointer-events: none; bottom: calc(100% + 4px); left: clamp(0%, calc(var(--anchor) - 100px), max(0%, 100% - 215px)); display: grid; gap: 3px; width: max-content; max-width: min(215px, 100%); padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--plot-bg); color: var(--text); box-shadow: var(--glass-shadow); font-size:var(--font-label); overflow-wrap: anywhere; }
+  .hint { position: fixed; z-index: 20; box-sizing: border-box; pointer-events: none; display: grid; gap: 3px; width: max-content; max-width: min(224px, calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--hairline); background: var(--plot-bg); color: var(--text); box-shadow: var(--glass-shadow); font-size:var(--font-label); overflow-wrap: anywhere; }
   .hint span { color: var(--text-muted); }
   .day-detail { grid-column: 1 / -1; min-width: 0; padding: 8px 0 2px; border-top: 1px solid var(--hairline); gap: 6px; }
   .detail-title { justify-content: space-between; flex-wrap: wrap; }

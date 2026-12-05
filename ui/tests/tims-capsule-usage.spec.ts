@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { batch, fixtures, lab } from './fixtures/tims';
 import type { BatchOut, CapsuleOut, ScheduleItem } from '../src/lib/tims-api';
 import { expectTimsListFits } from './tims-layout';
+import { viewerKey } from '../src/lib/workspace-layout';
+import type { CapsuleViewPrefs } from '../src/lib/capsule-layout';
 
 const pageErrors = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -32,7 +34,7 @@ const day = (page: Page, date: string, set?: string) => card(page, set).locator(
 const latest = '2026-11-25';
 const earlier = '2025-11-29';
 type Read = { query: URLSearchParams; etag?: string; status: number; ms: number };
-async function start(page: Page, options: { total?: number; readOnly?: boolean; legacy?: boolean; theme?: string; catalog?: CapsuleOut[][]; extraLab?: boolean } = {}) {
+async function start(page: Page, options: { total?: number; readOnly?: boolean; legacy?: boolean; theme?: string; catalog?: CapsuleOut[][]; extraLab?: boolean; layoutPrefs?: string } = {}) {
   // Playwright's WebKit interception rejects fulfillment with a 304. Verify
   // conditional headers in both engines and exercise the 304 path in Chromium.
   const revalidatedStatus = page.context().browser()?.browserType().name() === 'webkit' ? 200 : 304;
@@ -70,6 +72,7 @@ async function start(page: Page, options: { total?: number; readOnly?: boolean; 
       }
     }
     let body: unknown = fixtures[url.pathname + url.search] ?? fixtures[url.pathname] ?? [], status = 200;
+    if (url.pathname.endsWith('/blank-history') || url.pathname.endsWith('/blank-series') || url.pathname === '/v1/tims/capsule-blank-series') body = { items: [] };
     if (url.pathname === '/v1/tims/capsule-sets') {
       catalogReads.push({ etag: req.headers()['if-none-match'], ms: performance.now() - requestStarted });
       headers.ETag = `"catalog-${catalogVersion}"`;
@@ -109,10 +112,14 @@ async function start(page: Page, options: { total?: number; readOnly?: boolean; 
     else if (url.pathname === '/v1/tims/batches') body = [batch];
     await route.fulfill({ status, headers, ...(status === 304 ? {} : { json: body }) });
   });
-  await page.addInitScript(({ theme }) => {
-    localStorage.setItem('upbstudio.settings', JSON.stringify({ mode: 'server', lastTab: 'tims', theme, themeChosen: true }));
+  await page.addInitScript(({ theme, layoutPrefs, prefsKey }) => {
+    if (!sessionStorage.getItem('capsule-usage-initialized')) {
+      localStorage.setItem('upbstudio.settings', JSON.stringify({ mode: 'server', lastTab: 'tims', theme, themeChosen: true,
+        ...(layoutPrefs === undefined ? {} : { viewerWorkspaces: { [prefsKey]: layoutPrefs } }) }));
+      sessionStorage.setItem('capsule-usage-initialized', 'true');
+    }
     sessionStorage.setItem('upbstudio.token:http://localhost:8000', 'invented-usage-token');
-  }, { theme: options.theme ?? 'light' });
+  }, { theme: options.theme ?? 'light', layoutPrefs: options.layoutPrefs, prefsKey: viewerKey('http://localhost:8000', 'invented-account', 'tims-capsule-sets') });
   await page.goto('./?server=http://localhost:8000');
   if (options.readOnly) await page.getByLabel('View as', { exact: true }).selectOption('invented-viewer');
   await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Capsule sets', exact: true }).click();
@@ -360,6 +367,8 @@ test('archive requires confirmation, keeps history and color, restores and updat
   await expect.poll(() => state.mutations.length).toBe(1);
   expect(state.mutations[0].body).toEqual({ active: false });
   const defaults = history(page).getByRole('button', { name: 'Add BSU-IGL defaults' });
+  const more = history(page).getByRole('button', { name: 'More capsule set actions', exact: true });
+  if (await more.isVisible()) await more.click();
   await defaults.click();
   const seed = page.getByRole('dialog', { name: 'Add BSU-IGL defaults' }); await expect(seed).not.toContainText('Krogh K');
   await seed.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -620,3 +629,138 @@ test('capsule heatmaps are visible by default and render only ten sets per page'
  const state=await start(page,{catalog:[catalog]});await loaded(page);await expect(history(page).getByRole('article')).toHaveCount(10);await expect(card(page).locator('.heatmap')).toBeVisible();await expect(history(page).getByRole('button',{name:/Usage calendar/})).toHaveCount(0);
  await history(page).getByRole('button',{name:'Next sets',exact:true}).click();await expect(history(page).getByRole('article')).toHaveCount(10);await expect(history(page).getByRole('article').first()).toContainText('Demo set 10');expect(state.writes).toEqual([]);expect(state.reads).toHaveLength(1);
 });
+
+const fourSets = eightSets.filter(set => set.active).slice(0, 4);
+async function savedLayout(page: Page): Promise<CapsuleViewPrefs | null> {
+  return page.evaluate(key => {
+    const raw = JSON.parse(localStorage.getItem('upbstudio.settings') ?? '{}').viewerWorkspaces?.[key];
+    return raw ? JSON.parse(raw) : null;
+  }, viewerKey('http://localhost:8000', 'invented-account', 'tims-capsule-sets'));
+}
+async function reloadCapsules(page: Page) {
+  await page.reload();
+  await page.getByRole('navigation', { name: 'TIMS sections' }).getByRole('button', { name: 'Capsule sets', exact: true }).click();
+  await expect(card(page)).toBeVisible(); await loaded(page);
+}
+const split = (page: Page) => history(page).getByTestId('capsule-split').getByRole('separator');
+const usageHeight = (page: Page) => history(page).getByRole('region', { name: 'Capsule usage', exact: true }).evaluate(node => node.clientHeight);
+
+test('four expanded sets fit without inner scrolling at 1512×982', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  const state = await start(page, { catalog: [fourSets] }); await loaded(page);
+  await expect(history(page).getByTestId('blank-empty-state')).toBeVisible();
+  await expect(history(page).getByRole('article')).toHaveCount(4);
+  await expect.poll(() => history(page).getByRole('region', { name: 'Capsule usage', exact: true }).evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    return node.scrollTop === 0 && node.scrollHeight <= node.clientHeight + 1 &&
+      [...node.querySelectorAll('article')].every(row => {
+        const box = row.getBoundingClientRect(); return box.top >= bounds.top && box.bottom <= bounds.bottom + 1;
+      });
+  })).toBe(true);
+  expect(state.reads).toHaveLength(1); expect(state.writes).toEqual([]);
+});
+
+test('density changes cell height, and collapsed sets and density survive reload', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  const state = await start(page, { catalog: [fourSets] }); await loaded(page);
+  const cell = day(page, latest), compact = (await cell.boundingBox())!.height;
+  await history(page).getByTestId('capsule-density').getByRole('radio', { name: 'Comfortable', exact: true }).click();
+  await expect.poll(async () => (await cell.boundingBox())!.height).toBeGreaterThan(compact + 1);
+  const collapse = card(page).getByTestId('capsule-set-collapse');
+  await collapse.click(); await expect(collapse).toHaveAttribute('aria-expanded', 'false');
+  await expect(card(page).locator('.heatmap')).toHaveCount(0);
+  await expect.poll(() => savedLayout(page)).toMatchObject({ density: 'comfortable', collapsed: [sets[0].id] });
+  await reloadCapsules(page);
+  await expect(card(page).getByTestId('capsule-set-collapse')).toHaveAttribute('aria-expanded', 'false');
+  await expect(history(page).getByRole('radio', { name: 'Comfortable', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await card(page).getByTestId('capsule-set-collapse').click();
+  await expect(card(page).locator('.heatmap')).toHaveCount(1);
+  await expect.poll(() => savedLayout(page)).toMatchObject({ collapsed: [] });
+  expect(state.writes).toEqual([]);
+});
+
+test('splitter drag and keyboard persist, clamp at limits, and double-click and Home reset', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+  const state = await start(page, { catalog: [fourSets] }); await loaded(page);
+  await expect(history(page).getByTestId('blank-empty-state')).toBeVisible();
+  const before = await usageHeight(page), box = (await split(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 60, { steps: 6 }); await page.mouse.up();
+  await expect.poll(() => usageHeight(page)).toBeLessThan(before - 40);
+  await expect.poll(async () => (await savedLayout(page))?.split).toEqual(expect.any(Number));
+  const dragged = (await savedLayout(page))!.split!, draggedHeight = await usageHeight(page);
+  await reloadCapsules(page);
+  await expect.poll(() => usageHeight(page)).toBeCloseTo(draggedHeight, -1);
+  await split(page).focus(); await split(page).press('ArrowUp');
+  await expect.poll(async () => (await savedLayout(page))?.split ?? 1).toBeLessThan(dragged);
+  const keyed = (await savedLayout(page))!.split!;
+  await reloadCapsules(page);
+  await expect.poll(async () => Math.abs(Number(await split(page).getAttribute('aria-valuenow')) - keyed)).toBeLessThanOrEqual(0.006);
+  await split(page).press('Shift+ArrowDown');
+  await expect.poll(async () => (await savedLayout(page))?.split ?? 0).toBeGreaterThan(keyed);
+  for (let i = 0; i < 30; i++) await split(page).press('Shift+ArrowDown');
+  expect((await savedLayout(page))!.split).toBeLessThanOrEqual(0.85);
+  expect(Number(await split(page).getAttribute('aria-valuenow'))).toBeLessThanOrEqual(Number(await split(page).getAttribute('aria-valuemax')));
+  for (let i = 0; i < 30; i++) await split(page).press('Shift+ArrowUp');
+  expect((await savedLayout(page))!.split).toBeGreaterThanOrEqual(0.15);
+  await split(page).dblclick(); await expect.poll(() => savedLayout(page)).toMatchObject({ split: null });
+  await reloadCapsules(page); await expect.poll(() => usageHeight(page)).toBeCloseTo(before, -1);
+  await split(page).press('ArrowUp'); await split(page).press('Home');
+  await expect.poll(() => savedLayout(page)).toMatchObject({ split: null });
+  expect(state.writes).toEqual([]);
+});
+
+test('view-as layout controls never change saved owner preferences', async ({ page }) => {
+  const prefs = { version: 1, split: 0.5, density: 'compact', collapsed: [] };
+  const state = await start(page, { readOnly: true, layoutPrefs: JSON.stringify(prefs) }); await loaded(page);
+  await history(page).getByRole('radio', { name: 'Comfortable', exact: true }).click();
+  await card(page).getByTestId('capsule-set-collapse').click();
+  await split(page).press('ArrowDown'); await split(page).dblclick();
+  expect(await savedLayout(page)).toEqual(prefs); expect(state.writes).toEqual([]);
+});
+
+for (const [width, height] of [[1280, 800], [1512, 982], [2560, 1440]]) for (const theme of ['light', 'dark']) {
+  test(`capsule layout controls, hints and header fit ${width}×${height} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = await start(page, { theme, catalog: [fourSets] }); await loaded(page);
+    await expect(history(page).getByTestId('blank-empty-state')).toBeVisible();
+    const more = history(page).getByRole('button', { name: 'More capsule set actions', exact: true });
+    if (width === 1280) {
+      await expect(more).toBeVisible(); await more.click();
+      const popup = history(page).getByRole('dialog', { name: 'More capsule set actions', exact: true });
+      await expect(popup.getByRole('button', { name: 'Add BSU-IGL defaults', exact: true })).toBeVisible();
+      const box = (await popup.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(8); expect(box.x + box.width).toBeLessThanOrEqual(width - 7);
+      expect(box.y + box.height).toBeLessThanOrEqual(height - 7);
+      await popup.getByRole('button').focus(); await page.keyboard.press('Escape');
+      await expect(popup).not.toBeVisible(); await expect(more).toBeFocused();
+      await more.click(); await popup.getByRole('button').click();
+      const confirm = page.getByRole('dialog', { name: 'Add BSU-IGL defaults', exact: true });
+      await expect(confirm).toBeVisible(); await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
+    const actions = await history(page).locator('.set-toolbar button, .set-toolbar label').evaluateAll(nodes => {
+      const header = nodes[0].closest('header')!.getBoundingClientRect();
+      return nodes.filter(n => n.getClientRects().length).map(n => {
+        const r = n.getBoundingClientRect(); return { left: r.left - header.left, right: header.right - r.right, top: r.top - header.top, bottom: header.bottom - r.bottom, overflow: n.scrollWidth - n.clientWidth };
+      });
+    });
+    for (const action of actions) for (const [key, value] of Object.entries(action)) {
+      if (key === 'overflow') expect(value).toBeLessThanOrEqual(1); else expect(value).toBeGreaterThanOrEqual(-1);
+    }
+    for (const density of ['Compact', 'Comfortable']) {
+      await history(page).getByRole('radio', { name: density, exact: true }).click();
+      await expectTimsListFits(page);
+      for (const area of [history(page), history(page).getByRole('region', { name: 'Capsule usage', exact: true }), history(page).getByTestId('blank-history')]) {
+        expect(await area.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    }
+    const cell = day(page, '2026-11-12'); await cell.focus();
+    const hint = card(page).locator('.hint'); await expect(hint).toBeVisible();
+    const hintBox = (await hint.boundingBox())!;
+    expect(hintBox.x).toBeGreaterThanOrEqual(7); expect(hintBox.y).toBeGreaterThanOrEqual(7);
+    expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(width - 7); expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(height - 7);
+    await cell.press('Enter'); await expect(card(page).locator('.day-detail')).toBeVisible();
+    await cell.press('Escape'); await expect(card(page).locator('.day-detail')).toHaveCount(0);
+    expect(state.writes).toEqual([]);
+  });
+}
