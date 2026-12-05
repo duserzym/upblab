@@ -503,7 +503,7 @@
             </div>
           {/if}
         {/each}
-        <button class="chip" data-testid="sample-overview-button" onclick={() => sampleOverview = overviewParent()}>Samples</button>
+        <button class="chip" data-testid="sample-overview-button" title="Every sample in this session" onclick={() => sampleOverview = overviewParent()}>Overview</button>
       </div>
     {/if}
   </div>
