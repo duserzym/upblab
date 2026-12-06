@@ -52,6 +52,16 @@ mod tests {
         let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = l.local_addr().unwrap().port();
         assert!(!is_free(port));
+    }
+
+    #[test]
+    fn released_unconnected_port_is_free() {
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = l.local_addr().unwrap().port();
+        // Do not probe while listening here: is_free opens a TCP connection.
+        // Dropping a listener with that connection still queued does not
+        // guarantee the port is immediately reusable on macOS. Test release
+        // separately, without leaving connection teardown in the fixture.
         drop(l);
         assert!(is_free(port), "port {port} should be free once released");
     }

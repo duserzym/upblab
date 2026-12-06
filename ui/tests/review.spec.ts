@@ -141,7 +141,24 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
     test('defaults follow the board width, with two rows and stored-only thermometry', async ({ page }) => {
       const board = page.getByTestId('geochem-board');
       await expect(board).toBeVisible();
-      const boardWidth = Math.floor((await board.boundingBox())!.width);
+      // The grid fills the board's content box. The board's outer box also
+      // includes its stable scrollbar gutter, which varies by OS settings.
+      const grid = board.locator('.grid');
+      const expectDefaultColumns = async () => {
+        await expect.poll(async () => {
+          // Read layout and rendered state together, after each resize.
+          return board.evaluate(element => {
+            const width = Math.floor(element.querySelector('.grid')!.getBoundingClientRect().width);
+            const expected = width >= 880 ? 3 : 2;
+            return {
+              columnsFollowWidth: element.getAttribute('data-columns') === String(expected),
+              twoRows: element.querySelectorAll('[data-testid="geochem-panel"]').length === expected * 2,
+            };
+          });
+        }).toEqual({ columnsFollowWidth: true, twoRows: true });
+      };
+      await expectDefaultColumns();
+      const boardWidth = Math.floor((await grid.boundingBox())!.width);
       const columns = boardWidth >= 880 ? 3 : 2;
       await expect(board).toHaveAttribute('data-columns', String(columns));
       await expect(page.getByTestId('geochem-panel')).toHaveCount(columns * 2);
@@ -160,12 +177,20 @@ for (const [width, height] of [[1440, 900], [1280, 800]]) {
       const sem = page.getByRole('checkbox', { name: 'SEM images', exact: true });
       for (const enabled of [true, false]) {
         await sem.setChecked(enabled);
-        await expect.poll(async () => {
-          const measured = Math.floor((await board.boundingBox())!.width);
-          const expected = measured >= 880 ? 3 : 2;
-          return await board.getAttribute('data-columns') === String(expected) && await page.getByTestId('geochem-panel').count() === expected * 2;
-        }).toBe(true);
+        await expectDefaultColumns();
       }
+      // Exercise the content/outer-box distinction even with overlay scrollbars:
+      // an 880 px outer box with a border has less than 880 px for the grid.
+      await board.evaluate(element => {
+        Object.assign(element.style, {
+          width: '880px', maxWidth: '100%', alignSelf: 'flex-start',
+          boxSizing: 'border-box', borderRight: '16px solid transparent',
+        });
+      });
+      await expect.poll(async () => Math.floor((await grid.boundingBox())!.width)).toBeLessThan(880);
+      await expectDefaultColumns();
+      await expect(board).toHaveAttribute('data-columns', '2');
+      await expect(page.getByTestId('geochem-panel')).toHaveCount(4);
     });
     test('quantity chips change axes, keyboard picking works, and the board persists', async ({ page }) => {
       let first = page.getByTestId('geochem-panel').first();
