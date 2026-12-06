@@ -42,10 +42,10 @@ test('idle button has a version tooltip, no badge and an exact accessible name',
   await preview(page, 'idle');
   const button = page.getByTestId('check-updates');
   await expect(button).toHaveAccessibleName('Check for updates');
-  await expect(button).toHaveAttribute('title', new RegExp(`Check for updates\\. UPb Lab v${version.replaceAll('.', '\\.')}`));
+  await expect(button).toHaveAttribute('title', new RegExp(`Check for updates and open update actions\\. UPb Lab v${version.replaceAll('.', '\\.')}`));
   await expect(button).not.toHaveAttribute('data-badge');
   await expect(button.locator('.dot')).toHaveCount(0);
-  await expect(page.locator('header').getByTestId('app-version')).toHaveText(`v${version}`);
+  await expect(page.locator('header').getByTestId('check-updates')).toHaveText(`v${version}`);
   // Opening without a manual check exposes the idle wording.
   await page.getByTestId('check-updates-popover').evaluate((element) => (element as HTMLElement).showPopover());
   await expect(page.getByTestId('check-updates-popover').getByRole('status')).toHaveText(`Current version: v${version}`);
@@ -61,7 +61,6 @@ for (const [width, height] of [[1512, 982], [1440, 900], [1280, 800], [1024, 640
     await expect(button).toHaveAttribute('data-badge', 'true');
     await expect(button.locator('.dot')).toBeVisible();
     await insideViewport(page, button);
-    await insideViewport(page, page.getByTestId('app-version'));
     await button.click();
     await expect(popup).toContainText('Update available: v0.2.0');
     await expect(popup).toContainText(`UPb Lab v${version}`);
@@ -133,11 +132,16 @@ test('Download and Restart use the shared updater and settings link opens the ex
   await preview(page, 'available');
   await page.getByTestId('check-updates').click();
   const popup = page.getByTestId('check-updates-popover');
+  const button = page.getByTestId('check-updates');
+  const initialWidth = (await button.boundingBox())!.width;
   await popup.getByRole('button', { name: 'Download', exact: true }).click();
   await expect(popup).toContainText('v0.2.0 is ready');
+  expect((await button.boundingBox())!.width).toBe(initialWidth);
   await expect(page.getByTestId('check-updates')).toHaveAttribute('data-badge', 'true');
   await popup.getByRole('button', { name: 'Restart to update' }).click();
   await expect(popup).toContainText('Installing v0.2.0 and restarting…');
+  expect((await button.boundingBox())!.width).toBe(initialWidth);
+  await expect(button).toHaveText(`v${version}`);
   await popup.getByRole('link', { name: 'Update settings…' }).click();
   await expect(popup).toBeHidden();
   await expect(page.getByTestId('updates-panel')).toBeInViewport({ ratio: 0.9 });

@@ -74,12 +74,11 @@
 
 <svelte:window onresize={() => { if (open) position(); if (updater.whatsNewOpen) position(whatsNew); }} />
 
-<span class="chip small muted version" data-testid="app-version" title="Current version">v{updater.version}</span>
 <button
   bind:this={button}
-  class="tab icon"
+  class="tab"
   aria-label="Check for updates"
-  title="Check for updates. UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : `. Status: ${view.text}`}{updater.standards.warning ? '. Standards warning' : ''}"
+  title="Check for updates and open update actions. UPb Lab v{updater.version}{updater.status.kind === 'idle' ? '' : `. Status: ${view.text}`}{updater.standards.warning ? '. Standards warning' : ''}"
   data-testid="check-updates"
   data-badge={view.badge ? 'true' : undefined}
   aria-busy={view.busy}
@@ -88,6 +87,7 @@
   popovertarget="check-updates-popover"
   onclick={() => { if (!popup.matches(':popover-open')) void check(true); }}
 >
+  <span>v{updater.version}</span>
   <svg class:busy={view.busy} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M20 7a8 8 0 0 0-14-2L3 8m0-5v5h5M4 17a8 8 0 0 0 14 2l3-3m0 5v-5h-5" />
   </svg>
@@ -144,8 +144,9 @@
 </div>
 
 <style>
-  button.tab { position: relative; flex: none; width: var(--control-height); height: var(--control-height); padding: 0; }
-  .version { flex: none; cursor: default; }
+  /* Only the running version sizes the control; status stays in the popover. */
+  button.tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; width: max-content; height: var(--control-height); padding: 0 var(--space-2); }
+  svg { flex: none; }
   .error-details { user-select: text; -webkit-user-select: text; }
   .dot { position: absolute; width: 6px; height: 6px; top: 2px; right: 2px; background: var(--accent); }
   .dot.warning { background: var(--warning); }

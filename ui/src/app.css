@@ -151,7 +151,6 @@ body { min-height: 0; overflow-y: hidden; overflow-x: clip; }
 .bar:not([data-fit="0"]) .tabs .tab { padding-inline:6px; gap:4px; }
 .bar:not([data-fit="0"]) .account { max-width:8rem; }
 .bar:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .brand-name { display:none; }
-.bar:is([data-fit="4"],[data-fit="5"]) .version { display:none; }
 .bar:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .shell-scope:not(:popover-open) { display:none; }
 .bar:is([data-fit="3"],[data-fit="4"]):has(.view-as-control) .scope-more { display:inline-flex; align-items:center; justify-content:center; width:var(--control-height); padding:0; flex:none; }
 /* Keep icons and names together until the compact named tabs cannot fit. */

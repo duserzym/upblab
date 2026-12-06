@@ -152,7 +152,7 @@ test('compact chrome keeps tab names, a recognizable account and exactly one ove
   const bar=page.locator('header.bar');
   await expect.poll(()=>bar.locator('.tab-label').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().width>0).length)).toBe(7);
   await expect(bar.locator('.account-avatar')).not.toBeEmpty();
-  if(width>=1280)await expect(bar.getByTestId('app-version')).toBeVisible();
+  if(width>=1280)await expect(bar.getByTestId('check-updates')).toBeVisible();
   // Read count and state atomically so a valid presentation change cannot strand a locator
   // for the previous control between isVisible() and a text assertion.
   await expect.poll(()=>bar.evaluate(el=>{

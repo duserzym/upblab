@@ -58,7 +58,7 @@ async function setup(page: Page, desktop: boolean, theme: string, options: { can
     addEventListener('message', e => { if(e.data.id === 'scope-read' && e.data.ok) window.scopes.push(e.data.result); });
   </script></body></html>` }));
   // The fake host must report a real version: returning null for the native
-  // version command used to leave a narrower "v" chip and mask the web failure.
+  // version command used to leave a narrower "v" label and mask the web failure.
   if (desktop) await page.addInitScript(installFakeTauri, { store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'home', theme, themeChosen: true }, signedIn: true, accountName, appVersion, peopleAllowed: true, canViewAs: options.canViewAs ?? true, apiPassthrough: true, renderModules: true, studioFound: true });
   else await page.addInitScript(({ theme }) => {
     localStorage.setItem('upbstudio.settings', JSON.stringify({ mode: 'server', lastTab: 'home', theme, themeChosen: true }));
@@ -66,7 +66,7 @@ async function setup(page: Page, desktop: boolean, theme: string, options: { can
   }, { theme });
   await page.goto(desktop ? './' : './?server=http://localhost:8000');
   await expect(page.getByTestId('session-card')).toHaveCount(2);
-  await expect(page.locator('header.bar').getByTestId('app-version')).toHaveText(`v${appVersion}`);
+  await expect(page.locator('header.bar').getByTestId('check-updates')).toHaveText(`v${appVersion}`);
   return { requests, holdOld: () => { hold = true; }, release: () => { hold = false; releaseOld?.(); } };
 }
 
@@ -122,10 +122,10 @@ async function expectHeaderLayout(page: Page, viewing = false) {
   const header = page.locator('header.bar');
   await expect(header.getByRole('tab')).toHaveCount(7);
   await expect(header.getByTestId('check-updates')).toBeVisible();
-  const stage=Number(await header.getAttribute('data-fit')),version=header.getByTestId('app-version');
+  const stage=Number(await header.getAttribute('data-fit')),version=header.getByTestId('check-updates');
   expect(stage).toBeGreaterThanOrEqual(0);expect(stage).toBeLessThanOrEqual(5);
-  if(stage<=3)await expect(version).toBeVisible();else await expect(version).toBeHidden();
-  if (page.viewportSize()!.width > 1100) await expect(version).toBeVisible();
+  await expect(version).toBeVisible();
+  await expect(version).toHaveText(`v${appVersion}`);
   await expect(header.locator('.account-name')).toHaveText(accountName);
   const scope=await scopeControls(page);
   await expect(viewing ? scope.getByTestId('view-as-banner') : scope.getByLabel('View as', { exact: true })).toBeVisible();
