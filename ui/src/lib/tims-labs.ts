@@ -6,4 +6,4 @@ export const uploadLabs = <T extends LabRight>(labs: T[], superuser = false): T[
 export const chooseTimsLab = (labs: LabRight[], saved = '') => labs.find(lab => lab.id === saved)?.id ?? labs[0]?.id ?? '';
 
 /** Identity publishes every fresh lab answer, including Home and upload reads. */
-export const labRightsFeed: { sequence: number; receive?: (items: LabRight[], replace: boolean, sequence: number) => void } = { sequence: 0 };
+export const labRightsFeed: { sequence: number; forbidden?: (refresh: boolean) => void; receive?: (items: LabRight[], replace: boolean, sequence: number) => void } = { sequence: 0 };

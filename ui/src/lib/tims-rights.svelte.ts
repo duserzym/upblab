@@ -13,11 +13,22 @@ export class TimsRights {
   private answerRevision = 0;
   private freshSource = '';
   private latestFirstPage = 0;
+  private checkedAt: number | null = null;
+  private pending: { source: string; promise: Promise<void> } | null = null;
   private refused = $state<Record<string, string>>({});
   private current() { return JSON.stringify([identity.target?.server, identity.account?.id ?? identity.account?.username, identity.revision]); }
-  async load() {
-    const source = this.current(), gen = ++this.generation, answer = this.answerRevision;
-    if (source !== this.source) { this.labs = []; this.refused = {}; }
+  load({ force = false } = {}): Promise<void> {
+    const source = this.current();
+    if (!force && this.pending?.source === source) return this.pending.promise;
+    if (!force && source === this.source && this.checkedAt !== null && Date.now() - this.checkedAt < 60_000) return Promise.resolve();
+    const promise = this.readLabs(source);
+    this.pending = { source, promise };
+    void promise.finally(() => { if (this.pending?.promise === promise) this.pending = null; });
+    return promise;
+  }
+  private async readLabs(source: string) {
+    const gen = ++this.generation, answer = this.answerRevision;
+    if (source !== this.source) { this.labs = []; this.refused = {}; this.checkedAt = null; }
     this.source = source; this.error = '';
     try {
       const page = await firstPage<LabRight>('/v1/labs');
@@ -26,12 +37,22 @@ export class TimsRights {
         if (!page.cached) this.freshSource = source;
       }
     } catch (error) { if (source === this.current() && gen === this.generation && answer === this.answerRevision) { this.labs = []; this.error = String(error); } }
+    finally { if (source === this.current() && gen === this.generation) this.checkedAt = Date.now(); }
+  }
+  refreshAfterForbidden(refresh = true) {
+    // Ignore rights replies already in flight when access was refused.
+    this.latestFirstPage = labRightsFeed.sequence + 1;
+    this.checkedAt = null; this.generation++; this.answerRevision++;
+    this.labs = []; this.freshSource = this.current();
+    // A refused labs read invalidates access without recursively reading labs.
+    if (!refresh) { this.pending = null; this.error = 'Server returned 403: Lab access was refused.'; return Promise.resolve(); }
+    return this.load({ force: true });
   }
   /** A fresh first page replaces rights, so omitted/revoked labs cannot survive. */
   rememberLabs(labs: LabRight[], replace = false, sequence?: number) {
     if (sequence !== undefined) {
       if (sequence < this.latestFirstPage) return;
-      if (replace) this.latestFirstPage = sequence;
+      if (replace) { this.latestFirstPage = sequence; this.checkedAt = Date.now(); }
       this.freshSource = this.current();
     }
     if (this.source !== this.current()) { this.labs = []; this.refused = {}; }
@@ -57,3 +78,4 @@ export class TimsRights {
 export const timsRights = new TimsRights();
 
 labRightsFeed.receive = (labs, replace, sequence) => timsRights.rememberLabs(labs, replace, sequence);
+labRightsFeed.forbidden = refresh => { void timsRights.refreshAfterForbidden(refresh); };

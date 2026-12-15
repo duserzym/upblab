@@ -88,7 +88,7 @@
   $effect(() => { void identity.revision; void identity.target?.server; untrack(() => appWatch.syncSource()); });
   onMount(() => connectivity.start(() => identity.get('/v1/accounts/me'), () => {
     queueMicrotask(() => {
-      if (identity.signedIn) void timsRights.load();
+      if (identity.signedIn) void timsRights.load({ force: true });
       void overview.load({ force: true });
       if (shell.view === 'review') void review.load({ quiet: true });
     });

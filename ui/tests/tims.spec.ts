@@ -24,13 +24,14 @@ type Write = { method: string; path: string; body: Record<string, unknown>; idem
 const writes = (page: Page) => page.evaluate(() => (window as unknown as { __fake: { writes: Write[] } }).__fake.writes);
 const labProtocolsPath = `/v1/tims/column-protocols?limit=2&lab=${lab}`;
 async function start(page: Page, options: Partial<FakeOptions> = {}) {
+  const uploadLabs = { '/v1/labs?limit=200': options.fixtures?.['/v1/labs'] ?? fixtures['/v1/labs'] };
   const scoped = Object.fromEntries(Object.entries({ ...fixtures, [labProtocolsPath]: [] }).map(([path, value]) => {
     const paged = ['/v1/labs', '/v1/accounts', '/v1/tims/spikes'].includes(path) ? `${path}?limit=500` : path;
     return [`${paged}${paged.includes('?') ? '&' : '?'}as=invented-viewer`, value];
   }));
   await routeTimsAtlas(page);
   await page.route('**/modules/manifest.json', route => route.fulfill({ json: { modules: [] } }));
-  await page.addInitScript(installFakeTauri, { signedIn: true, canViewAs: true, ...options, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims', ...options.store }, fixtures: { ...fixtures, [labProtocolsPath]: [], ...scoped, ...options.fixtures } });
+  await page.addInitScript(installFakeTauri, { signedIn: true, canViewAs: true, ...options, store: { mode: 'server', serverUrl: 'http://localhost:8000', lastTab: 'tims', ...options.store }, fixtures: { ...fixtures, ...uploadLabs, [labProtocolsPath]: [], ...scoped, ...options.fixtures } });
   await page.goto('./');
   await expect(page.getByRole('tab', { name: 'TIMS', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('region', { name: 'Batch list', exact: true })).toBeVisible();
@@ -1167,7 +1168,9 @@ test('Refine falls back to the atlas grain when the source has no spot', async (
 });
 
 test('refine polling pauses when hidden and stops after 10 minutes', async ({ page }) => {
-  await page.clock.install();
+  const clockStart = Date.now();
+  await page.clock.install({ time: clockStart });
+  await page.clock.setFixedTime(clockStart);
   await start(page, { fixtures: correctionFixtures }); await openBatch(page);
   await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   await page.getByRole('region', { name: 'Capsule details' }).getByRole('button', { name: 'Refine in GrainAtlas', exact: true }).click();
@@ -1294,9 +1297,11 @@ for (const { width, height, theme } of [
   await expect(view.getByRole('region', { name: 'Lab column protocols', exact: true })).toContainText(inventedProtocol.text);
   await nav.getByRole('button', { name: 'Capsule sets', exact: true }).click();
   await expect(view.getByRole('button', { name: 'New capsule set', exact: true })).toBeDisabled();
-  const { detail } = await openSpikes(page);
+  const { detail, composition } = await openSpikes(page);
+  await detail.getByRole('row', { name: /^View v3/ }).click();
+  await expect(composition).toContainText(labVersion.notes);
   await detail.getByText('Edit status and notes', { exact: true }).click();
-  await expect(detail.getByLabel('Version status', { exact: true })).toBeDisabled();
+  await expect(detail.getByRole('combobox', { name: 'Version status', exact: true })).toBeDisabled();
   await expect(detail.getByLabel('Version notes', { exact: true })).toBeDisabled();
   await expect(detail.getByRole('button', { name: 'Save version here', exact: true })).toBeDisabled();
   await nav.getByRole('button', { name: 'Import pick notes', exact: true }).click();
@@ -1328,14 +1333,17 @@ test('TIMS Edit grant saves ordinary records and uploads while owner settings st
 });
 
 test('a fresh lab answer downgrades and revokes a grant without restoring a stale saved lab', async ({ page }) => {
+  await page.clock.install();
   await start(page, { fixtures: { '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: null, can_edit: true }] } });
   await openBatch(page); await page.getByRole('button', { name: 'Edit batch', exact: true }).click();
   await reply(page, '/v1/labs?limit=500', 200, [{ id: lab, name: 'Invented lab', my_role: null, can_edit: false }]);
+  await page.clock.setFixedTime(new Date(clockStart + 60_001));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByLabel('Batch notes', { exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save batch here', exact: true })).toBeDisabled();
   await expect(page.getByTestId('tims-view')).toContainText('You have view access');
   await reply(page, '/v1/labs?limit=500', 200, []);
+  await page.clock.setFixedTime(new Date(clockStart + 120_002));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('heading', { name: 'No TIMS labs', exact: true })).toBeVisible();
   await expect(page.getByLabel('Batch notes', { exact: true })).toHaveCount(0);

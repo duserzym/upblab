@@ -16,27 +16,30 @@
   let input = $state<HTMLInputElement>(), folder = $state<HTMLInputElement>();
   const source = $derived(JSON.stringify([identity.revision, identity.authentication, identity.target?.server]));
   const eligible = $derived(uploadLabs(labs, identity.account?.is_superuser).filter(l => timsRights.canEdit(l.id)));
-  $effect(() => { if (lab && !eligible.some(l => l.id === lab)) lab = ''; });
+  // Rights can arrive after the destination page, or change on another screen.
+  $effect(() => {
+    if (eligible.length === 1) lab = eligible[0].id;
+    else if (lab && !eligible.some(l => l.id === lab)) lab = '';
+  });
+  let checkedAt: number | null = null;
   const completed = $derived(timsUpload.rows.filter(r => r.state === 'stored' || r.state === 'duplicate already stored').length);
   const failed = $derived(timsUpload.rows.filter(r => r.state === 'failed').length);
   const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `Stored ${completed} of ${timsUpload.rows.length} files.${failed ? ` Failed: ${failed}.` : timsUpload.busy ? ' Uploading.' : ''}` : 'Choose files or a folder'));
   const detail = 'Original bytes are hashed and stored unchanged. Uploads need a connection. Keep originals; retry here or reselect after reopening to resume.';
-  $effect(() => { void source; untrack(() => { timsUpload.syncIdentity(); labs=[]; labNames={}; lab=''; cursor=null; error=''; authError=false; busy=false; showQueue=false; }); });
+  $effect(() => { void source; untrack(() => { timsUpload.syncIdentity(); checkedAt=null; labs=[]; labNames={}; lab=''; cursor=null; error=''; authError=false; busy=false; showQueue=false; }); });
   let loaded = '';
   $effect(() => { const owner=source; if(!active) { loaded=''; return; } if(identity.signedIn) untrack(() => { if(loaded!==owner) { loaded=owner; void loadLabs(); } }); });
 
-  async function loadLabs(more=false) {
+  async function loadLabs(more=false, force=false) {
+    if (busy || !more && !force && checkedAt !== null && Date.now()-checkedAt < 60_000) return;
     const owner=source; busy=true; error=''; authError=false;
     try {
       const p=await resultPage<(typeof labs)[number]>('/v1/labs', {}, more ? cursor??undefined : undefined);
       if(owner!==source)return;
       labs=more ? [...labs,...p.items] : p.items; cursor=p.next;
       labNames=Object.fromEntries(labs.map(l=>[l.id,l.name||l.handle||l.id]));
-      const choices=eligible;
-      if(choices.length===1)lab=choices[0].id;
-      else if(!choices.some(l=>l.id===lab))lab='';
     } catch(e) { if(owner===source) { error=e instanceof Error ? e.message : String(e); authError=e instanceof ApiReadError && e.status===401; } }
-    finally { if(owner===source)busy=false; }
+    finally { if(owner===source) { busy=false; checkedAt=Date.now(); } }
   }
   function add(files:EvidenceSource[], destination=lab) {
     try { if (!eligible.some(l => l.id === destination)) throw new Error('TIMS editing access is required to upload to this lab.'); timsUpload.add(files,destination); error=''; showQueue=true; }
@@ -78,7 +81,7 @@
   <div class="upload-status" class:warning={!!error||failed>0} role="status" aria-label="TIMS upload status" data-testid="tims-upload-status">
     <span title={status}>{status}</span>
     {#if !identity.signedIn || authError}<button onclick={()=>void signIn()}>Sign in</button>
-    {:else if error || (!busy && !eligible.length && !cursor)}<button disabled={busy} onclick={()=>void loadLabs()}>Retry</button>{/if}
+    {:else if error || (!busy && !eligible.length && !cursor)}<button disabled={busy} onclick={()=>void loadLabs(false,true)}>Retry</button>{/if}
     {#if cursor}<button disabled={busy} onclick={()=>void loadLabs(true)}>Load more labs</button>{/if}
     {#if timsUpload.rows.length}<button aria-expanded={showQueue} aria-controls="tims-upload-queue" onclick={()=>showQueue=!showQueue}>{showQueue ? 'Hide queue' : 'Show queue'}</button>{/if}
   </div>

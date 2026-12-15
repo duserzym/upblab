@@ -3,7 +3,7 @@ import type { AuthState } from './platform';
 
 vi.mock('./platform', () => ({
   isDesktop: true,
-  desktopAuth: { restore: vi.fn(), get: vi.fn(), logout: vi.fn() },
+  desktopAuth: { restore: vi.fn(), get: vi.fn(), write: vi.fn(), logout: vi.fn() },
   logInfo: vi.fn(async () => {}),
   logWarn: vi.fn(async () => {}),
 }));
@@ -103,4 +103,24 @@ it('publishes fresh lab answers from any screen but never cached, offline-copy o
     await identity.get('/v1/labs?limit=200');
     expect(receive).not.toHaveBeenCalled();
   } finally { oversight.reset(); labRightsFeed.receive = previous; }
+});
+
+it('refreshes rights immediately after read or write 403s, without looping on a refused labs read', async () => {
+  const { labRightsFeed } = await import('./tims-labs');
+  const refresh = vi.fn(), previous = labRightsFeed.forbidden;
+  labRightsFeed.forbidden = refresh;
+  identity.target = { server: 'https://lab.example', key: 'lab' };
+  identity.state = { signedIn: true, offline: false, account: { id: 'invented', username: 'invented' } };
+  try {
+    vi.mocked(desktopAuth.get).mockResolvedValueOnce({ status: 403, body: {} });
+    await identity.get('/v1/tims/batches/invented');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    vi.mocked(desktopAuth.write).mockResolvedValueOnce({ status: 403, body: { detail: 'Grant revoked' } });
+    await expect(identity.write('/v1/tims/batches/invented', 'PATCH', {})).rejects.toThrow('403');
+    expect(refresh).toHaveBeenCalledTimes(2);
+    vi.mocked(desktopAuth.get).mockResolvedValueOnce({ status: 403, body: {} });
+    await identity.get('/v1/labs?limit=500');
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(refresh.mock.calls).toEqual([[true], [true], [false]]);
+  } finally { labRightsFeed.forbidden = previous; }
 });

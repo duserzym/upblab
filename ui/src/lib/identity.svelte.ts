@@ -498,6 +498,7 @@ class Identity {
     if (revision !== this.revision || target !== this.target) throw new Error('The account or view changed during the request.');
     // A proxy can return HTML even with status 200. All read consumers must
     // see that diagnostic before treating the body as endpoint data.
+    if (reply.status === 403 && !oversight.viewAs) labRightsFeed.forbidden?.(!labRequest);
     if (reply.error) throw new ApiReadError(reply.status, reply.body, reply.error);
     if (labRequest && !reply.cached && !reply.offlineCopy && reply.status === 200 && Array.isArray(reply.body))
       labRightsFeed.receive?.(reply.body as LabRight[], !new URLSearchParams(path.split('?')[1]).has('after'), labRequest);
@@ -511,6 +512,7 @@ class Identity {
     const target = this.target, revision = this.revision;
     const reply = await this.backend.readPost<T>(target, oversight.readPath(path), {ids:[...body.ids]});
     if (revision !== this.revision || target !== this.target) throw new Error('The account changed during the bulk read.');
+    if (reply.status === 403 && !oversight.viewAs) labRightsFeed.forbidden?.(true);
     if (reply.error) throw new ApiReadError(reply.status, reply.body, reply.error);
     return reply;
   }
@@ -525,6 +527,7 @@ class Identity {
     const payload = body === undefined ? undefined : structuredClone(body);
     return oversight.write(async onBehalf => {
       const reply = await this.backend.write<T>(target, path, method, payload, onBehalf, idempotencyKey);
+      if (reply.status === 403 && target === this.target && revision === this.revision) labRightsFeed.forbidden?.(true);
       if (reply.status < 200 || reply.status >= 300 || reply.error) throw new WriteError(reply.status, reply.body, apiReplyMessage(reply), reply.retryAfter);
       return reply;
     }, () => target === this.target && revision === this.revision);
@@ -561,6 +564,7 @@ class Identity {
         });
       }
       if (revision !== this.revision || target !== this.target) throw new Error('The account changed during upload.');
+      if (reply.status === 403) labRightsFeed.forbidden?.(true);
       if (![200,201,308].includes(reply.status) || reply.error) throw new WriteError(reply.status,reply.body,apiReplyMessage(reply));
       return reply;
     }, () => target === this.target && revision === this.revision);
