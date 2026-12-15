@@ -91,7 +91,7 @@ export const blanks = {
   add: (body: BlankObservationInput) => {
     const path = '/v1/tims/capsule-blank-observations', objectKey = `capsule_blank:${body.capsule_set_id}:${body.position}`;
     oversight.assertWritable(path);
-    if (!timsRights.canEdit(body.lab_id, objectKey)) throw new Error('TIMS write permission and lab membership are required.');
+    if (!timsRights.canEdit(body.lab_id, objectKey)) throw new Error('TIMS editing access is required.');
     return outbox.enqueue({method:'POST',objectKey,path,body});
   },
 };

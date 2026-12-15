@@ -189,7 +189,7 @@
               <label>Version status <select bind:value={status} disabled={!editable}>{#each ['current', 'superseded', 'withdrawn'] as s}<option value={s}>{versionStatusLabel(s as VersionStatus)}</option>{/each}</select></label>
               <label>Version notes <textarea bind:value={notes} disabled={!editable}></textarea></label>
               <button class="btn" disabled={!editable}>Save version here</button>
-              {#if !editable}<p class="muted small">{timsRights.recordReason(`spike_version:${shown.id}`) || (versionLab ? 'Membership of this version’s lab is required to edit.' : 'Only superusers may edit public versions.')}</p>{/if}
+              {#if !editable}<p class="muted small">{timsRights.recordReason(`spike_version:${shown.id}`) || (versionLab ? 'TIMS editing access to this version’s lab is required to edit.' : 'Only superusers may edit public versions.')}</p>{/if}
             </form>
           </details>{/key}
         {/if}

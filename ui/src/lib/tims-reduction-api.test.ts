@@ -42,7 +42,7 @@ it('queues explicit state/link edits with notes and expected values, respecting 
   expect(vi.mocked(outbox.enqueue).mock.calls[0][0].body).toEqual({ state: 'superseded', expected_state: 'usable', note: 'Invented rerun' });
   expect(vi.mocked(outbox.enqueue).mock.calls[1][0].body).toEqual({ fraction_id: null, expected_fraction_id: fractionId, note: 'Explicit unlink' });
   expect(() => reduction.state(run, 'superseded', '  ')).toThrow('note');
-  vi.mocked(timsRights.canEdit).mockReturnValue(false); expect(() => reduction.state(run, 'superseded', 'Note')).toThrow('membership');
+  vi.mocked(timsRights.canEdit).mockReturnValue(false); expect(() => reduction.state(run, 'superseded', 'Note')).toThrow('TIMS editing access');
   oversight.select({ username: 'invented', name: 'Invented' }); expect(() => reduction.makeCurrent('lab', fractionId, 'ratio', ratioRevision, null)).toThrow('read-only');
 });
 it('reads immutable details, parameters, paged revision lists, runs and approvals through the existing identity cache', async () => {

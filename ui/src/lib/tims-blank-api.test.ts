@@ -49,5 +49,5 @@ it('pages 4000 synthetic assertions on demand with one request per page and reco
 it('queues exact decimal text and correction identity through the durable idempotent outbox, refuses viewers',async()=>{
   const body:BlankObservationInput={lab_id:'invented-lab',capsule_set_id:'invented-set',position:1,batch_id:'invented-batch',fraction_id:'invented-fraction',source:'measured_lab_blank',pb_blank_pg:'0.250000000000000000000001',uncertainty_pg:'0.02',uncertainty_sigma:2,publisher:'UPb Lab',supersedes_id:'invented-earlier',note:'Invented correction'};
   await blanks.add(body);expect(outbox.enqueue).toHaveBeenCalledWith({method:'POST',path:'/v1/tims/capsule-blank-observations',objectKey:'capsule_blank:invented-set:1',body});
-  vi.mocked(timsRights.canEdit).mockReturnValue(false);expect(()=>blanks.add(body)).toThrow('permission');expect(outbox.enqueue).toHaveBeenCalledTimes(1);
+  vi.mocked(timsRights.canEdit).mockReturnValue(false);expect(()=>blanks.add(body)).toThrow('TIMS editing access');expect(outbox.enqueue).toHaveBeenCalledTimes(1);
 });

@@ -51,7 +51,7 @@ async function checkedPage<T>(request: Promise<ListPage<T>>, check: (row: T) => 
 }
 function queue(lab: string, objectKey: string, path: string, body: unknown) {
   oversight.assertWritable(path);
-  if (!timsRights.canEdit(lab, objectKey)) throw new Error('Lab membership is required to review TIMS reduction.');
+  if (!timsRights.canEdit(lab, objectKey)) throw new Error('TIMS editing access is required to review TIMS reduction.');
   return outbox.enqueue({ method: 'POST', objectKey, path, body });
 }
 function note(text: string) { if (!text.trim()) throw new Error('Record a note explaining this change.'); return text; }

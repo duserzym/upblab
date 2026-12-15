@@ -57,7 +57,7 @@ export interface RecordInput { performed_at?: string | null; performed_on?: stri
 export interface SpikeInput { expected_absent?: boolean; spike_version_id?: string; spike_weight_g: string; bottle_before_g?: string | null; bottle_after_g?: string | null; notes?: string; weighed_by_id?: string | null; weighed_by_name?: string; weighed_at?: string; balance_readability_g?: string | null; expected_updated_at?: string | null }
 export interface VersionInput { lab_id?: string; subfraction?: string; subfraction_name?: string; version: string; supersedes_id?: string | null; status?: VersionStatus; calibrated?: string; source?: string; source_display?: string; locator?: string; notes?: string; composition: Composition }
 export interface SolutionInput { lab_id: string; registry_id: string; name: string; spike_type: string; aliases?: string[]; isotopes?: string[]; description?: string; first_version: VersionInput }
-export interface ListPage<T> { items: T[]; nextCursor: string | null; more(): Promise<ListPage<T> | null> }
+export interface ListPage<T> { cached?: boolean; offlineCopy?: string; items: T[]; nextCursor: string | null; more(): Promise<ListPage<T> | null> }
 export class TimsReadError extends ApiReadError {}
 const readScope = () => JSON.stringify([identity.target?.server, identity.account?.id ?? identity.account?.username, identity.revision]);
 export async function read<T>(path: string, revalidate = false): Promise<T> {
@@ -78,7 +78,7 @@ export async function firstPage<T>(path: ListPath, filters: Record<string, strin
   let more: Promise<ListPage<T> | null> | undefined;
   const nextCursor = reply.nextCursor ?? null;
   if (nextCursor && nextCursor === cursor) throw new Error('The server repeated a list cursor.');
-  return { items: reply.body, nextCursor, more: () => {
+  return { items: reply.body, cached: !!reply.cached, offlineCopy: reply.offlineCopy, nextCursor, more: () => {
     if (source !== readScope()) return Promise.reject(new Error('The account or server changed. Reload this list.'));
     return more ??= nextCursor ? firstPage<T>(path, filters, nextCursor, revalidate).catch(error => { more = undefined; throw error; }) : Promise.resolve(null);
   } };

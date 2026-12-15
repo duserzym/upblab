@@ -377,7 +377,10 @@
 
       {#if batch.notes && !editing}<p class="small">{batch.notes}</p>{/if}
       {#if outbox.entries.some(e => batch && batchAffected(batch, e.objectKey))}<p class="small" role="status">Saved here, not sent yet</p>{/if}
-      {#if !editable}<p class="small muted">{oversight.viewAs ? READ_ONLY_REASON : timsRights.recordReason(`batch:${id}`) || (batch.completed_at ? 'Reopen this completed batch for chemistry or other edits. Sample weight remains editable with lab permission.' : 'Lab membership is required to edit this batch.')}</p>{/if}
+      {#if !editable}
+      {@const editReason = oversight.viewAs ? READ_ONLY_REASON : timsRights.recordReason(`batch:${id}`) || (batch.completed_at && timsRights.canEdit(batch.lab_id) ? 'Reopen this completed batch for chemistry or other edits. Sample weight remains editable with lab permission.' : '')}
+      {#if editReason}<p class="small muted">{editReason}</p>{/if}
+      {/if}
       {#if editing}
         <form class="stack" onsubmit={e => {
           e.preventDefault();

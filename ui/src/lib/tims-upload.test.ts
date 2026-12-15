@@ -1,7 +1,8 @@
 import {beforeEach,expect,it,vi} from 'vitest';
-const mocks=vi.hoisted(()=>({identity:{target:{server:'demo'},account:{id:'demo'},revision:0,signedIn:true,write:vi.fn(),get:vi.fn(),uploadChunk:vi.fn()},guard:vi.fn()}));
+const mocks=vi.hoisted(()=>({identity:{target:{server:'demo'},account:{id:'demo'},revision:0,signedIn:true,write:vi.fn(),get:vi.fn(),uploadChunk:vi.fn()},canEdit:vi.fn(),guard:vi.fn()}));
 vi.mock('./identity.svelte',()=>({identity:mocks.identity}));
 vi.mock('./oversight.svelte',()=>({oversight:{assertWritable:mocks.guard}}));
+vi.mock('./tims-rights.svelte',()=>({timsRights:{canEdit:mocks.canEdit}}));
 vi.mock('./platform',()=>({desktopFiles:{scan:vi.fn()}}));
 import {TimsUpload,CHUNK,type EvidenceSource} from './tims-upload.svelte';
 import {Sha256} from './sha256';
@@ -10,7 +11,7 @@ const bytes=new TextEncoder().encode('Invented TIMS evidence');
 const hash=new Sha256().update(bytes).hex();
 const source:EvidenceSource={name:'demo.raw',size:bytes.length,read:async(a,b)=>bytes.slice(a,b)};
 const stored={blob_id:'demo-blob',sha256:hash,size_bytes:bytes.length};
-beforeEach(()=>{vi.clearAllMocks();mocks.identity.revision=0;mocks.identity.signedIn=true;const values=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)});});
+beforeEach(()=>{mocks.canEdit.mockReturnValue(true);vi.clearAllMocks();mocks.identity.revision=0;mocks.identity.signedIn=true;const values=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)});});
 it('constructing or browsing the queue performs no writes',()=>{const q=new TimsUpload();q.syncIdentity();expect(q.rows).toEqual([]);expect(mocks.identity.write).not.toHaveBeenCalled();expect(mocks.identity.uploadChunk).not.toHaveBeenCalled();});
 it('hashes originals before dedupe and never sends duplicate bytes',async()=>{mocks.identity.write.mockResolvedValue({status:200,body:stored});const q=new TimsUpload();q.add([source],'lab');await vi.waitFor(()=>expect(q.rows[0].state).toBe('duplicate already stored'));expect(q.rows[0].hash).toBe(hash);expect(mocks.identity.write).toHaveBeenCalledWith('/v1/tims/reduction/uploads','POST',{lab_id:'lab',sha256:hash,size_bytes:bytes.length});expect(mocks.identity.uploadChunk).not.toHaveBeenCalled();});
 it('retries failed chunks from the authoritative retained offset',async()=>{
@@ -60,4 +61,18 @@ it('keeps disconnected originals retryable without sending metadata or bytes',as
 it('stops follow-up writes when the account changes during a metadata request',async()=>{
  let finish!:(v:unknown)=>void;mocks.identity.write.mockReturnValue(new Promise(resolve=>finish=resolve));
  const q=new TimsUpload();q.add([source],'lab');await vi.waitFor(()=>expect(mocks.identity.write).toHaveBeenCalledTimes(1));mocks.identity.revision++;q.syncIdentity();finish({status:201,body:{id:upload,sha256:hash,size_bytes:bytes.length,received_bytes:0}});await vi.waitFor(()=>expect(q.busy).toBe(false));await new Promise(resolve=>setTimeout(resolve,0));expect(q.rows).toEqual([]);expect(mocks.identity.uploadChunk).not.toHaveBeenCalled();
+});
+it('refuses a view-only upload destination before hashing or creating a queue',()=>{
+ mocks.canEdit.mockReturnValue(false);const q=new TimsUpload();
+ expect(()=>q.add([source],'view-lab')).toThrow('TIMS editing access');
+ expect(q.rows).toEqual([]);expect(mocks.identity.write).not.toHaveBeenCalled();
+});
+it('stops a queued transfer and retry when a fresh answer revokes editing access',async()=>{
+ let finish!:(v:unknown)=>void;mocks.identity.write.mockReturnValueOnce(new Promise(resolve=>finish=resolve));
+ const q=new TimsUpload();q.add([source],'edit-lab');await vi.waitFor(()=>expect(mocks.identity.write).toHaveBeenCalledTimes(1));
+ mocks.canEdit.mockReturnValue(false);finish({status:201,body:{id:upload,sha256:hash,size_bytes:bytes.length,received_bytes:0}});
+ await vi.waitFor(()=>expect(q.rows[0].state).toBe('failed'));expect(q.rows[0].error).toContain('TIMS editing access');expect(mocks.identity.uploadChunk).not.toHaveBeenCalled();
+ q.retry(q.rows[0]);await vi.waitFor(()=>expect(q.rows[0].state).toBe('failed'));expect(mocks.identity.write).toHaveBeenCalledTimes(1);
+ mocks.canEdit.mockReturnValue(true);mocks.identity.write.mockResolvedValueOnce({status:200,body:stored});
+ q.retry(q.rows[0]);await vi.waitFor(()=>expect(q.rows[0].state).toBe('duplicate already stored'));
 });

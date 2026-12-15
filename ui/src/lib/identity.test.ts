@@ -77,3 +77,30 @@ it('keeps copy knowledge for the same target on sign-out while clearing saved-da
   expect(connectivity.asOf).toBeNull();
   expect(connectivity.offlineCopy).toBe('invented read-only copy');
 });
+
+it('publishes fresh lab answers from any screen but never cached, offline-copy or view-as rights', async () => {
+  const { labRightsFeed } = await import('./tims-labs');
+  const { oversight } = await import('./oversight.svelte');
+  const receive = vi.fn(), previous = labRightsFeed.receive;
+  labRightsFeed.receive = receive;
+  identity.target = { server: 'https://lab.example', key: 'lab' };
+  identity.state = { signedIn: true, offline: false, account: { id: 'invented', username: 'invented' } };
+  const items = [{ id: 'lab', my_role: null, can_edit: true }];
+  try {
+    for (const path of ['/v1/labs?limit=200', '/v1/labs?limit=500&after=opaque']) {
+      vi.mocked(desktopAuth.get).mockResolvedValueOnce({ status: 200, body: items });
+      await identity.get(path);
+    }
+    expect(receive.mock.calls.map(([rows, replace]) => [rows, replace])).toEqual([[items, true], [items, false]]);
+    expect(receive.mock.calls[1][2]).toBeGreaterThan(receive.mock.calls[0][2]);
+    receive.mockClear();
+    for (const extra of [{ cached: { asOf: '2026-12-15', reason: 'unreachable' as const } }, { offlineCopy: 'Invented copy' }, { status: 403 }]) {
+      vi.mocked(desktopAuth.get).mockResolvedValueOnce({ status: 200, body: items, ...extra });
+      await identity.get('/v1/labs?limit=200');
+    }
+    oversight.select({ username: 'invented-viewer', name: 'Invented viewer' });
+    vi.mocked(desktopAuth.get).mockResolvedValueOnce({ status: 200, body: items });
+    await identity.get('/v1/labs?limit=200');
+    expect(receive).not.toHaveBeenCalled();
+  } finally { oversight.reset(); labRightsFeed.receive = previous; }
+});

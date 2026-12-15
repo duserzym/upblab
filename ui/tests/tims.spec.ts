@@ -1264,3 +1264,80 @@ test('split beginning bottle weight keeps legacy integers and requires decimal d
   expect(request).toMatchObject({ method: 'PATCH', path: `/v1/tims/batches/${batch.id}/steps/spike-step` });
   expect(readSpikingSession(String(request.body.notes))).toMatchObject({ notes: 'Invented session note', bottles: [{ ...bottle, before: '28.004100000000' }] });
 });
+
+for (const { width, height, theme } of [
+  { width: 1440, height: 900, theme: 'light' },
+  { width: 1280, height: 800, theme: 'dark' },
+]) test(`TIMS View grant opens records without membership at ${width} × ${height}`, async ({ page, browserName }) => {
+  await page.setViewportSize({ width, height });
+  await start(page, { store: { theme, themeChosen: true }, fixtures: {
+    '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: null, can_edit: false }],
+    [labProtocolsPath]: [inventedProtocol],
+  } });
+  const view = page.getByTestId('tims-view'), nav = page.getByRole('navigation', { name: 'TIMS sections' });
+  await expect(nav).toContainText('Invented lab');
+  await expect(view.getByText('You have view access to this lab’s TIMS records.', { exact: true })).toHaveCount(1);
+  await expect(view.getByRole('button', { name: 'New batch', exact: true })).toBeDisabled();
+  expect(await problems(page, 'TIMS View grant list')).toEqual([]);
+  await page.screenshot({ path: `test-results/tims-view-only-${browserName}-${width}-${theme}-list.png` });
+  await openBatch(page);
+  await expect(view.getByRole('button', { name: 'Edit batch', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
+  await expect(page.getByRole('region', { name: 'Capsule details' })).toBeVisible();
+  expect(await problems(page, 'TIMS View grant record')).toEqual([]);
+  await page.screenshot({ path: `test-results/tims-view-only-${browserName}-${width}-${theme}-record.png` });
+  await nav.getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(view.getByRole('button', { name: 'New recipe', exact: true })).toBeDisabled();
+  await view.getByRole('button', { name: recipe.name, exact: true }).click();
+  await expect(view.getByLabel('Recipe notes', { exact: true })).toBeDisabled();
+  await expect(view.getByRole('button', { name: 'Save recipe here', exact: true })).toBeDisabled();
+  await expect(view.getByRole('region', { name: 'Lab column protocols', exact: true })).toContainText(inventedProtocol.text);
+  await nav.getByRole('button', { name: 'Capsule sets', exact: true }).click();
+  await expect(view.getByRole('button', { name: 'New capsule set', exact: true })).toBeDisabled();
+  const { detail } = await openSpikes(page);
+  await detail.getByText('Edit status and notes', { exact: true }).click();
+  await expect(detail.getByLabel('Version status', { exact: true })).toBeDisabled();
+  await expect(detail.getByLabel('Version notes', { exact: true })).toBeDisabled();
+  await expect(detail.getByRole('button', { name: 'Save version here', exact: true })).toBeDisabled();
+  await nav.getByRole('button', { name: 'Import pick notes', exact: true }).click();
+  await expect(view.getByLabel('Pick-note text', { exact: true })).toBeDisabled();
+  await page.getByRole('tab', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Upload TIMS files…', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Choose TIMS folder…', exact: true })).toBeDisabled();
+  expect(await writes(page)).toEqual([]);
+});
+
+test('TIMS Edit grant saves ordinary records and uploads while owner settings stay read-only', async ({ page, browserName }) => {
+  const saved = { ...batch, notes: 'Invented edit-grant note' };
+  await start(page, { fixtures: {
+    '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: null, can_edit: true }],
+    [labProtocolsPath]: [inventedProtocol],
+  }, apiReplies: { [`PATCH /v1/tims/batches/${batch.id}`]: { status: 200, body: saved } } });
+  await expect(page.getByRole('button', { name: 'New batch', exact: true })).toBeEnabled();
+  await openBatch(page); await page.getByRole('button', { name: 'Edit batch', exact: true }).click();
+  await page.getByLabel('Batch notes', { exact: true }).fill(saved.notes);
+  await page.getByRole('button', { name: 'Save batch here', exact: true }).click();
+  await expect.poll(() => writes(page)).toMatchObject([{ method: 'PATCH', path: `/v1/tims/batches/${batch.id}`, body: { notes: saved.notes } }]);
+  const area = await openLabProtocols(page);
+  await expect(page.getByRole('button', { name: 'New recipe', exact: true })).toBeEnabled();
+  await expect(area).toContainText(inventedProtocol.text);
+  await expect(area.getByRole('button', { name: 'Edit HCl anion lab protocol', exact: true })).toHaveCount(0);
+  await page.screenshot({ path: `test-results/tims-view-only-${browserName}-edit-grant.png` });
+  await page.getByRole('tab', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Upload TIMS files…', exact: true })).toBeEnabled();
+});
+
+test('a fresh lab answer downgrades and revokes a grant without restoring a stale saved lab', async ({ page }) => {
+  await start(page, { fixtures: { '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: null, can_edit: true }] } });
+  await openBatch(page); await page.getByRole('button', { name: 'Edit batch', exact: true }).click();
+  await reply(page, '/v1/labs?limit=500', 200, [{ id: lab, name: 'Invented lab', my_role: null, can_edit: false }]);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByLabel('Batch notes', { exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save batch here', exact: true })).toBeDisabled();
+  await expect(page.getByTestId('tims-view')).toContainText('You have view access');
+  await reply(page, '/v1/labs?limit=500', 200, []);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading', { name: 'No TIMS labs', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Batch notes', { exact: true })).toHaveCount(0);
+  expect(await writes(page)).toEqual([]);
+});

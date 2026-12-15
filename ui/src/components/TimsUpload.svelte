@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { uploadLabs, type TimsLab } from '../lib/tims-labs';
+  import { timsRights } from '../lib/tims-rights.svelte';
   import { identity } from '../lib/identity.svelte';
   import { oversight, READ_ONLY_REASON } from '../lib/oversight.svelte';
   import { resultPage } from '../lib/review-results-api';
@@ -9,18 +11,19 @@
   import { timsUpload, browserEvidence, nativeEvidence, droppedEvidence, type EvidenceSource } from '../lib/tims-upload.svelte';
 
   let { active, showQueue = $bindable(false), labNames = $bindable<Record<string,string>>({}) }: { active: boolean; showQueue?: boolean; labNames?: Record<string,string> } = $props();
-  let labs = $state<{id:string;name?:string;handle?:string;my_role?:string}[]>([]);
+  let labs = $state<TimsLab[]>([]);
   let lab = $state(''), cursor = $state<string|null>(null), busy = $state(false), error = $state(''), authError = $state(false);
   let input = $state<HTMLInputElement>(), folder = $state<HTMLInputElement>();
   const source = $derived(JSON.stringify([identity.revision, identity.authentication, identity.target?.server]));
-  const eligible = $derived(labs.filter(l => l.my_role || identity.account?.is_superuser));
+  const eligible = $derived(uploadLabs(labs, identity.account?.is_superuser).filter(l => timsRights.canEdit(l.id)));
+  $effect(() => { if (lab && !eligible.some(l => l.id === lab)) lab = ''; });
   const completed = $derived(timsUpload.rows.filter(r => r.state === 'stored' || r.state === 'duplicate already stored').length);
   const failed = $derived(timsUpload.rows.filter(r => r.state === 'failed').length);
   const status = $derived(!identity.signedIn ? 'Sign in to upload TIMS files' : error || (busy ? 'Checking labs…' : !lab ? (eligible.length ? 'Choose a destination lab' : 'No lab available for TIMS uploads') : timsUpload.rows.length ? `Stored ${completed} of ${timsUpload.rows.length} files.${failed ? ` Failed: ${failed}.` : timsUpload.busy ? ' Uploading.' : ''}` : 'Choose files or a folder'));
   const detail = 'Original bytes are hashed and stored unchanged. Uploads need a connection. Keep originals; retry here or reselect after reopening to resume.';
   $effect(() => { void source; untrack(() => { timsUpload.syncIdentity(); labs=[]; labNames={}; lab=''; cursor=null; error=''; authError=false; busy=false; showQueue=false; }); });
   let loaded = '';
-  $effect(() => { const owner=source; if(active && identity.signedIn) untrack(() => { if(loaded!==owner) { loaded=owner; void loadLabs(); } }); });
+  $effect(() => { const owner=source; if(!active) { loaded=''; return; } if(identity.signedIn) untrack(() => { if(loaded!==owner) { loaded=owner; void loadLabs(); } }); });
 
   async function loadLabs(more=false) {
     const owner=source; busy=true; error=''; authError=false;
@@ -29,14 +32,14 @@
       if(owner!==source)return;
       labs=more ? [...labs,...p.items] : p.items; cursor=p.next;
       labNames=Object.fromEntries(labs.map(l=>[l.id,l.name||l.handle||l.id]));
-      const choices=labs.filter(l => l.my_role || identity.account?.is_superuser);
+      const choices=eligible;
       if(choices.length===1)lab=choices[0].id;
       else if(!choices.some(l=>l.id===lab))lab='';
     } catch(e) { if(owner===source) { error=e instanceof Error ? e.message : String(e); authError=e instanceof ApiReadError && e.status===401; } }
     finally { if(owner===source)busy=false; }
   }
   function add(files:EvidenceSource[], destination=lab) {
-    try { timsUpload.add(files,destination); error=''; showQueue=true; }
+    try { if (!eligible.some(l => l.id === destination)) throw new Error('TIMS editing access is required to upload to this lab.'); timsUpload.add(files,destination); error=''; showQueue=true; }
     catch(e) { error=e instanceof Error ? e.message : String(e); }
   }
   function chosen(element:HTMLInputElement|undefined) {
@@ -62,14 +65,15 @@
   async function signIn() { if(identity.signedIn)await identity.logout('TIMS upload sign-in'); identity.dialog=true; }
   $effect(() => { if(!active)return; const handler=(e:Event)=>{void native((e as CustomEvent<string[]>).detail);}; window.addEventListener('tims-upload-paths',handler); return()=>window.removeEventListener('tims-upload-paths',handler); });
 </script>
+<svelte:window onfocus={() => { if (active && identity.signedIn && !busy) void loadLabs(); }} />
 <section class="glass panel home-upload-card" data-native-upload="tims" aria-label="TIMS uploads" aria-describedby="tims-upload-description" ondragover={e=>{e.preventDefault();e.stopPropagation();}} ondrop={drop}>
   <header class="upload-heading"><Icon kind="tims" size={40} /><h2>TIMS</h2>
     {#if eligible.length>1 || cursor}<select aria-label="TIMS upload lab" title="Destination lab" bind:value={lab} disabled={busy||timsUpload.busy}><option value="">Choose lab</option>{#each eligible as l}<option value={l.id}>{l.name||l.handle||l.id}</option>{/each}</select>{/if}
   </header>
   <p id="tims-upload-description" class="upload-description" title={detail}>Raw runs, workbooks and folders</p>
   <div class="upload-buttons">
-    <button class="btn action-tile" aria-label="Upload TIMS files…" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} title={oversight.viewAs ? READ_ONLY_REASON : detail} onclick={choose}><Icon kind="tims" /><strong>Upload files…</strong></button>
-    <button class="btn small" aria-label="Choose TIMS folder…" title="Choose TIMS folder…" disabled={!identity.signedIn||!!oversight.viewAs||!lab||authError} onclick={()=>void chooseFolder()}>Upload folder…</button>
+    <button class="btn action-tile" aria-label="Upload TIMS files…" disabled={!identity.signedIn||!!oversight.viewAs||!eligible.some(l => l.id === lab)||authError} title={oversight.viewAs ? READ_ONLY_REASON : detail} onclick={choose}><Icon kind="tims" /><strong>Upload files…</strong></button>
+    <button class="btn small" aria-label="Choose TIMS folder…" title="Choose TIMS folder…" disabled={!identity.signedIn||!!oversight.viewAs||!eligible.some(l => l.id === lab)||authError} onclick={()=>void chooseFolder()}>Upload folder…</button>
   </div>
   <div class="upload-status" class:warning={!!error||failed>0} role="status" aria-label="TIMS upload status" data-testid="tims-upload-status">
     <span title={status}>{status}</span>

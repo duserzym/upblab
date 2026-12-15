@@ -6,6 +6,7 @@
   import { shell } from '../lib/shell.svelte';
   import { oversight, READ_ONLY_REASON } from '../lib/oversight.svelte';
   import { timsRights } from '../lib/tims-rights.svelte';
+  import { labCanEdit, chooseTimsLab, type TimsLab as Lab } from '../lib/tims-labs';
   import { firstPage, tims, read, statusWords, type BatchOut, type CapsuleOut, type RecipeOut, type ListPage } from '../lib/tims-api';
   import { uniqueRecords } from '../lib/tims-capsule-palette';
   import { outbox, onlineOnlyReason } from '../lib/outbox.svelte';
@@ -20,7 +21,6 @@
   let { active }: { active: boolean } = $props();
   const sections = ['Batches', 'Recipes', 'Capsule sets', 'Spikes', 'Import pick notes'] as const;
   let section = $state<typeof sections[number]>('Batches'), lab = $state(''), labs = $state.raw<Lab[]>([]), labPage = $state.raw<ListPage<Lab> | null>(null), labBusy = $state(false);
-  interface Lab { id: string; name?: string; handle?: string; my_role: 'owner' | 'member' | null }
   let refresh = $state(0);
   let sets = $state.raw<CapsuleOut[]>([]), setPage = $state.raw<ListPage<CapsuleOut> | null>(null), recipes = $state.raw<RecipeOut[]>([]), recipePage = $state.raw<ListPage<RecipeOut> | null>(null), methods = $state.raw<MethodCode[]>([]);
   let filters = $state<BatchFilters>(emptyBatchFilters()), labError = $state(''), methodError = $state(''), catalogError = $state(''), error = $state(''), creating = $state(false), loadedSource = $state(''), prefLoaded = $state(false);
@@ -34,13 +34,13 @@
   const formReplies = new ReplyScope(() => [lab, creating, formGeneration, section, shell.timsRequest]);
   onDestroy(() => { replies.invalidate(); listReplies.invalidate(); formReplies.invalidate(); });
   const source = $derived(JSON.stringify([identity.target?.server, identity.account?.id, identity.revision, oversight.viewAs?.username]));
-  const eligibleLabs = $derived(labs.filter(l => !!l.my_role || identity.account?.is_superuser || oversight.viewAs));
+  const eligibleLabs = $derived(labs);
   const ready = $derived(!!shell.serverUrl && identity.signedIn && !!lab);
   const editable = $derived(timsRights.canEdit(lab));
   const effectiveSets = $derived(sets.map(row => ({ ...row, ...Object.assign({}, ...outbox.pending(`capsule_set:${row.id}`).map(e => e.body)) }) as CapsuleOut));
   $effect(() => { if (effectiveSets.some(set => set.id === capsuleSetId && !set.active)) capsuleSetId = ''; });
   $effect(() => { void source; untrack(() => { clearTimsNames(); batchMonths.clear(); sets = []; recipes = []; methods = []; labs = []; lab = ''; loadedSource = ''; labPage = null; error = ''; labError = ''; methodError = ''; catalogError = ''; prefLoaded = false; creating = false; if (!active) shell.timsBatch = null; }); });
-  $effect(() => { if (active && identity.signedIn && shell.serverUrl && loadedSource !== source) { const owner = source; untrack(() => { loadedSource = owner; void loadLabs(); void loadMethods(); }); } });
+  $effect(() => { if (!active) { loadedSource = ''; return; } if (identity.signedIn && shell.serverUrl && loadedSource !== source) { const owner = source; untrack(() => { loadedSource = owner; void loadLabs(); void loadMethods(); }); } });
   $effect(() => { void shell.capsuleBlankRequest; if(shell.capsuleBlankTarget&&shell.capsuleBlankTarget.owner!==source){untrack(()=>shell.capsuleBlankTarget=null);return;} if (active && identity.signedIn && labPage && shell.capsuleBlankTarget) untrack(()=>{ lab=shell.capsuleBlankTarget!.lab; section='Capsule sets'; shell.timsBatch=null; }); });
   $effect(() => { void shell.timsRequest; if (shell.timsBatch) untrack(() => section = 'Batches'); });
   $effect(() => { void lab; void source; untrack(() => { listReplies.invalidate(); formReplies.invalidate(); if (lab) { creating = false; capsuleSetId = ''; spikeVersion = ''; recipe = ''; operator = ''; notes = ''; setPage = null; recipePage = null; void catalogs(); void loadBatches(); } }); });
@@ -48,11 +48,12 @@
   onMount(() => { const saved = (event: Event) => { const key = (event as CustomEvent<{ objectKey: string }>).detail?.objectKey; if (ready && section === 'Batches' && !shell.timsBatch) { if (key?.startsWith('batch:')) void loadBatches(); if (key?.startsWith('capsule_set:')) void catalogs('sets'); } }; window.addEventListener('tims-saved', saved); return () => { window.removeEventListener('tims-saved', saved); }; });
   async function loadLabs(more = false) {
     const gen = ++labsGeneration, current = replies.capture(); labBusy = true; labError = '';
-    try { const next = more ? await labPage?.more() : await firstPage<Lab>('/v1/labs'); if (gen !== labsGeneration || !current() || !next) return; labs = more ? [...labs, ...next.items] : next.items; labPage = next; timsRights.rememberLabs(next.items);
-      if (!more) { let saved: { lab?: string; filters?: Partial<BatchFilters> } = {}; try { saved = JSON.parse(localStorage.getItem(preferenceKey(identity.target!.server, identity.account!.id ?? identity.account!.username)) ?? '{}'); } catch { /* Start with clean preferences. */ }
+    try { const next = more ? await labPage?.more() : await firstPage<Lab>('/v1/labs'); if (gen !== labsGeneration || !current() || !next) return; labs = more ? [...labs, ...next.items] : next.items; labPage = next;
+      if (!more && prefLoaded) { const nextLab = chooseTimsLab(labs, lab); if (nextLab !== lab) { lab = nextLab; shell.timsBatch = null; } }
+      else if (!more) { let saved: { lab?: string; filters?: Partial<BatchFilters> } = {}; try { saved = JSON.parse(localStorage.getItem(preferenceKey(identity.target!.server, identity.account!.id ?? identity.account!.username)) ?? '{}'); } catch { /* Start with clean preferences. */ }
         filters = { ...emptyBatchFilters(), ...Object.fromEntries(Object.entries(saved.filters ?? {}).filter(([k, v]) => k in emptyBatchFilters() && typeof v === 'string')) };
-        lab = eligibleLabs.find(l => l.id === saved.lab)?.id ?? eligibleLabs[0]?.id ?? ''; prefLoaded = true;
-      } else if (!lab) lab = eligibleLabs[0]?.id ?? '';
+        lab = chooseTimsLab(eligibleLabs, saved.lab); prefLoaded = true;
+      } else if (!lab) lab = chooseTimsLab(eligibleLabs);
     } catch (e) { if (gen === labsGeneration && current()) labError = String(e); } finally { if (gen === labsGeneration && current()) labBusy = false; }
   }
   async function loadMethods() { const gen = ++methodsGeneration, current = replies.capture(); methodError = ''; try { const result = await read<MethodCode[]>('/v1/method-codes?q=SP-TIMS'); if (gen === methodsGeneration && current()) methods = result.filter(m => m.level === 'code' && ['active', 'proposed'].includes(m.status)); } catch (e) { if (gen === methodsGeneration && current()) methodError = String(e); } }
@@ -80,6 +81,7 @@
     } catch (e) { if (current()) error = String(e); } finally { if (settled()) formBusy = false; }
   }
 </script>
+<svelte:window onfocus={() => { if (active && identity.signedIn && !labBusy) void loadLabs(); }} />
 <div class="view tims" class:hidden={!active} data-testid="tims-view">
   <nav class="glass stack" aria-label="TIMS sections"><h1>TIMS</h1><ul role="list">{#each sections as item}<li><button class="section-link" aria-current={section === item ? 'page' : undefined} onclick={() => { shell.capsuleBlankTarget=null; section = item; formGeneration++; formBusy = false; if (item === 'Batches') { shell.timsBatch = null; if (lab) { void loadBatches(); void catalogs(); } } }}>{item}</button></li>{/each}<li><button class="section-link" onclick={()=>void shell.openTimsSamples()}>Review by sample</button></li></ul>{#if shell.serverUrl && identity.signedIn}{#if !shell.timsBatch || section !== 'Batches' || labs.length > 1 || labPage?.nextCursor}<div class="row lab-bar">{#if labs.length > 1}<label>Lab <select aria-label="Lab" bind:value={lab} onchange={() => { shell.capsuleBlankTarget=null; shell.timsBatch = null; }}><option value="">Choose lab</option>{#if lab&&!eligibleLabs.some(l=>l.id===lab)}<option value={lab}>Requested lab: {lab}</option>{/if}{#each eligibleLabs as l}<option value={l.id}>{l.name || l.handle || l.id}</option>{/each}</select></label>{:else if lab}<span class="muted small">Lab: {labs.find(l => l.id === lab)?.name || labs.find(l => l.id === lab)?.handle || lab}</span>{/if}{#if labPage?.nextCursor}<button class="btn small" disabled={labBusy} onclick={() => void loadLabs(true)}>Load more labs</button>{/if}</div>{/if}{/if}</nav>
   <div class="workspace stack" class:capsule-workspace={section==='Capsule sets'&&ready}>
@@ -87,12 +89,13 @@
   {:else if !identity.signedIn}<section class="panel stack"><h2>Sign in to UPbDB</h2><p>TIMS chemistry belongs to a lab. Sign in to see your labs.</p></section>
   {:else}
     {#if oversight.viewAs}<p class="muted" role="status">{READ_ONLY_REASON}</p>{/if}
+    {#if lab && !oversight.viewAs && !identity.account?.is_superuser && timsRights.labs.some(l => l.id === lab && !labCanEdit(l)) && !timsRights.error}<p class="muted small" role="status">You have view access to this lab’s TIMS records.</p>{/if}
     {#if onlineOnlyReason()}<p class="muted small">{onlineOnlyReason()}</p>{/if}
     {#each [labError, methodError, catalogError, error].filter(Boolean) as issue}<p class="error" role="status">{issue}</p>{/each}
     {#if labError}<button class="btn" onclick={() => void loadLabs()}>Retry labs</button>{/if}
     {#if methodError}<button class="btn" onclick={() => void loadMethods()}>Retry step methods</button>{/if}
     {#if catalogError}<button class="btn" onclick={() => void catalogs()}>Retry capsule sets and recipes</button>{/if}
-    {#if !lab}<section class="panel stack"><h2>{labBusy ? 'Loading labs…' : !labPage ? 'Labs unavailable' : 'No lab membership'}</h2><p>{labBusy ? 'Reading your lab memberships from UPbDB.' : !labPage ? 'Could not read lab membership from the server.' : 'Ask a lab owner to add your account to a lab.'}</p></section>
+    {#if !lab}<section class="panel stack"><h2>{labBusy ? 'Loading labs…' : !labPage ? 'Labs unavailable' : 'No TIMS labs'}</h2><p>{labBusy ? 'Reading your accessible labs from UPbDB.' : !labPage ? 'Could not read labs from the server.' : 'Ask for TIMS access to a lab.'}</p></section>
     {:else if section === 'Batches'}
       {#if shell.timsBatch}{#key source + shell.timsBatch}<BatchEditor id={shell.timsBatch} initialStep={shell.timsStep} {methods} {recipes} labName={labs.length === 1 ? labs.find(l => l.id === lab)?.name || labs.find(l => l.id === lab)?.handle || lab : ''} onback={() => { shell.timsBatch = null; void loadBatches(); void catalogs(); }} onlab={owner => { if (eligibleLabs.some(l => l.id === owner)) lab = owner; }} />{/key}{:else}
       <div class="row batch-heading" data-design-header="tims"><h2>Batches</h2><button class="btn small" class:primary={!creating} disabled={!editable || !!onlineOnlyReason()} title={onlineOnlyReason()} onclick={() => { formGeneration++; formBusy = false; creating = !creating; if (creating) spikeVersion = ''; void catalogs(); }}>New batch</button></div>

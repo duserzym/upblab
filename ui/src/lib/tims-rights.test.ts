@@ -7,7 +7,7 @@ import { firstPage } from './tims-api';
 import { TimsRights } from './tims-rights.svelte';
 import { oversight, READ_ONLY_REASON, WriteError } from './oversight.svelte';
 beforeEach(() => { oversight.reset(); identity.revision = 0; identity.account!.is_superuser = false; vi.mocked(firstPage).mockResolvedValue({ items: [{ id: 'member-lab', my_role: 'member' }, { id: 'owner-lab', my_role: 'owner' }, { id: 'visible-lab', my_role: null }], nextCursor: null, more: async () => null } as never); });
-it('uses lab membership or superuser status only to show editing; a refusal stays on the record', async () => {
+it('keeps old-server membership and superuser access; a refusal stays on the record', async () => {
   const rights = new TimsRights(); await rights.load();
   expect(rights.canEdit('member-lab')).toBe(true); expect(rights.canEdit('owner-lab')).toBe(true); expect(rights.canEdit('visible-lab')).toBe(false);
   identity.account!.is_superuser = true; expect(rights.canEdit('unrelated')).toBe(true);
@@ -35,4 +35,73 @@ it('limits lab protocol editing to owners and superusers and respects identity a
   expect(rights.canEditLabProtocol('owner-lab')).toBe(false);
   oversight.reset(); identity.revision++;
   expect(rights.canEditLabProtocol('owner-lab')).toBe(false);
+});
+
+it('uses explicit View and Edit rights without turning a grant into membership or ownership', async () => {
+  vi.mocked(firstPage).mockResolvedValueOnce({ items: [
+    { id: 'view', my_role: null, can_edit: false },
+    { id: 'edit', my_role: null, can_edit: true },
+    { id: 'member', my_role: 'member', can_edit: true },
+    { id: 'owner', my_role: 'owner', can_edit: true },
+    { id: 'denied-member', my_role: 'member', can_edit: false },
+  ] } as never);
+  const rights = new TimsRights(); await rights.load();
+  expect(rights.canEdit('view')).toBe(false);
+  expect(rights.canEdit('edit')).toBe(true);
+  expect(rights.canEdit('member')).toBe(true);
+  expect(rights.canEdit('denied-member')).toBe(false);
+  expect(rights.canEditLabProtocol('edit')).toBe(false);
+  expect(rights.canEditLabProtocol('member')).toBe(false);
+  expect(rights.canEditLabProtocol('owner')).toBe(true);
+  identity.account!.is_superuser = true;
+  expect(rights.canEdit('view')).toBe(true);
+  expect(rights.canEditLabProtocol('view')).toBe(true);
+  oversight.select({ username: 'view-as', name: 'Invented' });
+  expect(rights.canEdit('edit')).toBe(false);
+});
+it('replaces first-page rights on downgrade or revocation, including previously loaded later pages', async () => {
+  const rights = new TimsRights(); await rights.load();
+  rights.rememberLabs([{ id: 'later', my_role: null, can_edit: true }]);
+  expect(rights.canEdit('later')).toBe(true);
+  vi.mocked(firstPage).mockResolvedValueOnce({ items: [{ id: 'member-lab', my_role: 'member', can_edit: false }] } as never);
+  await rights.load();
+  expect(rights.canEdit('member-lab')).toBe(false);
+  expect(rights.canEdit('owner-lab')).toBe(false);
+  expect(rights.canEdit('later')).toBe(false);
+  vi.mocked(firstPage).mockResolvedValueOnce({ items: [{ id: 'later', my_role: null, can_edit: true }] } as never);
+  await rights.load(); expect(rights.canEdit('later')).toBe(true);
+  expect(firstPage).toHaveBeenLastCalledWith('/v1/labs');
+});
+it('does not restore stale rights from an older in-flight first page or cursor page', () => {
+  const rights = new TimsRights();
+  rights.rememberLabs([{ id: 'edit', my_role: null, can_edit: true }], true, 1);
+  rights.rememberLabs([], true, 4);
+  rights.rememberLabs([{ id: 'edit', my_role: null, can_edit: true }], false, 3);
+  rights.rememberLabs([{ id: 'edit', my_role: null, can_edit: true }], true, 2);
+  expect(rights.canEdit('edit')).toBe(false);
+  rights.rememberLabs([{ id: 'edit', my_role: null, can_edit: true }], false, 5);
+  expect(rights.canEdit('edit')).toBe(true);
+});
+it('does not let an in-flight load overwrite a fresher lab answer', async () => {
+  let finish!: (page: never) => void;
+  vi.mocked(firstPage).mockReturnValueOnce(new Promise(resolve => finish = resolve));
+  const rights = new TimsRights(), pending = rights.load();
+  rights.rememberLabs([{ id: 'edit', my_role: null, can_edit: false }], true, 2);
+  finish({ items: [{ id: 'edit', my_role: null, can_edit: true }] } as never);
+  await pending; expect(rights.canEdit('edit')).toBe(false);
+});
+it('allows an initial cached membership for offline edits but never replaces fresh revocation with it', async () => {
+  const rights = new TimsRights();
+  vi.mocked(firstPage).mockResolvedValueOnce({ items: [{ id: 'lab', my_role: 'member' }], cached: true } as never);
+  await rights.load(); expect(rights.canEdit('lab')).toBe(true);
+  rights.rememberLabs([], true, 2);
+  vi.mocked(firstPage).mockResolvedValueOnce({ items: [{ id: 'lab', my_role: 'member' }], cached: true } as never);
+  await rights.load(); expect(rights.canEdit('lab')).toBe(false);
+});
+it('keeps offline copies read-only even with owner or superuser rights', async () => {
+  const { connectivity } = await import('./connectivity.svelte');
+  const rights = new TimsRights(); await rights.load(); identity.account!.is_superuser = true;
+  connectivity.offlineCopy = 'Invented copy';
+  try { expect(rights.canEdit('owner-lab')).toBe(false); expect(rights.canEditLabProtocol('owner-lab')).toBe(false); }
+  finally { connectivity.offlineCopy = null; }
 });

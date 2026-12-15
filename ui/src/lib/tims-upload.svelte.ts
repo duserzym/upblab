@@ -1,3 +1,4 @@
+import { timsRights } from './tims-rights.svelte';
 import { identity } from './identity.svelte';
 import { oversight } from './oversight.svelte';
 import type { FileScan } from './platform';
@@ -22,11 +23,11 @@ export async function nativeEvidence(paths:string[]):Promise<EvidenceSource[]> {
 export class TimsUpload {
   rows=$state<EvidenceRow[]>([]); busy=$state(false); private key=0; private owner='';
   syncIdentity(){if(this.owner!==scope()){this.owner=scope();this.rows=[];this.busy=false;}}
-  add(sources:EvidenceSource[],lab:string){oversight.assertWritable(base);if(!lab)throw new Error('Choose a destination lab.');if(!sources.length)throw new Error('The selection contains no regular files.');this.syncIdentity();this.rows=[...this.rows,...sources.map(source=>({key:++this.key,source,state:'queued' as const,hashed:0,sent:0,hash:'',error:'',lab}))];void this.run();}
+  add(sources:EvidenceSource[],lab:string){oversight.assertWritable(base);if(!lab)throw new Error('Choose a destination lab.');if(!timsRights.canEdit(lab))throw new Error('TIMS editing access is required to upload to this lab.');if(!sources.length)throw new Error('The selection contains no regular files.');this.syncIdentity();this.rows=[...this.rows,...sources.map(source=>({key:++this.key,source,state:'queued' as const,hashed:0,sent:0,hash:'',error:'',lab}))];void this.run();}
   async run(){if(this.busy)return;this.busy=true;const owner=this.owner;try{while(owner===scope()){const row=this.rows.find(row=>row.state==='queued');if(!row)break;await this.send(row,owner);if(row.state==='failed')break;}}finally{if(owner===this.owner)this.busy=false;}}
   retry(row:EvidenceRow){if(this.busy||row.state!=='failed')return;row.state='queued';row.error='';void this.run();}
   private async send(row:EvidenceRow,owner:string){
-    const valid=()=>{if(owner!==scope())throw new Error('Account or server changed.');oversight.assertWritable(base);};
+    const valid=()=>{if(owner!==scope())throw new Error('Account or server changed.');oversight.assertWritable(base);if(!timsRights.canEdit(row.lab))throw new Error('TIMS editing access is required to upload to this lab.');};
     const resumeKey=()=>`upblab:tims-upload:${filesScope()}:${row.lab}:${row.hash}`;
     const remember=(upload?:string)=>{try{if(upload)localStorage.setItem(resumeKey(),upload);else localStorage.removeItem(resumeKey());}catch{/* Retry still works for this visit. */}};
     try{

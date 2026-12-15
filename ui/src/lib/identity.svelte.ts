@@ -1,3 +1,4 @@
+import { labRightsFeed, type LabRight } from './tims-labs';
 // One identity (plan decision 5): the shell signs in to UPbDB once and
 // gives the bearer token to the module tabs through @lab/bridge `token()`.
 //
@@ -475,6 +476,7 @@ class Identity {
   async get<T>(path: string, options?: { optional?: boolean; signal?: AbortSignal }): Promise<ApiReply<T>> {
     if (!this.target) throw new Error('No UPbDB server is configured yet.');
     const target = this.target, revision = this.revision;
+    const labRequest = /^\/v1\/labs(?:\?|$)/.test(path) && !oversight.viewAs ? ++labRightsFeed.sequence : 0;
     let reply: ApiReply<T>;
     options?.signal?.throwIfAborted();
     try { reply = await abortable(options?.signal
@@ -497,6 +499,8 @@ class Identity {
     // A proxy can return HTML even with status 200. All read consumers must
     // see that diagnostic before treating the body as endpoint data.
     if (reply.error) throw new ApiReadError(reply.status, reply.body, reply.error);
+    if (labRequest && !reply.cached && !reply.offlineCopy && reply.status === 200 && Array.isArray(reply.body))
+      labRightsFeed.receive?.(reply.body as LabRight[], !new URLSearchParams(path.split('?')[1]).has('after'), labRequest);
     return reply;
   }
 

@@ -117,6 +117,7 @@
     finally{if(current())runDatesBusy=false;}
   }
   async function loadSaved(more=false){const current=replies.capture();try{const p=await listCompilations(more?listCursor??undefined:undefined);if(!current())return;list=more?[...list,...p.items]:p.items;listCursor=p.next;localOnly=false;list=[...list,...localCompilations().filter(r=>!list.some(v=>v.id===r.id))];}catch(e){if(!current())return;if(reductionUnavailable(e)){localOnly=true;list=localCompilations();}else error=String(e);}}
+  // Compilation storage is a separate permission: TIMS grants do not confer lab membership.
   async function loadLabs(more=false){const current=replies.capture();try{const p=await resultPage<{id:string;name?:string;handle?:string;my_role?:string}>('/v1/labs',{},more?labsCursor??undefined:undefined);if(current()){labs=more?[...labs,...p.items]:p.items;labsCursor=p.next;lab=labs.find(l=>l.my_role||identity.account?.is_superuser)?.id??'';}}catch(e){if(current())message=`Choose a lab before saving to the server. ${String(e)}`;}}
   async function inspectBasis(d:Dataset) {
     basis=datasetGroupId(d);dock='Basis comparison';
