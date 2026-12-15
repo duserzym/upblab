@@ -1168,9 +1168,7 @@ test('Refine falls back to the atlas grain when the source has no spot', async (
 });
 
 test('refine polling pauses when hidden and stops after 10 minutes', async ({ page }) => {
-  const clockStart = Date.now();
-  await page.clock.install({ time: clockStart });
-  await page.clock.setFixedTime(clockStart);
+  await page.clock.install();
   await start(page, { fixtures: correctionFixtures }); await openBatch(page);
   await page.getByRole('button', { name: /^K1 z1(?:; |$)/ }).click();
   await page.getByRole('region', { name: 'Capsule details' }).getByRole('button', { name: 'Refine in GrainAtlas', exact: true }).click();
@@ -1333,7 +1331,9 @@ test('TIMS Edit grant saves ordinary records and uploads while owner settings st
 });
 
 test('a fresh lab answer downgrades and revokes a grant without restoring a stale saved lab', async ({ page }) => {
-  await page.clock.install();
+  const clockStart = Date.now();
+  await page.clock.install({ time: clockStart });
+  await page.clock.setFixedTime(clockStart);
   await start(page, { fixtures: { '/v1/labs': [{ id: lab, name: 'Invented lab', my_role: null, can_edit: true }] } });
   await openBatch(page); await page.getByRole('button', { name: 'Edit batch', exact: true }).click();
   await reply(page, '/v1/labs?limit=500', 200, [{ id: lab, name: 'Invented lab', my_role: null, can_edit: false }]);
