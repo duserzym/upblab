@@ -26,8 +26,9 @@ browser and app checks and makes the commits.
    and anything needing model parameters are read only when stored.
 3. **No real data in the repository.** Fixtures are small and invented; never
    copy files from `~/upbdb`, `~/My Drive…` or other repositories' data.
-4. **CI stays quiet.** Workflows run only on `v*` tags and
-   `workflow_dispatch`. Never add push or pull-request triggers.
+4. **CI stays quiet.** Workflows run on `v*` tags, `workflow_dispatch`,
+   and a push to `main` that changes `release-notes/`. Never add
+   pull-request triggers. Ordinary pushes stay quiet.
 5. **The theme follows the system by default (Light and Dark on request); every screen fits 1440 x 900 and 1280 x 800**
    CSS px in Chromium and WebKit (`docs/ux-conventions.md`, rule 7). Pages
    scroll inside the window, never sideways. Use the design tokens in

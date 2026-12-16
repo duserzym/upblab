@@ -188,10 +188,9 @@ code-signing certificate, the Makefile uses it so keychain access survives
 rebuilds. Other macOS builds use ad-hoc signing. Downloads are not notarized;
 [installing.md](installing.md) covers Gatekeeper and SmartScreen.
 
-CI (`.github/workflows/build.yml`, macOS and Windows) runs only on `v*` tags
-and by hand. Tag builds create a draft release with installers and signed
-updates; publish the draft to make it available in the app. Manual runs
-(`gh workflow run build`) keep installers as workflow artifacts for 14 days.
+Release CI (`.github/workflows/release.yml`) ships macOS arm64 when release
+notes change on `main`. Manual dispatch defaults to a dry run. See
+[Automatic releases](#automatic-releases) for the checks, assets and secrets.
 
 Without `make` (Windows PowerShell): `pnpm install`, `pnpm --filter @lab/bridge build`,
 `node scripts/fetch-modules.mjs`, then `cargo tauri dev` or `cargo tauri build`.
@@ -209,9 +208,9 @@ build has no bundled service.
 `make fetch-modules` installs the builds pinned in `modules.lock.json` into
 `ui/public/modules/`, checking each release archive's SHA-256. Review uses
 this bundled GrainAtlas build only as a read-only viewer; editing opens the
-standalone app. GrainAtlas has no release yet, so the lock points at its local development build
-(`../grainatlas/ui/dist`); build that in the grainatlas repository, run
-`make fetch-modules` here and restart `make dev`. For a local build,
+standalone app. The committed lock pins the published GrainAtlas web archive and its SHA-256.
+Release CI requires that archive and fails if it cannot be downloaded or
+verified. For a local build,
 `ui/public/modules/manifest.json` records the commit of the checkout it was
 copied from and whether that checkout had uncommitted changes; Settings,
 Updates, "In this build" shows it (for example `local build of f9ca787`), so a
@@ -268,3 +267,57 @@ The app icon’s zircon is an S2 habit projected from the STL models of
 [Mineral Habit Matrix](https://github.com/duserzym/mineral-habit-matrix).
 
 License: MIT.
+
+## Automatic releases
+
+If the release workflow is disabled on GitHub, enable `release.yml` in the
+Actions UI once before pushing release notes.
+
+For a release, update the existing package, Tauri and Cargo version copies
+(and Cargo.lock), update the manual version where applicable, and add
+`release-notes/<version>.md` with 1–5 `- ` bullets and at most 600 characters.
+Run `make check` and `node scripts/check-version.mjs`, then push to `main`.
+Only pushes changing `release-notes/` trigger a release; ordinary pushes and
+pull requests do not. An existing tag or published release cleanly skips.
+The workflow runs full tests and native builds in parallel at the exact
+commit SHA. It verifies updater signatures against the committed public key
+and assembles five assets: the macOS arm64 DMG, updater tar.gz, its signature,
+`latest.json` and `SHA256SUMS.txt`.
+Only `darwin-aarch64` goes in the feed, preserving installed-app updates.
+It uploads every asset to a draft at that SHA, publishes as latest, and
+retries the live feed check at most 12 times. Leftover drafts are found in
+the paginated release list for recovery. The body uses the committed notes
+and known contributor logins since the previous tag, excluding the owner,
+bots, unknown accounts and claude.
+
+Configure exactly three repository Actions secrets:
+
+- `APPLE_CERTIFICATE`: base64 p12 with the `UPb Lab Code Signing`
+  certificate and private key.
+- `APPLE_CERTIFICATE_PASSWORD`: the p12 password.
+- `TAURI_SIGNING_PRIVATE_KEY`: this app's updater key matching the committed
+  public key in `src-tauri/tauri.conf.json`, with an empty password.
+
+Publishing requires all three. The macOS runner imports and trusts the
+certificate in a temporary keychain and cleans up on every exit. Both the
+app and the unpacked updater must verify with codesign, the expected version
+and identifier, `Authority=UPb Lab Code Signing` and designated requirement
+certificate root prefix `27c0e699`.
+
+To dry-run, use Actions → release → Run workflow and keep `dry_run` true,
+or run `gh workflow run release.yml -f dry_run=true`. It builds and tests
+everything and uploads review artifacts without publishing. Without the
+certificate secrets it warns and signs ad hoc. Without the updater key it
+warns, builds an unsigned updater archive, and omits only its signature and
+`latest.json`; checksums still cover every produced asset. With the key it
+verifies the complete feed normally. Publishing dispatches (`dry_run=false`)
+are accepted only on `main`. Version bumps and release notes are never
+created by CI.
+
+CI uses `modules.lock.json`, never a local lock or sibling build. GrainAtlas
+must be a published, SHA-256-verified archive at the pinned version. UPbDB's
+service currently has no published bundle and is explicitly omitted, as in
+the released Lab server only app; its development checkout is never copied.
+The bundled PostgreSQL round-trip test runs separately after `make check`.
+The opt-in live-server test and screenshot-generation tests retain their
+normal opt-in policy; CI never reads a real lab database.

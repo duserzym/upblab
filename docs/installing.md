@@ -13,15 +13,16 @@ Both operating systems warn before the first launch. The steps below are the
 expected, one-time way past those warnings; they do not lower security for
 other apps.
 
-Manual test builds are also available from the latest successful run of the
-[build workflow](../.github/workflows/build.yml) (Actions tab → build → the
-run → *Artifacts*): `upbstudio-macos-arm64` holds the `.dmg`,
-`upbstudio-windows-x64` holds the `.msi` and the NSIS `-setup.exe`. Each
-artifact downloads as a `.zip`; unzip it first.
+Manual test builds are available from the latest successful dry run of the
+[release workflow](../.github/workflows/release.yml) (Actions tab → release →
+the run → *Artifacts*). The `macos` artifact contains the arm64 DMG and
+updater archive; `release-<version>` also includes the notes and checksums.
+Artifacts download as `.zip` files; unzip first. Automatic releases currently
+ship macOS arm64 only; Windows builds remain a source-build option.
 
 ## macOS (Apple Silicon)
 
-1. Open `UPb Lab_<version>_aarch64.dmg` and drag **UPb Lab** to
+1. Open `UPb-Lab_<version>_aarch64.dmg` and drag **UPb Lab** to
    **Applications**.
 2. Open UPb Lab from Applications. macOS says it *cannot verify the
    developer* (Gatekeeper). Click **Done** (or **Cancel**).

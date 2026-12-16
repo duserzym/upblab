@@ -1,0 +1,22 @@
+name: Release tools
+description: Install pinned JavaScript dependencies and the native release toolchain.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 26
+    - name: Install pinned pnpm and dependencies
+      shell: bash
+      run: |
+        npm install --global pnpm@10.33.0
+        pnpm install --frozen-lockfile
+    - name: Install Rust and Tauri
+      shell: bash
+      run: |
+        rustup update stable --no-self-update
+        rustup default stable
+        cargo tauri --version || cargo install tauri-cli --version '^2.11' --locked
+    - name: Build the bridge
+      shell: bash
+      run: pnpm --filter @lab/bridge build

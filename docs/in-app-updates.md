@@ -107,8 +107,9 @@ UPb Lab implementation.
    copies see it on their next check. Keep the versions and the release tag
    consistent (`make check-version`).
 
-The existing release workflow runs only for `v*` tags or manual dispatch.
-Manual workflow runs keep build artifacts without publishing a release.
+For automatic releases, use the release-notes push workflow described in
+[developing.md](developing.md#automatic-releases). Manual dispatch defaults
+to a dry run; publishing dispatches must use `main`.
 
 ## One-time setup per repository (the owner does this)
 
@@ -170,10 +171,10 @@ Manual workflow runs keep build artifacts without publishing a release.
   compares them and the workflow refuses a tag that does not match.
 - Signing key: `~/.tauri/upblab-updater.key`; setup script
   `scripts/setup-updater.mjs` (`pnpm updater:setup`).
-- Release workflow: `.github/workflows/build.yml` (macOS arm64 `.dmg`, Windows
-  `.msi` and NSIS `-setup.exe`, the signed update bundles and `latest.json`,
-  attached to a draft release of the tag). Publish the draft on GitHub and the
-  updater endpoint starts serving it.
+- Release workflow: `.github/workflows/release.yml` ships the macOS arm64
+  DMG, signed updater archive and signature, `latest.json` and `SHA256SUMS.txt`.
+  Full tests and builds precede draft creation, publication and live-feed
+  verification. See [Automatic releases](developing.md#automatic-releases).
 - Update endpoint: `https://github.com/duserzym/upblab/releases/latest/download/latest.json`.
 - Settings: the automatic-download switch, last check, last seen version and
   notes saved before installation are
