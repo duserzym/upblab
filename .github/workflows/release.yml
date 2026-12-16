@@ -53,6 +53,18 @@ jobs:
         run: node scripts/release-plan.mjs
 
   test:
+    name: ${{ matrix.suite }} ${{ matrix.shard }}
+    # Four test slots plus the native build: at most five macOS runners.
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {suite: checks, shard: 0}
+          - {suite: playwright, shard: 1}
+          - {suite: playwright, shard: 2}
+          - {suite: playwright, shard: 3}
+          - {suite: playwright, shard: 4}
     needs: plan
     if: needs.plan.outputs.build == 'true'
     runs-on: macos-latest
@@ -65,14 +77,22 @@ jobs:
       - name: Pinned release modules (no sibling checkout or fallback)
         run: node scripts/release-modules.mjs
       - name: Install both browser engines
+        if: matrix.suite == 'playwright'
         run: pnpm --filter upbstudio-ui exec playwright install chromium webkit
-      - name: Full required tests and version checks
+      - name: Build shell UI (the Rust crate embeds it, the browser tests serve it)
+        run: pnpm --filter upbstudio-ui build
+      - name: Rust, JavaScript and version checks
+        if: matrix.suite == 'checks'
         env:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           test "$(node scripts/check-version.mjs)" = "$RELEASE_VERSION"
-          make check
+          pnpm test
+          cargo test --manifest-path src-tauri/Cargo.toml
           cargo test --manifest-path src-tauri/Cargo.toml -- --ignored bundled_cluster
+      - name: Playwright shard (both engines)
+        if: matrix.suite == 'playwright'
+        run: pnpm --filter upbstudio-ui exec playwright test --shard=${{ matrix.shard }}/4
 
   macos:
     needs: plan

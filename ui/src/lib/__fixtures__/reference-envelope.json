@@ -3,8 +3,8 @@
   "sigmaLevel": 2,
   "method": "first-order fixed-x decay-only; independent lambdas; U238/U235 held fixed",
   "source": {
-    "checkout": "/Users/yimingzhang/Github/UPbRPy",
-    "python": "/Users/yimingzhang/Library/Caches/UPbRPy/27890196f07d/venv/bin/python",
+    "checkout": "UPbRPy",
+    "python": ".cache/UPbRPy/27890196f07d/venv/bin/python",
     "sha256": {
       "UPbRPy/constants.py": "152f222fc263d59bbd00d5a2953cf377589616081dd5fa1a2475e83d244a9e91",
       "UPbRPy/regression.py": "46e3014f890c227fb7f382924ac11c1f8bcdab56049491c33f284272f177ee82",

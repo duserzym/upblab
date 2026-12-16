@@ -23,7 +23,8 @@ for (const q of ['cEd','archive-alias']) test(`partial case-insensitive name or 
   await expect(page.getByRole('button',{name:'Choose review scope',exact:true})).toContainText(olderSession.session_key);
   await expect(page.getByRole('button',{name:'Sample Invented Cedar',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByTestId('sample-search-results')).toHaveCount(0);
-  expect(await plotBoxes(page)).toEqual(before);
+  // Scope and chip selection finish before the dock's ResizeObserver layout.
+  await expect.poll(()=>plotBoxes(page),{message:'Review panels restore their layout after opening the sample'}).toEqual(before);
 });
 
 for (const q of ['Inv','cEd','ar','e']) test(`highlight keeps the sample name contiguous (${q})`,async({page})=>{

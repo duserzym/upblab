@@ -279,8 +279,25 @@ For a release, update the existing package, Tauri and Cargo version copies
 Run `make check` and `node scripts/check-version.mjs`, then push to `main`.
 Only pushes changing `release-notes/` trigger a release; ordinary pushes and
 pull requests do not. An existing tag or published release cleanly skips.
-The workflow runs full tests and native builds in parallel at the exact
-commit SHA. It verifies updater signatures against the committed public key
+The workflow runs tests and the native build at the exact commit SHA.
+Its test matrix has one Rust, JavaScript and version-check job and four
+Playwright jobs (`playwright test --shard=1/4` through `--shard=4/4`), each
+covering both Chromium and WebKit. Four test slots run alongside the build,
+so at most five macOS jobs run at once. The checks job is listed first; the
+queued shard can start as soon as a test slot frees. `fail-fast: false`
+lets every shard finish even if another fails. Publishing requires the
+entire test matrix and the native build to succeed. Sharding targets about
+30 minutes instead of the initial 81-minute run; a hosted dry run must
+confirm the wall time. Each test belongs to exactly one lane or shard;
+local `make quick`, `make check` and `make e2e` are unchanged.
+
+Screenshot captures
+use each test's Playwright output directory by default; `AH22_SHOTS_DIR`,
+`TIMS_ROUND_SHOTS_DIR` and `REVIEW5B_SHOT_DIR` retain their explicit overrides.
+Wall-clock performance thresholds remain local assertions; on
+`GITHUB_ACTIONS=true`, those tests still check results and request counts.
+
+The workflow verifies updater signatures against the committed public key
 and assembles five assets: the macOS arm64 DMG, updater tar.gz, its signature,
 `latest.json` and `SHA256SUMS.txt`.
 Only `darwin-aarch64` goes in the feed, preserving installed-app updates.
@@ -318,6 +335,6 @@ CI uses `modules.lock.json`, never a local lock or sibling build. GrainAtlas
 must be a published, SHA-256-verified archive at the pinned version. UPbDB's
 service currently has no published bundle and is explicitly omitted, as in
 the released Lab server only app; its development checkout is never copied.
-The bundled PostgreSQL round-trip test runs separately after `make check`.
+The checks job also runs the ignored bundled PostgreSQL round-trip test.
 The opt-in live-server test and screenshot-generation tests retain their
 normal opt-in policy; CI never reads a real lab database.

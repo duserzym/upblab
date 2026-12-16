@@ -123,7 +123,7 @@ How it travels (the module needs none of this; `onOpenFiles` hides it):
     "id": "o19a3c…-3",
     "kind": "package",
     "name": "Mount_XS_150X",
-    "path": "/Users/…/Mount_XS_150X",
+    "path": "/fixtures/Mount_XS_150X",
     "files": [
       { "path": "001_HJ-GC1/001_HJ-GC1_0000.jpg", "size": 18234, "lastModified": 1730700000000, "type": "image/jpeg" },
       { "path": "Mount_XS_150X.zag", "size": 412, "lastModified": 1730700000000, "type": "" }

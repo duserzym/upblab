@@ -666,13 +666,13 @@ mod tests {
 
     #[test]
     fn reg_query_output_is_parsed() {
-        let out = "\r\nHKEY_CURRENT_USER\\Software\\Classes\\upbr\\shell\\open\\command\r\n    (Default)    REG_SZ    \"C:\\Users\\a\\AppData\\Local\\Programs\\UPbRPy Studio\\UPbRPy Studio.exe\" --open \"%1\"\r\n\r\n";
+        let out = "\r\nHKEY_CURRENT_USER\\Software\\Classes\\upbr\\shell\\open\\command\r\n    (Default)    REG_SZ    \"C:\\fixtures\\AppData\\Local\\Programs\\UPbRPy Studio\\UPbRPy Studio.exe\" --open \"%1\"\r\n\r\n";
         let vals = parse_reg_values(out);
         assert_eq!(vals.len(), 1);
         assert_eq!(vals[0].0, "(Default)");
         assert_eq!(
             exe_from_command(&vals[0].1).unwrap(),
-            PathBuf::from(r"C:\Users\a\AppData\Local\Programs\UPbRPy Studio\UPbRPy Studio.exe")
+            PathBuf::from(r"C:\fixtures\AppData\Local\Programs\UPbRPy Studio\UPbRPy Studio.exe")
         );
         assert_eq!(exe_from_command(r"C:\Apps\UPbRPy Studio\UPbRPy Studio.exe,0").unwrap(), PathBuf::from(r"C:\Apps\UPbRPy Studio\UPbRPy Studio.exe"));
         assert!(exe_from_command("rundll32 something").is_none());

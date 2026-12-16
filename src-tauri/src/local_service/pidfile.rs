@@ -145,7 +145,7 @@ mod tests {
         Fake(entries.iter().copied().collect())
     }
 
-    const DIR: &str = "/Users/x/Library/Application Support/edu.umn.upbstudio/upbdb/pg";
+    const DIR: &str = "/fixtures/Library/Application Support/edu.umn.upbstudio/upbdb/pg";
 
     fn pidfile(pid: u32, dir: &str) -> String {
         format!("{pid}\n{dir}\n1762200000\n55432\n\n127.0.0.1\n  1234567  65536\nready   \n")
@@ -189,13 +189,13 @@ mod tests {
 
     #[test]
     fn windows_paths_compare_by_slashes_and_case() {
-        let text = pidfile(9, "C:/Users/Zoë/AppData/Local/edu.umn.upbstudio/upbdb/pg");
-        let dir = PathBuf::from("c:\\Users\\Zoë\\AppData\\Local\\edu.umn.upbstudio\\upbdb\\pg\\");
+        let text = pidfile(9, "C:/fixtures/Δ/AppData/Local/edu.umn.upbstudio/upbdb/pg");
+        let dir = PathBuf::from("c:\\fixtures\\Δ\\AppData\\Local\\edu.umn.upbstudio\\upbdb\\pg\\");
         let p = probe(&[(9, "postgres.exe")]);
         let expected = if cfg!(windows) { PostmasterState::Orphan { pid: 9 } } else { PostmasterState::Stale };
         assert_eq!(assess_postmaster(Some(&text), &dir, &p), expected);
         // Same case, different separators: equal everywhere.
-        let dir = PathBuf::from("C:\\Users\\Zoë\\AppData\\Local\\edu.umn.upbstudio\\upbdb\\pg");
+        let dir = PathBuf::from("C:\\fixtures\\Δ\\AppData\\Local\\edu.umn.upbstudio\\upbdb\\pg");
         assert_eq!(assess_postmaster(Some(&text), &dir, &p), PostmasterState::Orphan { pid: 9 });
     }
 
@@ -206,7 +206,7 @@ mod tests {
         let p = probe(&[(4242, "Safari")]);
         assert_eq!(assess_postmaster(Some(&text), Path::new(DIR), &p), PostmasterState::Stale);
         // Another cluster's postmaster (e.g. the developer's on 5432) got it.
-        let other = pidfile(4242, "/Users/x/upbdb/pg");
+        let other = pidfile(4242, "/fixtures/upbdb/pg");
         let p = probe(&[(4242, "postgres")]);
         assert_eq!(assess_postmaster(Some(&other), Path::new(DIR), &p), PostmasterState::Stale);
         // Name unknown (no permission): leave it.

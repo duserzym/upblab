@@ -15,8 +15,8 @@ const SIZES = [
 const MIN = [1024, 640] as const;
 const BAR = 48;
 
-const PKG = '/Users/lab/Github/grainatlas/tests/fixtures/tm4000/Mount_XS_150X';
-const QTEGRA = '/Users/lab/Github/upbdb/tests/fixtures/qtegra/Apatite_demo';
+const PKG = '/fixtures/Github/grainatlas/tests/fixtures/tm4000/Mount_XS_150X';
+const QTEGRA = '/fixtures/Github/upbdb/tests/fixtures/qtegra/Apatite_demo';
 const scans = {
   [PKG]: {
     scan: 's1',

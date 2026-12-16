@@ -121,7 +121,7 @@ describe('paths', () => {
   });
 
   it('file URLs from Finder and Explorer', () => {
-    expect(fileUrlToPath('file:///Users/lab/Mount%20XS/')).toBe('/Users/lab/Mount XS');
+    expect(fileUrlToPath('file:///fixtures/Mount%20XS/')).toBe('/fixtures/Mount XS');
     expect(fileUrlToPath('file:///C:/scans/pkg')).toBe('C:\\scans\\pkg');
     expect(fileUrlToPath('upbdb://session/x')).toBeNull();
     expect(fileUrlToPath('not a url')).toBeNull();

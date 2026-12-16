@@ -20,7 +20,7 @@ The Spikes catalogue and solution picker group type `74` under Pb isotope compos
 
 Read-only sources inspected:
 
-- Shared contract A/B/C: `/Users/yimingzhang/Github/lab-builds/common-pb-ds74-2026-12-02/contract-common-pb.md`.
+- Shared contract A/B/C: `../lab-builds/common-pb-ds74-2026-12-02/contract-common-pb.md`.
 - `UPbRPy/isochron.py`, `GUI/services.py`, `GUI/common_pb_picker.py`, `UPbRPy/export_table.py`, and the PipelineConfig serialization in the sibling `UPbRPy-commonpb` worktree.
 - `src/IDTIMS_UPbRPy/settings.py` in the sibling `IDTIMS_UPbRPy-commonpb` worktree.
 - `service/apps/results/{api,tables,importer}.py` in the sibling `upbdb-commonpb` worktree, to verify the currently available result/settings shapes.
@@ -102,7 +102,7 @@ No calculation engine, fitting, ratio propagation or automatic revision switchin
 
 ## Mobile parity text for the supervisor
 
-Read-only inspected `/Users/yimingzhang/Github/upbmobile/ROADMAP.md` and `SYNC_BACKLOG.md`. No mobile file was changed. Replace `<SUPERVISOR_FILLED_UPBLAB_COMMIT>` only after committing this work; there is no desktop commit yet.
+Read-only inspected `../upbmobile/ROADMAP.md` and `SYNC_BACKLOG.md`. No mobile file was changed. Replace `<SUPERVISOR_FILLED_UPBLAB_COMMIT>` only after committing this work; there is no desktop commit yet.
 
 Compatible ROADMAP parity rows (the existing columns are Desktop UPb Lab, UPb Mobile, Priority, API):
 

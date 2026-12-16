@@ -301,12 +301,12 @@ mod tests {
     fn environment_follows_the_contract() {
         let env = environment(&Environment {
             database_url: &database_url("pw", 55432),
-            data_root: Path::new("C:\\Users\\Zoë\\upbdb"),
+            data_root: Path::new("C:\\fixtures\\Δ\\upbdb"),
             secret_key: "k",
         });
         let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
         assert_eq!(get("DATABASE_URL"), Some("postgres://upbdb:pw@127.0.0.1:55432/upbdb"));
-        assert_eq!(get("UPBDB_DATA_ROOT"), Some("C:/Users/Zoë/upbdb"));
+        assert_eq!(get("UPBDB_DATA_ROOT"), Some("C:/fixtures/Δ/upbdb"));
         assert_eq!(get("DJANGO_DEBUG"), Some("0"));
         assert_eq!(get("DJANGO_ALLOWED_HOSTS"), Some("127.0.0.1,localhost"));
         assert_eq!(get("UPBDB_CORS_ORIGINS"), Some("tauri://localhost,http://tauri.localhost"));
@@ -315,9 +315,9 @@ mod tests {
 
     #[test]
     fn home_expansion() {
-        let home = Path::new("/Users/z");
-        assert_eq!(expand_home("~/upbdb", Some(home)), PathBuf::from("/Users/z").join("upbdb"));
-        assert_eq!(expand_home("~", Some(home)), PathBuf::from("/Users/z"));
+        let home = Path::new("/fixtures");
+        assert_eq!(expand_home("~/upbdb", Some(home)), PathBuf::from("/fixtures").join("upbdb"));
+        assert_eq!(expand_home("~", Some(home)), PathBuf::from("/fixtures"));
         assert_eq!(expand_home("/srv/data", Some(home)), PathBuf::from("/srv/data"));
         assert_eq!(expand_home("~/a/b", None), PathBuf::from("~/a/b"));
     }

@@ -4,10 +4,10 @@ import { problems } from './problems';
 import { reviewFixtures, session } from './fixtures/review';
 
 const asOf = '2026-11-17T21:49:00Z';
-const local = { path: '/Users/lab/UPbRPy/sessions/invented-local', key: 'Invented local zircon', id: session.id,
+const local = { path: '/fixtures/UPbRPy/sessions/invented-local', key: 'Invented local zircon', id: session.id,
   format: 'upbdb-session-bundle', openable: true,
   material: 'zircon', kind: 'sample', started_at: asOf, acquisitions: 12, has_project: true, modified: asOf };
-const oldLocal = { ...local, path: '/Users/lab/UPbRPy/sessions/invented-old', key: 'Invented pre-rename zircon',
+const oldLocal = { ...local, path: '/fixtures/UPbRPy/sessions/invented-old', key: 'Invented pre-rename zircon',
   id: 'invented-old-session', format: 'laicpmsdb-session-bundle', openable: false };
 for (const [width, height] of [[1440,900], [1280,800]]) {
   test(`saved data and local sessions fit ${width} x ${height}`, async ({ page }, testInfo) => {

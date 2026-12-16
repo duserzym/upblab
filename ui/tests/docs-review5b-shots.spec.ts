@@ -4,10 +4,9 @@ import {test,expect,type Page} from '@playwright/test';
 import {openWorkbench} from './workbench-helpers';
 import {expectNumericAxes,observeAxisText} from './plot-axes';
 
-const output=process.env.REVIEW5B_SHOT_DIR??'/private/tmp/claude-501/review5b-ref/shots';
 test.skip(process.env.DOCS_SCREENSHOTS!=='1','Documentation images are opt-in (DOCS_SCREENSHOTS=1).');
 test.skip(({browserName})=>browserName!=='chromium','Documentation images are Chromium only.');
-test.beforeAll(async()=>{await mkdir(output,{recursive:true});});
+test.beforeEach(async({},info)=>{await mkdir(process.env.REVIEW5B_SHOT_DIR??info.outputPath('shots'),{recursive:true});});
 async function capture(page:Page,name:string){
   await page.evaluate(async()=>{await document.fonts.ready;});
   for(const chart of await page.getByTestId('review-plot').filter({visible:true}).all()){
@@ -15,7 +14,7 @@ async function capture(page:Page,name:string){
     await expectNumericAxes(chart);
   }
   await page.locator('.workspace [data-panel=left] .panel-content').evaluate(node=>node.scrollTop=0);
-  await page.screenshot({path:join(output,name),animations:'disabled'});
+  await page.screenshot({path:join(process.env.REVIEW5B_SHOT_DIR??test.info().outputPath('shots'),name),animations:'disabled'});
 }
 test('TIMS default, cluster band and maximized concordia',async({page})=>{
   await page.setViewportSize({width:1440,height:900});await observeAxisText(page);await openWorkbench(page);

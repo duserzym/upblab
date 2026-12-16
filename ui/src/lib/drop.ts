@@ -112,7 +112,7 @@ export function expandOpened(paths: string[]): string[] {
   return out;
 }
 
-/** `file:///Users/x/a b` -> `/Users/x/a b`; `file:///C:/x` -> `C:\x`; null for other URLs. */
+/** `file:///fixtures/a b` -> `/fixtures/a b`; `file:///C:/x` -> `C:\x`; null for other URLs. */
 export function fileUrlToPath(url: string): string | null {
   let u: URL;
   try {

@@ -85,9 +85,9 @@ export function installFakeTauri(opts: FakeOptions) {
     error: null,
     logTail: null,
     bundle: null,
-    devDefault: '/Users/lab/Github/upbdb',
-    logDir: '/Users/lab/Library/Logs/edu.umn.upbstudio',
-    dataDir: '/Users/lab/Library/Application Support/edu.umn.upbstudio',
+    devDefault: '/fixtures/Github/upbdb',
+    logDir: '/fixtures/Library/Logs/edu.umn.upbstudio',
+    dataDir: '/fixtures/Library/Application Support/edu.umn.upbstudio',
   };
   // Notices standalone grainatlas and Studio leave for the shell; a spec
   // pushes onto window.__inbox and the next `inbox_take` empties it.

@@ -4,7 +4,6 @@ import {join} from 'node:path';
 import {openReview,calls} from './review-helpers';
 import {writes,readyPlots} from './workbench-helpers';
 import {roundFixtures,roundFractions,roundDates,roundOverview,roundBatch,sampleId} from './fixtures/tims-round';
-const after=process.env.TIMS_ROUND_SHOTS_DIR??'/Users/yimingzhang/Library/Application Support/Claude/side-session-notes/local_e9d5c060-5909-4bc2-9bff-301fc62d82e5/tims-view-round-2026-12-03/after';
 async function open(page:Page,mean=true){
   const fixtures={...roundFixtures,...(!mean?{'/v1/tims/reduction/date-revisions/details':{items:roundDates.map(date=>({...date,canonical_results:JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(date.canonical_results)).filter(([key])=>key!=='weighted_mean')))})),missing_ids:[],remaining_ids:[],too_large_ids:[],partial:false}}:{})};
   await openReview(page,{fixtures});await page.getByRole('radio',{name:'TIMS',exact:true}).click();
@@ -15,6 +14,7 @@ async function open(page:Page,mean=true){
 for(const [width,height] of [[1440,900],[1280,800]]){
   test(`ranked TIMS axes, sample grouping and trace round at ${width}`,async({page},info)=>{
     await page.setViewportSize({width,height});await open(page);
+    const after=process.env.TIMS_ROUND_SHOTS_DIR??info.outputPath('shots');
     const shot=async(name:string)=>{await mkdir(after,{recursive:true});await page.screenshot({path:join(after,`${info.project.name}-${width}-${name}.png`)});};
     await shot('pucks');
     const plot=page.getByTestId('ranked-dates'),selector=page.getByLabel('Ranked date axis');

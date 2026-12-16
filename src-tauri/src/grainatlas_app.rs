@@ -496,7 +496,7 @@ mod tests {
             Os::Mac,
             || Some("/bundle/app.app".into()),
             || None,
-            |_| Some("/home/demo".into()),
+            |_| Some("/fixtures/demo".into()),
             |p| {
                 seen.borrow_mut().push(p.clone());
                 false
@@ -508,7 +508,7 @@ mod tests {
             vec![
                 PathBuf::from("/bundle/app.app"),
                 "/Applications/grainatlas.app".into(),
-                "/home/demo/Applications/grainatlas.app".into()
+                "/fixtures/demo/Applications/grainatlas.app".into()
             ]
         );
         seen.borrow_mut().clear();

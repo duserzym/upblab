@@ -235,7 +235,7 @@ DOCS_SCREENSHOTS=1 pnpm --filter upbstudio-ui exec playwright test docs-review5b
 ```
 
 `REVIEW5B_SHOT_DIR` overrides the default
-`/private/tmp/claude-501/review5b-ref/shots/`. The files are `review-tims.png`,
+per-test Playwright output folder (`testInfo.outputPath('shots')`). The files are `review-tims.png`,
 `review-tims-band.png` (cluster zoom), `review-tims-maximized.png`,
 `compile.png` (all sources checked) and `compile-band.png` (TIMS cluster with
 Concordia uncertainty enabled). These specs are skipped in normal runs.

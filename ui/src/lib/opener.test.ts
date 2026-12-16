@@ -27,8 +27,8 @@ const { shell } = await import('./shell.svelte');
 const { settings } = await import('./settings.svelte');
 const { oversight } = await import('./oversight.svelte');
 
-const PKG = '/Users/lab/grainatlas/tests/fixtures/tm4000/Mount_XS_150X';
-const QTEGRA = '/Users/lab/upbdb/tests/fixtures/qtegra/Apatite_demo';
+const PKG = '/fixtures/grainatlas/tests/fixtures/tm4000/Mount_XS_150X';
+const QTEGRA = '/fixtures/upbdb/tests/fixtures/qtegra/Apatite_demo';
 scans[PKG] = {
   scan: 's1',
   roots: [{ path: PKG, name: 'Mount_XS_150X', dir: true }],

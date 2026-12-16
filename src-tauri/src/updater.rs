@@ -200,18 +200,18 @@ mod tests {
     fn windows_installs_and_portable_copies() {
         let roots = [
             PathBuf::from(r"C:\Program Files"),
-            PathBuf::from(r"C:\Users\lab\AppData\Local\Programs"),
+            PathBuf::from(r"C:\Fixtures\AppData\Local\Programs"),
         ];
         for path in [
             r"c:\PROGRAM FILES\UPb Lab\upbstudio.exe",
-            r"C:\Users\lab\AppData\Local\Programs\UPb Lab\upbstudio.exe",
+            r"C:\Fixtures\AppData\Local\Programs\UPb Lab\upbstudio.exe",
         ] {
             assert!(windows_install_path(Path::new(path), &roots));
         }
         for path in [
             r"C:\Downloads\upbstudio.exe",
             r"C:\Program Files portable\upbstudio.exe",
-            r"C:\Users\lab\AppData\Local\Temp\upbstudio.exe",
+            r"C:\Fixtures\AppData\Local\Temp\upbstudio.exe",
         ] {
             assert!(!windows_install_path(Path::new(path), &roots));
         }

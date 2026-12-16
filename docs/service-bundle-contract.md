@@ -26,7 +26,7 @@ upbdb-service/
 ```
 
 - The runtime is relocatable: it works from any folder, including paths with
-  spaces and non-ASCII characters (`C:/Users/Zoë Smith/AppData/...`,
+  spaces and non-ASCII characters (`C:/fixtures/Δ space/AppData/...`,
   `/Applications/UPb Lab.app/Contents/Resources/...`). No absolute paths
   of the build machine may remain in scripts, `.pth` files or `sysconfig`.
 - The bundle is read-only at run time. Nothing is written inside it
