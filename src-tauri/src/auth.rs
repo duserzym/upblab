@@ -1533,11 +1533,11 @@ pub(crate) mod tests {
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 919000\r\n\r\n{")
                 .unwrap();
             stream.flush().unwrap();
-            thread::sleep(Duration::from_millis(300));
+            thread::sleep(Duration::from_millis(1500));
         });
         let mut id = identity();
         id.http = reqwest::Client::builder()
-            .read_timeout(Duration::from_millis(50))
+            .read_timeout(Duration::from_millis(500))
             .build()
             .unwrap();
         let err = rt()
@@ -1578,23 +1578,25 @@ pub(crate) mod tests {
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\n")
                 .unwrap();
+            // Gaps stay far below the read timeout even when a busy machine stalls,
+            // while the whole body takes longer than it.
             for byte in b"[1,2,3] " {
                 stream.write_all(&[*byte]).unwrap();
                 stream.flush().unwrap();
-                thread::sleep(Duration::from_millis(50));
+                thread::sleep(Duration::from_millis(300));
             }
         });
         let mut id = identity();
         id.http = reqwest::Client::builder()
-            .read_timeout(Duration::from_millis(200))
-            .timeout(Duration::from_secs(3))
+            .read_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(20))
             .build()
             .unwrap();
         let started = Instant::now();
         let reply = rt()
             .block_on(id.get(&target(&server), "/v1/results"))
             .unwrap();
-        assert!(started.elapsed() > Duration::from_millis(200));
+        assert!(started.elapsed() > Duration::from_secs(2));
         assert_eq!(reply.body, serde_json::json!([1, 2, 3]));
     }
 
