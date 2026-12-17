@@ -85,6 +85,9 @@ jobs:
         if: matrix.suite == 'checks'
         env:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          # The PostgreSQL download lists releases through GitHub's API, which
+          # refuses anonymous requests from busy runners.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           test "$(node scripts/check-version.mjs)" = "$RELEASE_VERSION"
           pnpm test
@@ -142,6 +145,9 @@ jobs:
       - uses: ./.github/actions/release-setup
       - name: Build signed macOS bundles
         env:
+          # The PostgreSQL download lists releases through GitHub's API, which
+          # refuses anonymous requests from busy runners.
+          GITHUB_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
           SIGNING_IDENTITY: ${{ steps.signing.outputs.identity }}

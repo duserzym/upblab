@@ -288,7 +288,8 @@ queued shard can start as soon as a test slot frees. `fail-fast: false`
 lets every shard finish even if another fails. Publishing requires the
 entire test matrix and the native build to succeed. Sharding targets about
 30 minutes instead of the initial 81-minute run; a hosted dry run must
-confirm the wall time. Each test belongs to exactly one lane or shard;
+confirm the wall time. On GitHub a failed browser test is
+retried once and reported as flaky if it then passes. Each test belongs to exactly one lane or shard;
 local `make quick`, `make check` and `make e2e` are unchanged.
 
 Screenshot captures

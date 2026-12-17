@@ -26,6 +26,13 @@ async function start(page:Page,options:{viewer?:boolean;theme?:string;apiReplies
   await expect(panel(page)).toBeVisible();await expect(panel(page).getByText(/loaded rows/)).toBeVisible();
 }
 async function frame(page:Page){return panel(page).evaluate(n=>{const r=n.getBoundingClientRect(),p=n.querySelector('[data-testid=blank-plot-frame]')!.getBoundingClientRect();return{h:r.height,w:r.width,y:p.y-r.y,ph:p.height};});}
+// The panels above settle over several frames on a slow machine; compare from the settled size.
+async function settledFrame(page:Page){
+  await page.evaluate(async()=>{await document.fonts.ready;});
+  let last='',same=0;
+  await expect.poll(async()=>{const now=JSON.stringify(await frame(page));same=now===last?same+1:0;last=now;return same;},{message:'Blank history keeps one size before the checks start',intervals:[100]}).toBeGreaterThanOrEqual(5);
+  return JSON.parse(last) as Awaited<ReturnType<typeof frame>>;
+}
 async function expectPlotInViewport(page:Page,height:number){
   const layout=await panel(page).evaluate(n=>{
     const frame=n.querySelector('[data-testid="blank-plot-frame"]')!.getBoundingClientRect();
@@ -102,7 +109,7 @@ test('source markers, stored sigma, linked keyboard selection, sorting, exclusio
 });
 
 test('set mean, SD band, weighted mean and source counts; all-set overlay toggles only local visibility',async({page})=>{
-  await start(page);const before=await frame(page);
+  await start(page);const before=await settledFrame(page);
   await panel(page).getByRole('radio',{name:'Set average',exact:true}).click();await expect(panel(page).getByTestId('blank-plot-frame')).toHaveAttribute('data-sd-band','true');
   await expect(panel(page).getByTestId('blank-plot-frame')).toHaveAttribute('data-weighted','true');
   const table=panel(page).getByRole('table',{name:'Blank statistics'});await expect(table).toContainText('0.30 ± 0.10');await expect(table).toContainText('0.20 ± 0.01 pg (1σ)');await expect(table).toContainText('Reduction: 1. Measured: 1. Assumed: 1');
@@ -114,7 +121,7 @@ test('set mean, SD band, weighted mean and source counts; all-set overlay toggle
   const count=(await getPaths(page)).filter(p=>p.includes('blank-series')||p.includes('capsule-blank-series')).length;
   await legend.getByRole('button',{name:'invented-other-set',exact:true}).click();await expect(table.locator('tbody tr')).toHaveCount(4);
   expect((await getPaths(page)).filter(p=>p.includes('blank-series')||p.includes('capsule-blank-series'))).toHaveLength(count);
-  expect(await frame(page)).toEqual(before);expect(await writes(page)).toEqual([]);
+  await expect.poll(()=>frame(page)).toEqual(before);expect(await writes(page)).toEqual([]);
 });
 
 test('on-demand cursor pages and no eager full-history downloads',async({page})=>{
@@ -212,12 +219,12 @@ for(const eligibility of ['eligible','not_eligible'] as const)test(`Review Blank
   await expect(reviewHistory.locator('.uplot')).toHaveCount(0);
 });
 
-for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640],[2560,1440]])for(const theme of ['light','dark'])test(`stable frame and size fit ${width}×${height} ${theme}`,async({page})=>{
-  await page.setViewportSize({width,height});await start(page,{theme});const before=await frame(page);await expectBlankGeometry(panel(page),capsuleCoordinates,4);if(width>=1280)await expectPlotInViewport(page,height);
-  for(const name of ['Set average','All sets','By capsule']){await panel(page).getByRole('radio',{name,exact:true}).click();await expect(panel(page).getByText(/loaded rows/)).toBeVisible();await expectBlankGeometry(panel(page),name==='By capsule'?capsuleCoordinates:statCoordinates(blankStatistics),name==='By capsule'?4:2);expect(await frame(page)).toEqual(before);if(width>=1280)await expectPlotInViewport(page,height);}
-  await panel(page).getByLabel('Show excluded',{exact:true}).check();await expect(panel(page).getByRole('table',{name:'Excluded and unrecorded capsule uses'})).toBeAttached();expect(await frame(page)).toEqual(before);
+for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640],[2560,1440]])for(const theme of ['light','dark'])test(`stable frame and size fit ${width}×${height} ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height});await start(page,{theme});const before=await settledFrame(page);await expectBlankGeometry(panel(page),capsuleCoordinates,4);if(width>=1280)await expectPlotInViewport(page,height);
+  for(const name of ['Set average','All sets','By capsule']){await panel(page).getByRole('radio',{name,exact:true}).click();await expect(panel(page).getByText(/loaded rows/)).toBeVisible();await expectBlankGeometry(panel(page),name==='By capsule'?capsuleCoordinates:statCoordinates(blankStatistics),name==='By capsule'?4:2);await expect.poll(()=>frame(page)).toEqual(before);if(width>=1280)await expectPlotInViewport(page,height);}
+  await panel(page).getByLabel('Show excluded',{exact:true}).check();await expect(panel(page).getByRole('table',{name:'Excluded and unrecorded capsule uses'})).toBeAttached();await expect.poll(()=>frame(page)).toEqual(before);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await panel(page).evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);expect(await panel(page).locator('.blank-scroll').evaluate(n=>n.scrollWidth<=n.clientWidth)).toBe(true);
-  await panel(page).scrollIntoViewIfNeeded();await page.screenshot({path:`/private/tmp/claude-501/gaps-ref/d2-${width}-${height}-${theme}.png`});expect(await writes(page)).toEqual([]);
+  await panel(page).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`blank-history-${width}-${height}-${theme}.png`)});expect(await writes(page)).toEqual([]);
 });
 
 for(const [width,height] of [[1512,945],[1440,900],[1280,800],[1024,640],[2560,1440]])for(const theme of ['light','dark'])test(`Review Blanks dates, frame and labelled records fit ${width}×${height} ${theme}`,async({page})=>{

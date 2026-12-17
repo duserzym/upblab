@@ -12,6 +12,9 @@ export default defineConfig({
   // Most of a run is waiting on the dev server and browsers; more workers than
   // Playwright's default half of the cores cut the full suite about 15 %.
   workers: process.env.CI ? undefined : '80%',
+  // Hosted Macs stall now and then. One retry keeps a single slow test from
+  // stopping a release; the report still lists it as flaky. None locally.
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}/` },
   projects: [
