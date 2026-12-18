@@ -11,12 +11,28 @@ runs:
       run: |
         npm install --global pnpm@10.33.0
         pnpm install --frozen-lockfile
-    - name: Install Rust and Tauri
+    - name: Install Rust
       shell: bash
       run: |
         rustup update stable --no-self-update
         rustup default stable
-        cargo tauri --version || cargo install tauri-cli --version '^2.11' --locked
+    - name: Install prebuilt Tauri CLI
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Keep the exact npm pin in the same major.minor as the Rust crate.
+        crate_version=$(grep -A1 'name = "tauri"$' src-tauri/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')
+        test "${crate_version%.*}" = "2.12" || { echo '::error::Update the pinned Tauri CLI to match Cargo.lock.'; exit 1; }
+        npm install --global @tauri-apps/cli@2.12.5
+        tauri --version
+        if test "$RUNNER_OS" != Windows; then
+          # Cargo searches CARGO_HOME/bin before PATH for subcommands.
+          shim_dir="${CARGO_HOME:-$HOME/.cargo}/bin"
+          mkdir -p "$shim_dir"
+          printf '%s\n' '#!/usr/bin/env bash' 'if test "${1:-}" = tauri; then shift; fi' 'exec tauri "$@"' > "$shim_dir/cargo-tauri"
+          chmod +x "$shim_dir/cargo-tauri"
+          echo "$shim_dir" >> "$GITHUB_PATH"
+        fi
     - name: Build the bridge
       shell: bash
       run: pnpm --filter @lab/bridge build

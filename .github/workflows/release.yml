@@ -74,6 +74,14 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: ./.github/actions/release-setup
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.suite == 'checks'
+        with:
+          workspaces: src-tauri -> target
+          key: release-test-checks-${{ runner.os }}-${{ runner.arch }}-native
+          cache-on-failure: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Pinned release modules (no sibling checkout or fallback)
         run: node scripts/release-modules.mjs
       - name: Install both browser engines
@@ -143,6 +151,17 @@ jobs:
           security find-identity -v -p codesigning "$keychain" | grep -F '"UPb Lab Code Signing"'
           echo 'identity=UPb Lab Code Signing' >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/release-setup
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: release-macos-${{ runner.os }}-${{ runner.arch }}-native
+          cache-on-failure: false
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clear restored release outputs
+        run: |
+          if test -d src-tauri/target; then find src-tauri/target -type d -name bundle -prune -exec rm -rf {} +; fi
+          rm -rf release-dist
       - name: Build signed macOS bundles
         env:
           # The PostgreSQL download lists releases through GitHub's API, which
@@ -163,7 +182,7 @@ jobs:
           fi
           node -e 'require("node:fs").writeFileSync(process.env.RUNNER_TEMP + "/upblab-signing.json", JSON.stringify({bundle:{createUpdaterArtifacts:Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY),macOS:{signingIdentity:process.env.SIGNING_IDENTITY}}}))'
           node scripts/release-modules.mjs
-          cargo tauri build --bundles app,dmg --config src-tauri/tauri.release.conf.json --config "$RUNNER_TEMP/upblab-signing.json"
+          tauri build --bundles app,dmg --config src-tauri/tauri.release.conf.json --config "$RUNNER_TEMP/upblab-signing.json"
           if test -z "$TAURI_SIGNING_PRIVATE_KEY"; then
             tar -czf 'src-tauri/target/release/bundle/macos/UPb Lab.app.tar.gz' -C src-tauri/target/release/bundle/macos 'UPb Lab.app'
           fi
